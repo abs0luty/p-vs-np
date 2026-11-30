@@ -734,3 +734,55 @@ nonexistence claim.
 question was found to be the right one — not "search at 669" but "search at 223." That is
 what a genuine reduction buys, and it is the one thread here that could plausibly be
 picked up by someone with more compute than we have.
+
+## The deepest search: v = 37, and why the Paley construction misses by exactly one
+
+The most thorough attack on 599 reached the largest verified size of the round and found
+the sharpest structural explanation for why the order is hard.
+
+**Calibration: v = 37 is solved, and it is exact.** Meet-in-the-middle, exhaustive within a
+fixed row-sum weight class:
+
+| `v` | 31 | 33 | 37 | 39 |
+|---|---|---|---|---|
+| time | 0.8 s | 4.3 s | 64 s | **22.9 GB, stopped** |
+
+Each solution was verified by building the `4v×4v` Williamson array and checking
+`HHᵀ = 4v·I` in exact integers. The 39 run needed 2.86×10⁹ fingerprints (22.9 GB) and hit
+swap, so **36 GB of RAM caps this implementation at 37** — a resource limit, stated as one.
+The agent also disclosed that for `v = 33, 37` the weight class was fixed from the archived
+solution's row sums (one of 4 and 5 admissible classes); within that class the search is
+exhaustive. That is the right level of disclosure for a calibration.
+
+**I verified the order-148 certificate myself**: four symmetric length-37 sequences with row
+sums `(11,3,3,3)`, `ΣAᵢ² = 148·I`, and `HHᵀ = 148·I` exactly.
+
+**It also verified the archive's entire Williamson table** — all 102 quadruples, block sizes
+1–811, including building the full 3244×3244 matrix for `v = 811` and checking
+`HHᵀ = 4·811·I` with zero error. That is an independent confirmation of the archive audit
+from the matrix side.
+
+**The 599 run is uninformative, and it says so**: 593 million state evaluations, best
+residual 199,104, coverage `10⁻³⁵²·⁵`. Its own calibration fails at `v = 33` where solutions
+are known.
+
+### The Paley near-miss
+
+This is the most useful thing in the report. The Paley difference set `(599, 299, 149)` —
+which exists because `599 ≡ 3 (mod 4)` — gives a natural `±1` sequence, and four shifted
+copies give autocorrelation `−1` off peak, close to the `0` that Williamson needs.
+
+What kills it is visible in the Fourier domain. I computed the character sums directly: at
+**every** nontrivial character,
+
+    |λ(χ)|² = 600,   so four shifted rows give 4·600 = 2400,
+
+against the `2396` required. A **uniform defect of exactly 4** — one per sequence — offset
+by a deficit at the trivial character, which is precisely the weight condition.
+
+I verified this at `t = 1, 2, 3, 7` and got `600.000000` each time.
+
+So the natural construction for `599` is off by exactly one per row, at every character.
+That is not a small technicality — it is the reason this order resisted every classical
+route, and it explains why the successful 668 case needed a genuine search rather than a
+formula. The Paley set is the right shape with the wrong constant.
