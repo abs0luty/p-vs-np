@@ -656,3 +656,37 @@ literally one pixel per entry. For all `n ≤ 1024` — including every order I 
 **Caveat.** The sample is 3.8%, not exhaustive, and the 23 composition-built orders were
 confirmed only at the PNG level. Within that scope the archive is reliable, which is what
 the rest of this note assumes.
+
+## Orders 2876 and 2956, and a corrected reading of the congruence condition
+
+An exact meet-in-the-middle attack on `m = 719` and `m = 739`.
+
+**Profile counts, verified here:** `m = 719` has **34** admissible `|r|` multisets and
+`m = 739` has **39**, both with `max |r| = 53`. That is consistent with the bound
+`|r| ≤ 2√m` — `2√719 ≈ 53.6` — and with the 28 profiles I counted at `m = 599` where
+`2√599 ≈ 48.9`.
+
+**A correction to my brief.** I stated `r_i ≡ 3 (mod 4)` as a restriction. It is not one.
+Under the normalisation `a_0 = +1`, one has `r_a = 1 + 2S` with `S ≡ (m−1)/2 (mod 2)`, so
+`r_a ≡ 3 (mod 4)` whenever `(m−1)/2` is odd — which holds automatically for `m ≡ 3 (mod 4)`,
+including 599, 719 and 739. **The congruence is a consequence of the normalisation, not an
+independent constraint.** The substantive necessary conditions are only: `r_i` odd,
+`|r_i| ≤ m`, `Σr_i² = 4m`, and `w_i = (m+r_i)/2` integral.
+
+That matters for how the searches are read: any agent that filtered on "`r ≡ 3 mod 4`" as a
+pruning rule was applying something already guaranteed, not gaining anything.
+
+**Ceiling, measured: v = 27.** The exact method enumerates all `2^{(m−1)/2}` symmetric
+sequences and matches complementary pair-autocorrelation sums by hashing. It solves
+`m = 7, 13, 21, 25, 27` with every matrix explicitly verified. At `m = 33` the pair table
+needs `S = 2^16` sequences and `N ≈ 2.15×10⁹` sums (~34 GB), which is infeasible; CDCL SAT
+solved `m = 21` in 29 s but not 25 or 33. **So its ceiling is below 33, and by the round's
+own criterion its failure at 719/739 is uninformative** — which it stated rather than
+working around.
+
+**I verified the order-108 certificate myself.** The four 14-free-entry rows expand to
+symmetric length-27 sequences with row sums `(7,7,−1,3)`; `ΣAᵢ² = 108·I` and the assembled
+108×108 matrix satisfies `HHᵀ = 108·I` exactly.
+
+**At the targets:** exact MITM is out of reach (`S = 2^359`, `N ≈ 2^719`), and a 30-second
+annealing run reached `F ≈ 1.3×10⁵` against a required 0. No matrix, no nonexistence claim.
