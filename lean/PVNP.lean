@@ -5,3 +5,4 @@ import PVNP.Ladner
 import PVNP.AbelianSquares
 import PVNP.Complexity
 import PVNP.DPLL
+import PVNP.Tseitin
