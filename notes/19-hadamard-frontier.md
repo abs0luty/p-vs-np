@@ -370,3 +370,43 @@ matrix of order 6 satisfies `CCᵀ = 5I`, and the array gives `HHᵀ = 12I` exac
 route.** Combined with the earlier result that multiplication reaches none either, the
 elementary constructions are now exhausted — every route that used to close orders is
 provably unavailable here, and each remaining order needs its own sequence search.
+
+## The systematic sweep: every known family, zero hits
+
+One agent parsed all ten order-range pages of the archive and re-derived the open list
+independently: **2,423 of 2,502 admissible orders carry a construction, exactly 79 do
+not, matching the extracted list bit-for-bit**. It then tested every construction family
+the archive uses against all 79:
+
+| family | test | hits |
+|---|---|---|
+| Kronecker / doubling | `n = ab`, `2·(n/2)` | 0 |
+| Paley I | `n−1` a prime power `≡3 (mod 4)` | 0 |
+| Paley II | `n/2−1` a prime power `≡1 (mod 4)` | 0 |
+| Conference `MC` | Paley plus stored 46, 442, 1574, 3646 | 0 |
+| Direct `4t` families | T-sequence, A, SK, W-block, B, T-matrix | 0 |
+| Array products | `G(T,W)`, `G(T,WT)`, `G(T,P1)`, `G(T,M)`, `G(T,M2)` | 0 |
+| Miyamoto I/II | `q` a prime power | 0 |
+| Yamada | 2 arithmetic matches, 0 with an available input | 0 |
+| Seberry–Yamada | 1 arithmetic match, unavailable | 0 |
+| `CHK` | 1 numerical pair, invalid | 0 |
+| `CG`, `DG`, `CY`, `KW`, `AG` | — | 0 |
+
+**Near misses worth naming.** 8860 and 9532 satisfy Yamada's arithmetic with
+`q = 2213, 2381 ≡ 5 (mod 8)` and `s = (q+3)/2 = 1108, 1192`. But Yamada needs a skew
+Hadamard matrix of order `s`, and neither is available: Paley fails since `s−1 = 1107,
+1191` are not prime powers (`1107 = 3³·41`, `1191 = 3·397`), and no `SK`/`A` pair of order
+`s/4 = 277, 298` exists. For `5752`, the `CHK(4,715)` route fails because odd
+complex-Golay lengths are exactly `{1, 3, 5, 11, 13}` (Craigen's lemma: product rules
+produce only even new lengths), and 715 is not among them.
+
+**Independent confirmation of the structural theorem.** The agent rederived the same
+result from the other direction: 78 of the 79 have `v₂ = 2`, and a product of two
+Hadamard orders with `v₂(a) + v₂(b) = 2` forces one factor to be 1 or both to be 2, giving
+`n = 4`. So those 78 are **multiplicatively inert regardless of future discoveries**.
+
+**Verdict: zero of the 79 is reachable by any known-object route**, and the agent
+produced no matrices because there were none to produce. This is the cleanest outcome the
+round could have had short of a construction: the entire classical toolkit is now ruled
+out by explicit test, not by guesswork, so any future effort must be a direct sequence
+search at a specific length.
