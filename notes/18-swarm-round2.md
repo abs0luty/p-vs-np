@@ -98,4 +98,184 @@ where a referee looks first.
 
 ---
 
-*(Further sections appended as the remaining agents report.)*
+## Relativisation — a runnable BGS toy model
+
+Baker–Gill–Solovay (1975): there are oracles `A, B` with `P^A = NP^A` and
+`P^B ≠ NP^B`, so no relativising technique can settle P vs NP. The mechanism is made
+concrete and checkable in `bgs_toy/bgs_toy.py` (runs in seconds, exits 0, prints its
+own evidence).
+
+**The model, fixed before any computation.** Oracles are finite sets of strings of
+length ≤ 8. Machines are straight-line programs over a 12-instruction set (READ, QAPP,
+QUERY, BRANCH, HALT, GUESSAPP, …) with step budget `t(n) = n^k`. Running off the end, a
+malformed query, or exceeding the budget all mean reject. A restriction `R1` — a
+machine diagonalised at length `n` queries only strings of length `≤ n` — is asserted at
+run time and is needed for soundness.
+
+**The diagonalisation.** `L_B = {0^n : B ∩ {0,1}^n ≠ ∅}`, which is in `NP^B` by
+guessing a witness. Build `B` in stages `n = 1..8`: run machine `M_n` on `0^n`; if it
+outputs 0, add a length-`n` string it never queried (exists because the number of
+length-`n` queries is `≤ t(n) < 2^n`); if it outputs 1, add nothing. Then
+`L_B(0^n) = 1 − output`, and adding an unqueried string cannot change the run, so
+`M_n` errs.
+
+**Verified here, independently.** From the final
+`B = {00, 000, 0000, 00001, 000001, 0000001, 00000001}` I recomputed
+`L_B(0^n)` for `n = 1..8` and got `[0,1,1,1,1,1,1,1]`, matching the claim, with string
+lengths `{2,…,8}` present and none at length 1. I also checked the pigeonhole condition
+directly:
+
+| `n` | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| `k` used | 1 | 1 | 1 | 1 | 2 | 2 | 2 | 2 |
+| `t(n)` vs `2^n` | 1<2 | 2<4 | 3<8 | 4<16 | 25<32 | 36<64 | 49<128 | 64<256 |
+
+Every stage satisfies `2^n > t(n)`, so an unqueried string always exists. At `k = 3`
+the condition fails at every `n ≤ 8` (`8³ = 512 > 256`), which is why the model switches
+`k` per length — an honest constraint of the small model, not a hidden assumption.
+
+**Correction to my own brief.** I asked for an oracle for SAT described as
+"PSPACE-complete". That is wrong twice: SAT is NP-complete, and the BGS easy oracle is
+PSPACE-complete (TQBF), giving `P^A = NP^A = PSPACE`. The agent caught it. The toy's
+`A` is a finite fragment of true QBF codes, so it verifies only `L_A ∈ P^A` on all 64
+codes — not the class equality, which rests on Savitch and PSPACE-completeness and is
+cited rather than simulated.
+
+**What it does and does not show.** It exhibits checkably: the length-staged
+diagonalisation, the unqueried-witness pigeonhole, both diagonal branches, membership in
+`NP^B`, and the failure of all eight enumerated machines. An additional sweep ran all
+1884 programs of length ≤ 3 over a 12-instruction subset against the final `B`: none
+halts and agrees with `L_B` on all lengths. It does **not** formalise BGS — only 8
+machines are separated, because each diagonalisation consumes a distinct length and
+`n ≤ 8`. The real theorem separates *all* polynomial-time machines using unbounded
+lengths. **Nothing here bears on P vs NP.**
+
+## The methodological point
+
+Three of the four completed results this round are, in the agent's own words,
+mechanism illustrations rather than theorems — and all three resisted the temptation to
+overclaim. That is the correct shape. The natural-proofs computation proves no circuit
+lower bound; the BGS toy formalises no separation; the survey establishes nothing about
+the problem's truth, only about the quality of arguments addressed to it. Each states
+its ceiling explicitly, which is what makes them usable.
+
+## Bounded treewidth 3-SAT
+
+A genuine polynomial-time fragment: 3-SAT on formulas whose primal graph has
+treewidth `≤ w` is solvable in `Θ(2^(w+1)(n+m))` for fixed `w`, by DP over a tree
+decomposition.
+
+**Implemented and checked.** Min-fill elimination for the decomposition, DP over bag
+assignments, models reconstructed and re-verified. Against exhaustive `2^n`
+enumeration on 470 instances (`n ≤ 14`, heuristic width ≤ 3): verdicts agree on
+470/470, SAT 366 / UNSAT 104, and every reconstructed model satisfies all clauses
+(366/366). Decompositions validated on 150 further formulas, with width matching
+`networkx`'s `treewidth_min_fill_in` on 114/114.
+
+**Measured scaling.** On path `k`-trees of known width: `n = 10..320` at `w = 2,3,4`
+gives 4.9 / 12.1 / 27.6 µs per variable, `R² ≥ 0.9995` — linear in `n`, as the DP
+predicts. Exponential in `w`: at `n = 40`, `w = 2..7` gives 0.17, 0.42, 0.96, 2.14,
+4.35, 8.58 ms, a per-`w` factor of about 2.0–2.5.
+
+**Two honest caveats the agent raised itself**, both of which matter:
+
+1. The reported width is a *heuristic upper bound*; correctness does not depend on it,
+   only runtime. Checked against exact treewidth on 84 formula instances (equal on
+   84/84) and 80 denser random graphs (equal on 79/80, one gap of `+1`).
+2. **The decomposition step as implemented is not linear.** Greedy min-fill that
+   recomputes fill scores each step measured `≈ n^2.1` at `w = 16`, `≈ n^2.3` at
+   `w = 3,4`. So beyond `n ≈ 50` end-to-end time is dominated by decomposition, not by
+   the DP. Fixed-parameter theory gives linear-time decomposition for fixed `w`, but
+   that was not implemented, and the linear fits above describe the DP phase only.
+
+**What it establishes.** A correct, verified fixed-parameter algorithm with measured
+linear-in-`n` scaling in its core phase. It is polynomial *only because `w` is fixed*;
+with `w` an input it is exponential. Formulas of unbounded treewidth are not handled at
+all.
+
+## Lean: a Ladner padding fragment
+
+Added to **this** repo as `lean/PVNP/Ladner.lean`, wired into `PVNP.lean` and the axiom
+audit. I verified the file myself: no `sorry`, no `axiom`, and `lake build` completes
+with 14 jobs and no warnings.
+
+**What is proved, unconditionally** (zero hypotheses): a self-delimiting encoding in
+`{0,1}` (`dbl` doubles each bit, `encode x = dbl x ++ [0,1]`, `pad f x = encode x ++
+ones (f |x|)`), and
+
+```lean
+parseAux_pad   : parseAux (encode x ++ ones a) = some (x, a)
+pad_injective  : Function.Injective (pad f)
+padded_pad_iff : padded L f (pad f x) ↔ L x
+```
+
+**What is proved at the `Model` level** (with explicit hypotheses: `f` polynomially
+bounded, padding efficiently computable):
+
+```lean
+sat_in_P_of_padded_in_P : M.MemP (padded SAT f) → M.MemP SAT
+padded_not_in_P         : ¬ M.MemP L → ¬ M.MemP (padded L f)
+padded_npHard           : M.NPHard L → M.NPHard (padded L f)
+reduces_to_padded       : M.Reduces L (padded L f)
+```
+
+`sat_in_P_of_padded_in_P` is exactly the requested key step: `padded SAT ∈ P ⇒ SAT ∈ P`,
+hence `SAT ∉ P ⇒ padded SAT ∉ P`, and `SAT ≤p padded SAT`.
+
+**Axiom output**, exact from `lake env lean PVNP/Audit.lean`: every new theorem depends
+on `[propext]` or `[propext, Quot.sound]` only. No `sorryAx`, no `Classical.choice`.
+
+**The honest gap**, stated by the agent and confirmed by the axioms: this is the
+tractable fragment, **not Ladner's theorem**. The padded language here is NP-hard and,
+given `SAT ∉ P`, outside `P` — which makes it *not* a Ladner witness, since an efficient
+padding of an NP set would be NP-complete. Ladner's actual witness uses a diagonalised,
+slowly-growing padding that this does not formalise. Also unproved: that `padded SAT ∈
+NP` (needs a concrete verifier; the opaque `PT` cannot derive it), and `SAT` is a
+*parameter* rather than a concrete language, so Cook–Levin is not reproven.
+
+## The pvsnp-lean core, verified — and a correction
+
+An agent reimplemented independently (own brute force, own DPLL cross-validated against
+exhaustive search on 4,000 random CNFs, own Davis–Putnam). I re-checked its central
+claims myself from the extracted clause set.
+
+**The core.** 26 ternary clauses over 9 variables `x₀…x₈`, of which `x₆` appears in 22
+clauses and `x₇`, `x₈` in only the final two. My own check:
+
+| property | result |
+|---|---|
+| clause count | 26, all length 3 |
+| distinct variables | 9 (`x₀…x₈`) |
+| unit clauses | 0 |
+| pure literals | **0** — every variable occurs in both polarities |
+| satisfying assignments of 512 | **0** (UNSAT) |
+
+**Correction to my own brief.** I asked the agent to check that the core is "refutable
+by unit propagation + pure literal elimination alone", suggesting the `zeroFallback`
+claim was real for it. That premise is wrong: with zero unit clauses and zero pure
+literals, propagation and pure-literal elimination cannot start at all. The core is
+refutable only by a stronger rule — Davis–Putnam resolution derives the empty clause in
+39 resolvents, which matches the repo's actual `hasResolutionConflict` mechanism.
+
+**The sharper finding.** The `0` in `decideBranchCounted = (false, 0)` is not a proof
+technique. Line 775 of `Unrestricted.lean` is
+
+```lean
+def decideBranchCounted (size : Nat) (f : CNF) : Bool × Nat :=
+  if hasHiddenParitySuffix f then (false, 0) else …
+```
+
+a hard-coded pattern match on the final 26 clauses that returns UNSAT before any
+solving happens. Applied to the core itself this is circular: `hiddenParitySuffix core =
+core`, so the core is decided UNSAT by being recognised as itself. The family theorem is
+a correctness statement about a lookup table.
+
+That does not make the theorem false — it is true, and now independently confirmed — but
+it relocates what it means. `hiddenParityFamily_zeroFallback` says: any formula *ending
+in this fixed 26-clause block* is UNSAT, and the solver returns UNSAT on recognising the
+block. Since the block is unsatisfiable and adding clauses to an unsatisfiable formula
+keeps it unsatisfiable, the verdict is forced by monotonicity whatever the prefix is.
+The prefix length being unbounded changes nothing, because the refutation is always the
+same 9-variable object. **No polynomial bound on the general solver follows**, and the
+repo's own `decideCNFCounted_le` at line 727 remains `2^(vars+1)`.
+

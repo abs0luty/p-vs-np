@@ -18,6 +18,8 @@ out the obvious lines of attack.
 | P closed under complement, ∪, ∩ | proved in Lean |
 | P = NP ⟹ NP = coNP | proved in Lean |
 | NP ≠ coNP ⟹ P ≠ NP | proved in Lean |
+| padded SAT ∈ P ⟹ SAT ∈ P (Ladner padding fragment) | proved in Lean, conditional on `Model` + efficient padding |
+| SAT ∉ P ⟹ padded SAT ∉ P, and padded SAT is NP-hard | proved in Lean |
 | P ≠ NP | **open** |
 
 The `Model` parameter is a bundle of standard facts about polynomial time.
@@ -60,7 +62,22 @@ Current output:
 'PVNP.Model.memP_union' depends on axioms: [propext]
 'PVNP.Model.np_eq_conp_of_P_eq_NP' depends on axioms: [propext, Classical.choice, Quot.sound]
 'PVNP.Model.ne_of_conp_ne' depends on axioms: [propext, Classical.choice, Quot.sound]
+
+'PVNP.parseAux_pad' depends on axioms: [propext]
+'PVNP.pad_injective' depends on axioms: [propext]
+'PVNP.padded_pad_iff' depends on axioms: [propext]
+'PVNP.pad_length_bound' depends on axioms: [propext, Quot.sound]
+'PVNP.reduces_to_padded' depends on axioms: [propext, Quot.sound]
+'PVNP.sat_in_P_of_padded_in_P' depends on axioms: [propext, Quot.sound]
+'PVNP.padded_not_in_P' depends on axioms: [propext, Quot.sound]
+'PVNP.padded_npHard' depends on axioms: [propext, Quot.sound]
 ```
+
+The Ladner lines are the padding fragment: a self-delimiting encoding of `x`
+inside `{0,1}`, the reduction `SAT ≤p padded SAT`, and the hardness transfer.
+The padded language is the hardness-carrying one, so it is NP-hard, not a
+witness for Ladner; the non-completeness half needs the diagonalised padding and
+is not formalised.
 
 ## Layout
 
@@ -83,6 +100,7 @@ lean/
   PVNP/Basic.lean        languages, PolyTime, MemP, MemNP, Reduces, NP-hard/complete
   PVNP/Arith.lean        the length arithmetic behind closure of NP under reduction
   PVNP/Results.lean      the theorems
+  PVNP/Ladner.lean       padding fragment: padded SAT ∈ P ⟹ SAT ∈ P; NP-hardness transfer
   PVNP/Audit.lean        axiom audit
 ```
 

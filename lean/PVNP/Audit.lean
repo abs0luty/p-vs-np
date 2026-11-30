@@ -27,6 +27,24 @@ import PVNP
 #print axioms PVNP.Model.ne_of_np_not_subset
 #print axioms PVNP.Model.subset_of_P_eq_NP
 
+-- Ladner padding fragment (Option A): self-delimiting encoding, the reduction
+-- `SAT ≤p padded SAT`, and hardness transfer.
+#print axioms PVNP.allTrue_ones
+#print axioms PVNP.ones_length
+#print axioms PVNP.dbl_length
+#print axioms PVNP.encode_length
+#print axioms PVNP.encode_cons
+#print axioms PVNP.parseAux_pad
+#print axioms PVNP.pad_injective
+#print axioms PVNP.padded_pad_iff
+#print axioms PVNP.pad_length
+#print axioms PVNP.pad_length_bound
+#print axioms PVNP.reduces_to_padded
+#print axioms PVNP.padded_in_P_imp_original_in_P
+#print axioms PVNP.sat_in_P_of_padded_in_P
+#print axioms PVNP.padded_not_in_P
+#print axioms PVNP.padded_npHard
+
 -- abelian squares (correction to arXiv:2604.23188)
 #print axioms PVNP.countA_append
 #print axioms PVNP.not_isAbelianSquare_of_countA_one

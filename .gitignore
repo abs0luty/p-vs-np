@@ -55,3 +55,18 @@ r39.html
 # virtualenvs created by agent runs
 venv/
 .venv/
+
+# round-two agent scratch; verified deliverables (bgs_toy/, impcheck/) are kept
+/affine13/
+/backdoors/
+/planar3sat/
+/sat_experiments/
+/sat_fragments/
+/sat_taxonomy/
+avg_sens
+
+# standalone Lean scaffolding an agent created at the repo root, still in progress;
+# the real project is lean/
+/Tseitin.lean
+/lakefile.toml
+/lean-toolchain
