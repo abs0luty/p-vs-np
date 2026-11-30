@@ -168,3 +168,57 @@ what several of the running agents are aimed at.
 **Also checked and negative:** no extension by Alpöge, Voinov or Reynolds-Haertle beyond
 the twelve; OEIS A007299 records those twelve but says nothing about 2396; `hadamards.com`
 covers only `n ≤ 300`, so 599 is untracked there.
+
+## Necessary conditions: no obstruction, but the search space was mis-sized
+
+For four symmetric ±1 circulants `A₁…A₄` of order 599 with `ΣAᵢ² = 2396·I`, let `r_i` be
+the row sums and `k_i` the number of `+1` entries, so `r_i = 2k_i − 599`.
+
+**Row-sum condition.** Applying the identity to the all-ones vector and using
+`A_i²j = r_i²j` gives `Σ r_i² = 2396`. Each `r_i` is odd and `|r_i| ≤ 47`.
+
+**Correction: there are 28 admissible profiles, not 26.** An earlier agent reported 26 and
+searched only those, which means its search space was short by two. I enumerated odd
+quadruples independently:
+
+| quantity | value |
+|---|---|
+| admissible `\|r\|` multisets with `Σ r_i² = 2396` | **28** |
+| distinct `λ = n + ½Σ r_i` values | 12, namely 555, 563, …, 643 |
+| all `λ ≡ 3 (mod 4)` | yes |
+| profiles containing `\|r\| = 47` | 2 |
+
+Since `A_i ↦ −A_i` preserves the condition, WLOG `a_i(0) = +1`, forcing `r_i ≡ 3 (mod 4)`
+and therefore fixing each sign: `r_i = +|r_i|` when `|r_i| ≡ 3`, else `−|r_i|`. So `λ` is
+determined by the profile. Sample: `(|r|) = (1,3,19,45)` gives `λ = 587`, matching the
+agent's table.
+
+**Fourier condition.** The DFT diagonalises each circulant, so the matrix identity is
+equivalent to `Σ_i λ_i(ω)² = 2396` for every 599th root of unity `ω`. Symmetry makes each
+`λ_i(ω)` real. Writing `β_i = Σ_{s∈S_i} ζ^s`, the non-augmentation part is
+`Σ β_i² = 599`, which is satisfiable over `Z` since `599 = 22² + 9² + 5² + 3²`. At the
+unique prime above 599 the congruence `β_i ≡ k_i (mod P)` is compatible because
+`Σk_i² = 599(λ+1) ≡ 0 (mod 599)`. **No contradiction arises.**
+
+**Off-diagonal congruences.** With `c_i(t) = (A_i²)_{0,t}` one has
+`c_i(t) = 599 − 4(k_i − N_i(t))`, so `c_i(t) ≡ 3 (mod 4)` for `t ≠ 0` and the identity is
+equivalent to the supplementary-difference-set condition `Σ_i N_i(t) = λ` for all
+`t ≠ 0`. Modulo 8 the count of `3`s must be odd, which is exactly what `Σc_i ≡ 0 (mod 8)`
+requires. **No further parity condition.**
+
+**Prime order adds nothing.** Over `Q`, `Q[C₅₉₉] ≅ Q × Q(ζ₅₉₉)` and the augmentation
+ideal is a field — but over `Z` the correct object is the fibre product
+`Z[C₅₉₉] ≅ {(m,f) ∈ Z × Z[ζ] : m ≡ f (mod 1−ζ)}`, an order of index 599, whose
+augmentation ideal `(1−ζ)Z[ζ]` is *not* a field. The ramified congruences reduce to
+`599 | Σk_i²`, automatic. So the field/order structure forces nothing new.
+
+**Conclusion: 599 is not ruled out by any modular, parity, Fourier or ramification
+obstruction.** The conditions are equivalent to `Σr_i² = 2396`, the SDS `λ`-condition, and
+`λ ≡ 3 (mod 4)`, and all are simultaneously satisfiable. That cuts both ways: there is no
+shortcut proof of impossibility, and equally no shortcut construction — a search at 599
+has to be a genuine combinatorial search over the 28 profiles, not a deduction.
+
+**Consequence for the running searches.** Any search that fixed its weight classes from
+the earlier 26-profile list was exploring a space that omits two valid profiles, including
+both extreme `|r| = 47` cases. That is a plausible reason for an unexplained failure and
+should be corrected before the result is interpreted.
