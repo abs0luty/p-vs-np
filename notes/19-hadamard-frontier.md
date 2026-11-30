@@ -690,3 +690,47 @@ symmetric length-27 sequences with row sums `(7,7,−1,3)`; `ΣAᵢ² = 108·I` 
 
 **At the targets:** exact MITM is out of reach (`S = 2^359`, `N ≈ 2^719`), and a 30-second
 annealing run reached `F ≈ 1.3×10⁵` against a required 0. No matrix, no nonexistence claim.
+
+## Order 2676 reduces to a 223-order problem — the sharpest target of the round
+
+2676 was the one order where a genuine reduction exists rather than just a search.
+
+**The reduction.** `2676 = 4·223·3`. Cooper–Wallis with T-matrices of order `t` and
+Williamson matrices of order `w` gives `H(4tw)`. Since `W(3)` is known — we enumerated the
+order-3 Williamson quadruples earlier this round — the target reduces to
+
+    H(2676)  ⟸  T-matrices of order 223,
+
+a **113-variable problem** instead of a 669-order one. I verified the arithmetic. No
+published `T(223)` exists: the Cati–Pasechnik database leaves 223 blank and Koukouvinos
+(1994) lists it among undecided orders.
+
+**Fourier and weight conditions pass at every character order**, so again no obstruction.
+At the trivial character the row sums are odd with `Σrᵢ² = 2676`, giving **43** admissible
+multisets — I confirmed that count independently. At order-3 characters the conditions
+`ΣSᵢᵣ² = 2676` and `Σrᵢ² = 2676` are jointly satisfiable with an explicit example. At
+order-223 characters, Parseval forces `Σwᵢ = 223`, also satisfiable. And `1−ζ₆₆₉` is a unit,
+so the order-669 characters add nothing.
+
+**Calibration, in two separate methods.**
+
+| method | solves | fails |
+|---|---|---|
+| generic T-sequence search | length 25 | length 33 (residual 2) |
+| Xia–Xia–Seberry–Qin `6m+1` construction | `m = 6` (`t = 37`) | `m = 13` (`t = 79`), residual 24 |
+
+Both die far below known cases — T-sequences are known at lengths 107, 209 and 641, so a
+method that fails at 33 is not measuring the problem.
+
+**Verified pipeline.** `T(37)` combined with `W(3)` produced an explicit 444×444 matrix with
+`HHᵀ = 444·I` exactly, so the Cooper–Wallis plug-in works end to end.
+
+**But the target is still out of reach.** `t = 223` is 6× beyond the last solved `m = 6` in
+the structured construction and 8.5× beyond the last calibration failure. The missing
+ingredient is a genuine `T(223)`, not an implementation detail. No matrix at 2676, and no
+nonexistence claim.
+
+**Why this matters for the round as a whole.** It is the only case where a different
+question was found to be the right one — not "search at 669" but "search at 223." That is
+what a genuine reduction buys, and it is the one thread here that could plausibly be
+picked up by someone with more compute than we have.
