@@ -279,3 +279,83 @@ The prefix length being unbounded changes nothing, because the refutation is alw
 same 9-variable object. **No polynomial bound on the general solver follows**, and the
 repo's own `decideCNFCounted_le` at line 727 remains `2^(vars+1)`.
 
+## The Level 5b benchmark, verified
+
+The repo stores 1,200 inputs in `experiments/level5b-extended3/Inputs.lean`; the
+"Level 5b" claim concerns the first 400. An agent reimplemented the affine phase and an
+independent oracle; I re-parsed the file myself.
+
+**The instances are tiny.** Every one of the 400 uses only variables `{0,1,2}` and at
+most 5 clauses — brute-forceable over `2^3` assignments. My own parse of the file
+confirms: 1,200 total entries, variables `{0,1,2}`, max 5 clauses.
+
+**My independent count of the sharpest statistic:**
+
+| statistic | value |
+|---|---|
+| empty formulas among the 400 | **67** |
+| formulas whose clauses are all 3-distinct-variable | 22 (+ the 67 vacuously) = 89 |
+| of those 89, UNSAT | 2 |
+
+The agent's 89 / 87 SAT / 2 UNSAT is exactly right, once the 67 empty formulas are
+counted as vacuously satisfying the condition. The other 311 inputs contain at least one
+clause with a repeated variable, which collapses to a width-2 clause.
+
+**Verdicts.** 233 SAT / 167 UNSAT, and all 400 stored verdicts match an independent
+brute-force oracle — as do the 800 "additional" inputs. So the benchmark does establish
+what it claims on its own terms.
+
+**But "zero fallback" is not the affine test.** Under the natural reading — decided by
+XOR/parity refutation alone — only **82 of 400** qualify. The fuller affine phase
+decides 399/400, with one genuinely interesting fall-through: seed 399, whose extracted
+system pins `x₂ = 0, x₀ = x₁ = t` and normalises to contradictory units `{t, ¬t}` —
+UNSAT, but with no empty clause, so the affine test returns "none". And the counter in
+`OneInThree.decideCounted` reads zero for *any* non-branching exit (suffix match, pure
+elimination plus one of five conflict detectors, or frontier classification), so a zero
+counter does not imply parity refutation at all.
+
+**What the benchmark does not show.** That the solver never meaningfully falls back;
+that all instances are decided by parity; or anything about general 1-in-3-SAT. Sixty-
+seven of the 400 are the empty formula, and the UNSAT mass sits in degenerate
+quasi-2-clause cases. This is a synthetic enumeration, not random sampling. The `O(m⁴)`
+theorem bounds *counted affine work*, not a decision procedure, and the repo's own
+branching bound remains `2^n`.
+
+## The implication web, and how to falsify a claimed SAT algorithm
+
+If `P = NP` then a great many things follow. The useful question for auditing a claim is
+not whether you believe it, but **which consequence is cheapest to test**.
+
+**The web, with types.** `SAT ∈ P` (Cook–Levin); `NP = coNP` (immediate, `P` closed
+under complement); `PH = P` (Stockmeyer 1976); `NP ⊆ P/poly` hence `PH = Σ₂^P`
+(Karp–Lipton 1980 — note KL is the *weaker* nonuniform statement, subsumed by `PH = P`);
+`FACTORING ∈ P` (conditional, by self-reduction); `GI ∈ P` (conditional); no sparse
+NP-complete set (Mahaney 1982); ETH fails (Impagliazzo–Paturi 2001).
+
+**Check 1 — `FACTORING ≤p SAT`, actually run.** Bit-blast `p·q = N` into CNF via a
+Tseitin shift-and-add multiplier, solve with Glucose. The encoder agreed with trial
+division on all `N ∈ [4,300]` (297/297), and 26 curated composites — including `97²`,
+`101³`, `1009·1019` — were factored with `p·q = N` verified, each under 0.03 s. Also
+verified that a decision oracle plus self-reduction rebuilds the factors in exactly
+`nvars` calls. **This shows the reduction, not anything about SAT's complexity**: all
+correctness and speed are inherited from Glucose.
+
+**Check 2 — the collapse, as logic rather than numbers.** A collapse constrains
+infinite families and admits no finite refutation, so a numeric test would be
+meaningless. Instead the agent enumerated all 1024 truth assignments of the atomic
+claims under the cited edges: 161 are admissible, and in the unique admissible `P = NP`
+world every listed consequence is forced. That verifies the *web's logic*, not the
+mathematics of each edge.
+
+**The falsification protocol.** The cheapest testable consequence is not factoring and
+not the collapse — it is the claimed SAT algorithm itself, because one certified
+counterexample kills it with no theory required. The protocol: emit planted and random
+3-CNF at ratio 4.3, `n = 20..200`, attach a *verified* certificate to every satisfiable
+instance, run the candidate with per-instance timeouts, and halt at the first instance
+where a SAT claim's assignment violates a clause or an UNSAT claim contradicts a
+verified assignment. Implemented and run: it passes Glucose 80/80 and falsifies a
+majority-greedy stand-in at instance 0.
+
+**The honest limit of the protocol:** UNSAT answers are never certified, so passing
+means only "no counterexample at the sampled `n`." Necessary, not sufficient.
+
