@@ -85,3 +85,50 @@ This also explains why the archive is stuck where it is: the remaining orders ar
 the ones that arithmetic cannot help with, so each needs its own construction. The
 August 2026 breakthrough attacked twelve such orders directly, one at a time, and that is
 the only method that can work here.
+
+## The literature disagrees with itself about how many orders are open
+
+Three different numbers are in circulation for "how many orders below 10,000 remain open",
+and they are all defensible:
+
+| source | count | status |
+|---|---|---|
+| `math74.com/Hadamard` archive | **79** | current as of Nov 2026 |
+| Egan–Kotsireas–London–Ó Catháin survey, **abstract** | **85** | v2, 3 Nov 2026 |
+| same survey, **PDF body and Table 5** | **95** | stale |
+
+I confirmed the abstract figure directly: it reads "the 85 orders up to 10,000 at which no
+Hadamard matrix is currently known", and the v2 comments say "Updated to reflect 10
+additional orders closed since our initial upload." But `95 − 10 = 85` while the PDF body
+(and Table 5, which sums to 95) was never updated. So the survey has an internal
+propagation bug: the metadata and abstract moved, the manuscript did not.
+
+**The survey also lags the archive on specific orders.** Sixteen orders that the survey
+lists as open have explicit construction expressions in the archive:
+
+    2572, 3356, 3436, 3820, 4204, 4792, 5164, 5912, 6712, 6796, 7516, 7572,
+    8248, 8332, 8696, 9260
+
+None of these is among the 79. So the discrepancy does not close any target directly — but
+it is a reminder that "the literature says X is open" is weaker evidence than it looks.
+The agent could not independently verify those sixteen matrices, and the survey itself
+(Remark 8) documents erroneous construction claims in the literature at orders 2076 and
+6108, so they should be treated as archive-asserted rather than confirmed.
+
+**A semantic point worth keeping.** The archive's label is `no construction known`, which
+is a statement about its program, not about mathematics. The survey's "no Hadamard matrix
+is currently known" is epistemic. **No source proves any of these orders impossible**, and
+none could — every one is a multiple of 4, exactly where existence is conjectured. Reading
+"Unknown" in the archive as "does not exist" would be a category error.
+
+## Status of the three smallest targets
+
+| order | factorisation | archive | survey | any partial result? |
+|---|---|---|---|---|
+| 2396 | 4·599 | no construction | open, "smallest open order" | none |
+| 2676 | 4·669 = 12·223 | no construction | open | none |
+| 2876 | 4·719 | no construction | open | none |
+
+No source dated after August 2026 claims a construction at any of the 79. The twelve
+orders resolved in August 2026 were all below 2000, and the follow-up work extended
+above 2000 but not into this set.
