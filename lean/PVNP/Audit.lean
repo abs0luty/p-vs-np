@@ -52,6 +52,15 @@ import PVNP
 #print axioms PVNP.evenLen_inP
 #print axioms PVNP.evenLen_inNP
 
+-- DPLL: correctness and the node-count bound. The bound is an UPPER bound of
+-- 2^(k+1)-1; it does not by itself show the algorithm is not polynomial.
+#print axioms DPLL.sat_restrict
+#print axioms DPLL.Sat_split
+#print axioms DPLL.solve_correct
+#print axioms DPLL.solve_nodes_bound
+#print axioms DPLL.solve_nodes_le
+#print axioms DPLL.exponential_worst_case_bound
+
 -- abelian squares (correction to arXiv:2604.23188)
 #print axioms PVNP.countA_append
 #print axioms PVNP.not_isAbelianSquare_of_countA_one

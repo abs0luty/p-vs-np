@@ -439,3 +439,39 @@ complexity, and it neither implies `P = NP` nor validates any guarded-family `P 
 claim. The finite-size caveat matters: at `n = 16, d = 4.2` the sample is 76% SAT, and
 the true 50% crossing is near `d = 4.6`.
 
+## DPLL, formalised — and a correction to my own brief
+
+`lean/PVNP/DPLL.lean`, added to this repo, builds clean (18 jobs) with no `sorry`, no
+`axiom`, no `native_decide`. It formalises a full-tree DPLL: `restrict v b` drops
+satisfied clauses and deletes `v`-literals, `solve` branches on each variable, and the
+verdict is proved equal to semantic satisfiability.
+
+```lean
+sat_restrict          : a v = b → sat a (restrict v b f) = sat a f
+Sat_split             : Sat f ↔ Sat (restrict v false f) ∨ Sat (restrict v true f)
+solve_correct         : (solve vs f).fst = true ↔ Sat f
+solve_nodes_bound     : (solve vs f).snd + 1 ≤ 2 ^ (vs.length + 1)
+solve_nodes_le        : (solve (distinctVars f) f).snd ≤ 2 ^ ((distinctVars f).length + 1) - 1
+```
+
+Axiom output, verified here: `sat_restrict` and `Sat_split` depend on
+`[propext, Quot.sound]`; the rest on `[propext, Classical.choice, Quot.sound]` — Lean's
+kernel axioms, the `choice` arising from `omega` arithmetic. No `sorryAx`.
+
+**Correction to my own brief.** I asked for a theorem "establishing that this algorithm
+is NOT polynomial." That was wrong, and the agent caught it: `solve_nodes_bound` is an
+**upper** bound, and an upper bound alone does not rule out polynomiality — a tighter
+polynomial bound would be equally compatible with the same statement. Establishing
+`Θ(2^n)` needs a matching `Ω(2^k)` lower bound, which was *not* formalised.
+
+What is honestly claimed is therefore narrower and still useful: an exponential
+worst-case *upper* bound of `2^(k+1) − 1` for this specific solver, plus the
+unconditional statement that no polynomial bound is provided for it, so it is not a
+witness to `P = NP`. The bound is *empirically* tight — `#eval` on the both-polarity
+unit family gives node counts exactly `1, 3, 7, 15` for `k = 0,1,2,3` — but tightness is
+observed, not proved.
+
+**Scope.** No unit propagation, no clause learning, no early exit. It is a clean,
+citable fragment of the `2^n` behaviour that note 17 attributes to the audited repo's
+line 727, established independently rather than taken on trust.
+
