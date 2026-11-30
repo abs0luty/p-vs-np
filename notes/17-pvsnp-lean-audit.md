@@ -124,6 +124,65 @@ relying on the kernel alone:
   does mean the headline family theorem carries a compiler-trust assumption that the
   rest of the development does not.
 
+## The paper's own words
+
+The Zenodo preprint (17 pages, MD5 `6f0486e9fa11e84d5774543879972f53`, matching the
+published checksum) was audited separately. It settles the question, because the
+author states the gap himself. Quotes below are verbatim from the PDF.
+
+**What is actually proved.** The paper contains exactly one displayed theorem (p. 9,
+§10.5):
+
+> "Theorem. Membership in the specified guarded 3-SAT family, and satisfiability of
+> every member, are decidable in polynomial time.
+> The theorem holds for arbitrarily large members of the guarded family. The full
+> written proof appears in [R4]."
+
+Quantified over *a specified family*, not over 3-SAT — and the proof is deferred to
+`[R4]`, a supplement marked "will be published separately."
+
+**What the title claims.** The "Principal result" (p. 1) is a different statement:
+
+> "On an unbounded hidden-parity 3-SAT family, the solver decides every instance in
+> polynomial worst-case time by recognising a fixed contradictory suffix."
+
+Again family-quantified. *Nowhere in the body is `P = NP` stated as a theorem.* The
+title and abstract say "thereby proving P = NP"; the mathematics does not.
+
+**The crux, conceded in the paper.** On why the budget argument fails in general
+(§7):
+
+> "In unrestricted branching on x, a clause containing neither x nor its negation can
+> survive in both children. The same budget argument therefore needs a separate
+> justification for unrestricted inputs."
+
+And on what is excluded from the accounting (§10.7):
+
+> "Exact branching and the individual operation bit costs are expressly excluded"
+
+That is the same gap the Lean code shows structurally: the bound holds on paths that
+avoid branching, and branching is where the `2^n` bound lives.
+
+**The empirical claims are self-reported.** The 75 benchmarks are checked by Lean only
+against *archived expected answers*; as the paper says, it "does not independently
+rerun those 75 historical solver instances." The 1,049 / 300 / 320 comparison counts
+are "reported by the development agent, not independently replayed in this revision."
+
+**The author's own assessment.** Confirming the verdict independently of the code:
+
+> "The present development establishes polynomial computational bounds for specified
+> unbounded restricted families… with the unrestricted runtime requirement still open."
+
+> "Universal decision correctness therefore does not establish unrestricted polynomial
+> tractability."
+
+> "These 75 benchmark results alone do not establish a polynomial worst-case runtime
+> for unrestricted 3-SAT."
+
+So the paper is not dishonest — it is candid in the body and inaccurate in the title.
+An auditor could not ask for a clearer concession than "the same budget argument
+therefore needs a separate justification for unrestricted inputs."
+
 ## Verdict
 
 **This is not a proof of `P = NP`, and the repository does not contain one.** More
