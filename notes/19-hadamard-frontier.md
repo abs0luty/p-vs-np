@@ -314,3 +314,59 @@ at every non-Paley prime tested, so the data neither predict nor exclude 599. Th
 labelled any inference beyond this as speculation, which is the right call. The honest
 statement is: the solution at 599, if it exists, has no Paley structure to exploit, so it
 must be found by search over the generic classes.
+
+## Goethals–Seidel is a wider class than Williamson
+
+The archive's `G(...)` is the **general Goethals–Seidel** construction, not Williamson.
+Its own legend gives `G(set)` as "order 4 × length" and `B(n,k)` as order `4(n+k)`, so
+`G(B(166,1)) = 4(166+1) = 668`. Williamson is the special case where the four circulants
+are symmetric.
+
+**Validated at both ends.** Small orders: for `m = 1..8` the agent found four circulant
+`±1` matrices satisfying `AAᵀ+BBᵀ+CCᵀ+DDᵀ = 4mI`, built the array and confirmed
+`HHᵀ = 4mI` for orders 4–32. Large: it downloaded the archive's order-1388 specification
+`G(B(342,5))` — a bordered group-developed array over `Z₂×Z₃×Z₅₇` — reconstructed the full
+1388×1388 matrix and verified `HHᵀ = 1388·I` exactly, every off-diagonal entry zero.
+
+**What 2396 needs in this variant:** four circulant `±1` matrices of order 599 with
+`AAᵀ+BBᵀ+CCᵀ+DDᵀ = 2396·I`, i.e. four `±1` sequences over `Z₅₉₉` whose periodic
+autocorrelations sum to zero at every non-zero shift.
+
+**One structured subfamily is excluded.** If all four sequences have *constant* off-peak
+autocorrelation (arising from cyclic difference sets), the only possible constants at
+`v = 599` are `{−1, 55, 287, 595}`, and no four of these sum to zero. So the
+difference-set subfamily cannot work at 599 — another shortcut closed.
+
+**The searching attempt failed and said so.** A multiplier-invariant annealing search over
+orders 13, 23, 26, 46 found no zero-cost solution — but, critically, it also failed to
+recover the archive's known order-892 case at `p = 223`. So the heuristic is weak and its
+failure at 599 is **not** evidence of nonexistence. That self-check is exactly what the
+earlier uncalibrated attempt lacked.
+
+## Conference and skew-Hadamard routes: closed by congruence
+
+**Correction to my own brief.** I wrote that a conference matrix of order `n` gives a
+Hadamard matrix of order `n+1`. **That is wrong.** A conference matrix of order `m > 1`
+has `m` even, so `m+1` is odd and greater than 1, and no Hadamard matrix has odd order
+above 1. The correct theorem is
+
+    conference(m)  ⟹  Hadamard(2m),
+
+via `H = [[C+I, C−I],[C−I, −C−I]]` for symmetric `C`. I verified it: the Paley conference
+matrix of order 6 satisfies `CCᵀ = 5I`, and the array gives `HHᵀ = 12I` exactly.
+
+**Both routes are then closed by parity alone, for all 79:**
+
+- **Conference of order `N−1`:** `N−1` is odd, and every open `N ≡ 0 (mod 4)`, so `N−1 ≡ 3
+  (mod 4)`. No conference matrix of odd order `> 1` exists. Closed for all 79.
+- **Skew Hadamard of order `N/2`:** for the 78 orders with `N ≡ 4 (mod 8)`, `N/2 ≡ 2
+  (mod 4)` and `N/2 > 2`. A skew Hadamard *is* a Hadamard matrix, so its order must be 1,
+  2, or `≡ 0 (mod 4)`. Closed for 78 by admissibility.
+- **The one exception, 5752:** `N/2 = 2876 = 4·719` is admissible, so this route would work
+  if `H_skew(2876)` existed — but 2876 is itself open, and any such object already solves
+  2876. So the only content is the implication `H_skew(2876) ⟹ H(5752)`.
+
+**Result: zero of the 79 open orders is reachable by the conference or skew-Hadamard
+route.** Combined with the earlier result that multiplication reaches none either, the
+elementary constructions are now exhausted — every route that used to close orders is
+provably unavailable here, and each remaining order needs its own sequence search.
