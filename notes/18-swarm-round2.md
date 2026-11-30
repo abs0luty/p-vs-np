@@ -651,3 +651,101 @@ uninteresting reason: `occ ≤ 2` is always satisfiable, so the correct polynomi
 algorithm is constant-time accept. There is no clever algorithm to implement, and no
 such algorithm exists for the binary-clause `occ ≤ 3` class unless `P = NP`.
 
+## The Horn/XOR boundary — proved, not measured
+
+Four classical fragments implemented and verified against exhaustive enumeration on
+24,000 random instances (`n ≤ 9`) with 0 mismatches: 2-SAT (Kosaraju SCC), Horn (unit
+propagation), dual-Horn (literal negation), XOR-SAT (GF(2) elimination). The model check
+caught a real bug — a back-substitution error in the XOR model — which was fixed and
+re-verified; satisfiability had been unaffected.
+
+**The boundary is now a proof, not a measurement.** The exactly-one relation
+
+    E(x,y,z) = [x ⊕ y ⊕ z = 1] ∧ (¬x∨¬y) ∧ (¬y∨¬z) ∧ (¬x∨¬z)
+
+is expressible in both XOR+2-CNF and XOR+Horn, since every binary clause there is
+negative and therefore Horn. Reduction from **3-COLORING**: one exactly-one constraint
+per vertex, plus `(¬x_{u,c} ∨ ¬x_{v,c})` per edge and colour. The formula is satisfiable
+iff the graph is 3-colourable, so
+
+**XOR+2-CNF and XOR+Horn are NP-complete.**
+
+That is a genuine reduction (in NP, and 3-colouring is NP-complete), and Schaefer's
+dichotomy agrees. A polynomial algorithm for either combined fragment would prove
+`P = NP`.
+
+**NP-hardness is not random hardness.** Every uniform random ensemble of XOR+2-CNF
+tried was easy — random 3-colouring formulas at 30–90 variables had median ≤ 47 nodes;
+Mycielski 4-chromatic graphs (33 to 285 variables, no small obstruction) took 45, 77, 89,
+101 nodes. The hardness is real but does not show up under uniform sampling.
+
+**An exponential family, measured.** Pigeonhole `PHP(p, p−1)` expressed in XOR+2-CNF:
+node counts `3, 13, 61, 327, 2,055, 14,975, 124,499` for `p = 3..9`. The fit is
+
+    log₂ N = 0.669 · p log₂ p − 3.74   (max residual 0.06 bit)
+
+so `N ≈ 2^Θ(p log p)`, and since `n = p(p−1)`, that is `2^Θ(√n · log n)` — super-polynomial
+in `n`, but *not* `2^Θ(n)`. A naive constant-base fit gives `λ ≈ 7.1` per pigeon over
+`p = 5..9`, but `p log p` fits much better, which is exactly the known resolution-style
+scaling. The exponential is measured for this encoding, not proved.
+
+**Correction to my brief, again.** I listed monotone NAE among the fragments to implement
+as a decision procedure, implying tractability. It is NP-complete (Schaefer), and the
+agent implemented an exact DPLL rather than pretending otherwise. This is the second agent
+to catch that same error, which suggests it was a real belief of mine rather than a slip.
+
+**The practical upshot for guarded families.** If a claimed restricted family contains the
+exactly-one gadget *together with* binary clauses, that family is already NP-hard by the
+reduction above. So a uniform polynomial algorithm for it would establish `P = NP` and
+must actually be exhibited — the restriction alone does not evade NP-hardness. This is the
+sharpest form of the note-17 complaint.
+
+I verified the reduction myself before recording it: encoding 3-colouring as one
+exactly-one constraint per vertex plus `(¬x_{u,c} ∨ ¬x_{v,c})` per edge and colour, then
+brute-forcing both sides, gives agreement on `C₅` (both SAT), `K₄` (both UNSAT), `C₃`
+(both SAT) and the 4-chromatic wheel `W₅` (both UNSAT).
+
+## The affine refutation can never work on positive 1-in-3
+
+This is the sharpest result of the round, and it is a small theorem rather than a
+measurement.
+
+**The relaxation.** A clause "exactly one of `x,y,z`" implies `x ⊕ y ⊕ z = 1`. For signed
+literals the right-hand side becomes `1 ⊕ s₁ ⊕ s₂ ⊕ s₃`. This is a *relaxation*: `111`
+satisfies the parity but not the exactly-one condition. Solving the XOR system is sound
+for UNSAT (if the system is inconsistent, the 1-in-3 instance is unsatisfiable) but not
+complete.
+
+**For positive clauses, the system is never inconsistent.** Proof: every row has odd
+weight, since each constraint touches three distinct variables. If a set `S` of rows sums
+to zero, every variable has even degree across `S`, so `3|S|` is even and `|S|` is even.
+The right-hand side sums to `|S| mod 2 = 0`. So no linear dependency can produce `0 = 1`.
+**The parity relaxation is consistent for every positive 1-in-3 formula.**
+
+**Verified here**: 10,500 random positive instances across `n = 4..20` and densities
+0.5–3.0, **zero** parity refutations. The agent's own run found 0 in 70,340. Contrast the
+signed case, where I measured 958 refutations in 1,800 instances — signs randomise the
+right-hand side, making this exactly random 3-XORSAT.
+
+**Signed refutation fires only near the XORSAT threshold.** The 50% crossing moves from
+`α = 0.965` at `n = 20` to `0.917` at `n = 1280`, converging on the known 3-XORSAT
+threshold `≈0.918`. But 1-in-3-SAT is already unsatisfiable from much lower density, so
+the entire UNSAT region from `α ≈ 0.5` to `0.92` is **invisible to parity refutation**.
+
+**Consistency is not satisfaction.** At `n = 1280, α = 0.70`, all 50 tested positive and
+all 50 tested signed instances were affine-consistent, and **0 of 50** in each group were
+1-in-3 satisfiable. At `n = 22, α = 0.8`, a random affine solution is a true solution
+5.1% of the time (positive) and 0.54% (signed). Since the affine space has `2^(n−r)`
+points, searching it for a witness is exponential.
+
+**Consequence for Level 5b.** `affineRefutesCounted_le` bounds an `O(m⁴)` refutation path,
+*conditional on that path returning a refutation*, with the general fallback separately
+proved `2^n`. For positive inputs the parity step can never refute at all, so the bound
+covers only a restricted regime. It is not a polynomial algorithm for general 1-in-3-SAT
+and cannot support `P = NP`.
+
+**The caveat the agent raised against its own result:** the Lean affine phase also retains
+the pairwise-exclusion clauses and allows repeated literals, so its refutation set may be
+larger than the bare XOR test measured here. That stronger component would need its own
+measurement. The numbers above are for the parity relaxation alone, and the agent said so.
+
