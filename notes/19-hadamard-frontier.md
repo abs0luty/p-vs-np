@@ -222,3 +222,53 @@ has to be a genuine combinatorial search over the 28 profiles, not a deduction.
 the earlier 26-profile list was exploring a space that omits two valid profiles, including
 both extreme `|r| = 47` cases. That is a plausible reason for an unexplained failure and
 should be corrected before the result is interpreted.
+
+## Legendre pairs and quadruples: the arithmetic fixes exactly two targets
+
+This settles what object order 2396 actually needs, which several agents were guessing at.
+
+**Legendre pairs.** For odd `ℓ`, sequences `a, b ∈ {±1}^ℓ` form a Legendre pair when
+`P_a(s) + P_b(s) = −2` for all `s ≠ 0`, where `P` is periodic autocorrelation. Summing
+over `s` gives `(Σa)² + (Σb)² = 2`, forcing `ℓ` odd. A bordered two-circulant array gives
+
+    Legendre pair of length ℓ  ⟶  Hadamard matrix of order 2ℓ + 2.
+
+**Legendre quadruples.** Four `±1` sequences of **even** length `m` whose periodic
+autocorrelations sum to `−4` at every `s ≠ 0`; a bordered Goethals–Seidel array gives
+
+    Legendre quadruple of length m  ⟶  Hadamard matrix of order 4m + 4.
+
+The August 2026 `H(668)` is exactly this with `m = 166 = 167 − 1`.
+
+**For order 2396 both routes land on specific lengths:**
+
+| route | required length | admissible? | composite? |
+|---|---|---|---|
+| pair, `2ℓ+2 = 2396` | `ℓ = 1197` | yes (odd) | `1197 = 3²·7·19` |
+| quadruple, `4m+4 = 2396` | `m = 598` | yes (even) | `598 = 2·13·23` |
+
+**One of those lengths is provably unavailable for the pair route in the naive sense and
+one is not.** A pair at `ℓ = 598` is impossible — `ℓ` must be odd — but `598` is the
+*quadruple* length, not the pair length, so that is not an obstruction. Both `1197` and
+`598` are legitimate targets.
+
+**Verified here.** The Legendre symbol gives an explicit pair at `ℓ = 599`: with
+`A = [1, L]` and `B = [1, −L]` where `L(j) = (j|599)`, I checked all 598 non-zero shifts
+and `P_A(s) + P_B(s) = −2` holds for every one, with `ΣA = ΣB = 1` as the theory requires.
+That yields `H(1200)`. So the construction machinery works and is verified at the prime
+adjacent to 599.
+
+**Why the classical families miss our target.** The known infinite families of Legendre
+pairs cover odd primes, lengths with `2ℓ+1` a prime power, `2^k − 1`, and `p(p+2)`. For
+our targets: `2·1197 + 1 = 2395 = 5·479` is not a prime power, `1197` is not of those
+forms, and `598` is even. So neither target is produced by the classical construction —
+which is precisely why the August 2026 team had to search rather than deduce.
+
+**And the survey's published quadruple lengths are** 166, 178, 418, 442, 522, 572, 646 —
+never 598. The one public attempt at 2396 I found (`DZHI0019`) worked the pair route at
+length 1197, and got as far as 222 satisfied correlations out of 1196.
+
+**The honest bottom line.** Order 2396 needs either a Legendre pair of length 1197 or a
+Legendre quadruple of length 598, neither of which is known, and neither of which is
+proved impossible. Both are composite lengths outside the classical families. A search
+that finds either settles the smallest open Hadamard order.
