@@ -68,3 +68,18 @@ avg_sens
 # build output from a Lake project placed at the repo root; the real project is lean/
 /.lake/
 /lake-manifest.json
+
+# round-three (Hadamard) agent working directories; source of truth is notes/19
+/bs/
+/gs2396/
+/hadamard_2396/
+/hadamard_search/
+/hadamard_verify/
+/hd_data/
+/hd_scripts/
+/tseq/
+/turyn_work/
+/w599/
+/will/
+/williamson/
+/williamson_work/
