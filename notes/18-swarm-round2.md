@@ -475,3 +475,86 @@ observed, not proved.
 citable fragment of the `2^n` behaviour that note 17 attributes to the audited repo's
 line 727, established independently rather than taken on trust.
 
+## Planar 3-SAT — why the easy-looking case is easy, and it is not planarity
+
+A natural "geometric guard" is planarity: maybe planar 3-SAT is easy. It is not —
+planar 3-SAT is NP-complete (Lichtenstein 1982). But there is a tempting empirical
+observation: random planar instances *look* easy. The agent found the actual reason, and
+it is not what one would hope.
+
+**The Euler bound does the work.** For a 3-CNF with `n` variables and `m` clauses the
+variable–clause incidence graph has `V = n + m` and `E = 3m`, so planarity forces
+`3m ≤ 2V − 4 = 2n + 2m − 4`, i.e.
+
+    m ≤ 2n − 4.
+
+Planar 3-SAT is therefore capped at density `m/n ≈ 2`, far below the satisfiability
+threshold near 4.26. **Random planar instances are easy because the Euler bound keeps
+them out of the hard regime, not because planarity helps a solver.**
+
+**Verified.** Every max-density instance hits `V = 3n−4`, `E = 6n−12 = 2V−4`, satisfies
+`V − E + F = 2`, and has every face a 4-cycle. A straight-line embedding was drawn and
+all `O(E²)` edge pairs tested: 0 crossings, 0 vertex-on-edge incidences. Adding one
+clause to a max-density instance is non-planar at every `n`.
+
+**Measured.** Matched `n` and `m = 2n−4`, 300 planar versus 300 non-planar per `n` over
+`n = 5..12`, simple DPLL with unit propagation:
+
+| branching rule | median time ratio (planar / non-planar) |
+|---|---|
+| occurrence | 1.02 (per-`n` 0.97–1.02) |
+| first-unassigned | 0.95 (per-`n` 0.89–1.00) |
+
+No planarity advantage under occurrence branching; a ~5% speed-up under a naive rule. A
+heuristic-dependent constant factor at `n ≤ 12`, not a complexity separation.
+
+**Caveats.** All matched instances were SAT, so this measures solution-finding only. And
+random face-planar generation produced **zero UNSAT instances** in 4,800 tries — UNSAT
+planar formulas exist and were verified explicitly at every `n ≥ 6`, just not from this
+generator. The NP-hardness of planar 3-SAT is untouched.
+
+## Schaefer's dichotomy, verified by enumeration
+
+All Boolean relations of arity ≤ 3 enumerated — `2 + 4 + 16 + 256 = 278` — and tested for
+preservation by the six operations `c₀, c₁, x∧y, x∨y, majority, minority`:
+
+| arity | relations | tractable | NP-complete |
+|---|---|---|---|
+| 0 | 2 | 2 | 0 |
+| 1 | 4 | 4 | 0 |
+| 2 | 16 | 16 | 0 |
+| 3 | 256 | 241 | **15** |
+
+Every relation of arity ≤ 2 is tractable. The 15 NP-complete ternary relations are
+exactly-one (1-in-3), at-least-two and NAE (each permutation-symmetric) plus four
+permutation orbits of size 3, and every one of them avoids both `000` and `111`.
+
+**Recomputed here independently:** over all 256 ternary relations, closed under each
+operation by 128 (`c₀`), 128 (`c₁`), 122 (AND), 122 (OR), 166 (majority), 52 (minority),
+and 241 under at least one — with 15 hard, all avoiding `000` and `111`. Exact match.
+One note on my own confusion: the sixth operation is the *minority* `x ⊕ y ⊕ z`, not
+"at most one of three". Using the latter gives 12, which is a different (dual-majority)
+class and not one of Schaefer's six.
+
+**Cross-checks, independently rebuilt:** each of the six classes reconstructed from
+scratch (19 Horn clauses, 19 dual-Horn, 18 two-clauses, 16 GF(2) equations) and their
+union equals exactly the 241 relations carrying a polymorphism; duality
+`mask(complement R) = swap(c₀↔c₁, ∧↔∨)` holds for all 278; the hard set is closed under
+coordinate permutation; and the orbit count checks as `15 = 1+3+3+1+3+3+1`.
+
+**Algorithms verified, not just classified.** For all 828 (relation, polymorphism) pairs
+the corresponding solver was run — all-zeros, all-ones, Horn by unit propagation,
+dual-Horn, 2-SAT by SCC, and Gaussian elimination — and every reconstruction equals the
+relation exactly. 20,700 random instances match brute force with 0 mismatches.
+
+**Reductions checked end to end.** `3-SAT → NAE-4-SAT` with one global reference variable,
+exhaustive on all 64 two-clause formulas and 300/300 random; `NAE-4 → NAE-3` with a
+pair gadget, exhaustive 16/16. A nice structural point: per-clause NAE gadgets are
+*impossible*, since NAE is invariant under flipping all arguments, so any gadget must
+have `gadget(000) = gadget(111)`.
+
+**Where my brief was wrong.** I named NAE-3-SAT, 1-in-3-SAT and XOR-3-SAT as examples of
+three different classes. Two of the three are right; **XOR-3-SAT is tractable**, in the
+affine/minority class. Also, "AND ⇒ all-zeros" is the `c₀` rule, not the AND rule — the
+AND class is solved by Horn-SAT. The agent corrected both.
+

@@ -65,8 +65,6 @@ venv/
 /sat_taxonomy/
 avg_sens
 
-# standalone Lean scaffolding an agent created at the repo root, still in progress;
-# the real project is lean/
-/Tseitin.lean
-/lakefile.toml
-/lean-toolchain
+# build output from a Lake project placed at the repo root; the real project is lean/
+/.lake/
+/lake-manifest.json
