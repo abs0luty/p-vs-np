@@ -463,3 +463,43 @@ independently of guesswork; the published analogue has been rebuilt and verified
 classical constructions are all provably unavailable; and no obstruction exists. What
 remains is a search over a space of roughly `2^2392` with no Paley structure to exploit —
 which is precisely the statement that this is hard, not that it is impossible.
+
+## Calibrated attacks on 3004 and 3452 — and the size ceiling that follows
+
+A separate agent attacked orders 3004 = 4·751 and 3452 = 4·863 with an exact
+meet-in-the-middle search, and — unlike the round's first attempt — measured its own reach
+before reporting failure.
+
+**Profiles.** For `m = 751` there are **38** admissible `|r|` multisets; for `m = 863`,
+**42**. Since `751 ≡ 863 ≡ 3 (mod 4)` and a symmetric odd-length row has its `−1`s in
+pairs, `r_i ≡ m (mod 4)` automatically, which fixes each sign uniquely.
+
+**The ceiling, measured.** The MITM solves every odd `m = 3..29` with certificates:
+
+| `m` | 3–17 | 19 | 21 | 23 | 25 | 27 | 29 |
+|---|---|---|---|---|---|---|---|
+| time | <0.01 s | 0.05 s | 0.3 s | 1.2 s | 8.7 s | 38 s | 155 s |
+
+The table-plus-permutation needs `2^(m+3)` bytes: **17 GB at m=31**, **69 GB at m=33**,
+which exceeds the 36 GiB machine. So **the largest size this method solves is v = 29**,
+and a failure at `m = 751` — requiring `2^750` entries — says nothing whatever about
+existence. That is stated up front rather than buried.
+
+**I re-verified the order-116 certificate myself**, and it holds — with one discrepancy
+worth recording. Parsing the four printed rows and building the Williamson array gives
+`A²+B²+C²+D² = 116·I` and `HHᵀ = 116·I` exactly. But the **fourth printed row has 30
+characters rather than 29** and sums to `−2` rather than the stated `−3`, so the report's
+transcription carries a stray character. The 29-length prefix is a valid sequence and the
+mathematics is sound; only the transcript is off. Worth noting because it is exactly the
+kind of slip that would silently invalidate a hand-copied certificate.
+
+**No alternative route is cheaper.** Base sequences for order `4m` would need
+`BS(376,375)` and `BS(432,431)` — 1502 and 1726 free signs, only two fewer than
+Williamson's 1504 and 1728. No real gain, and those base sequences are unknown anyway.
+Searching T-sequences of length `m` directly costs twice as many signs. A single symmetric
+circulant is impossible since circulant Hadamard matrices require order `4u²` and neither
+751 nor 863 is a square.
+
+**So Williamson is already the compressed object**, and there is no better encoding to
+switch to. That is a useful negative: it closes off the hope that the failure at 599 was an
+encoding problem rather than a scale problem.
