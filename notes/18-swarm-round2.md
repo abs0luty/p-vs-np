@@ -749,3 +749,92 @@ the pairwise-exclusion clauses and allows repeated literals, so its refutation s
 larger than the bare XOR test measured here. That stronger component would need its own
 measurement. The numbers above are for the parity relaxation alone, and the agent said so.
 
+## Clique-width — a distinction my brief got wrong
+
+I framed this task as "SAT is FPT in clique-width", without saying *which* graph. **That
+matters, and the agent caught it with a two-line witness:**
+
+    φ₁ = (x ∨ y ∨ z)                                  — satisfiable
+    φ₂ = (x ∨ y ∨ z) ∧ (¬x) ∧ (¬y) ∧ (¬z)             — unsatisfiable
+
+Both have primal graph `K₃`. I confirmed this myself: identical edge sets
+`{(0,1),(0,2),(1,2)}`, opposite SAT status. So **bounded clique-width of the primal graph
+does not imply polynomial SAT** — `Kₙ` has clique-width 2 and is the primal graph of
+arbitrary 3-CNF. The correct statement is about the **incidence** graph, which is what the
+agent implemented.
+
+**What was actually delivered and verified.** Three exact solvers, cross-checked against
+exhaustive brute force: 1,599 instances, **0 mismatches**, every suite containing both
+outcomes so a constant answer is excluded. Includes 200 instances whose primal graph is
+*verified* complete tripartite `K_{s,s,s}` (modular width exactly 3), 300 substitution
+composites checked against both brute force and a construction oracle, and 300 random
+3-CNF instances with cograph incidence graphs.
+
+**The cograph case is genuinely polynomial**, and the agent verified the lemma that makes
+it so: over 300 3-CNF incidence cographs and 596 join nodes, at most 3 variables fall
+outside any clause-containing child, giving an `O(n·2³)` DP. Measured linear at `n = 240`
+in about 2 ms.
+
+**Honest scope, stated against itself.** The agent did *not* implement the full
+modular-width FPT. Its modular DP's cost is governed by the **interface** size, a
+treewidth-like quantity, not by modular width — and on the genuine modular-width-3
+complete-tripartite instances the root interface is all `n` variables, so the
+implementation is exponential there. So it is "polynomial for fixed interface", not
+polynomial, and not even FPT in modular width as coded. For 3-CNF, the cograph-incidence
+class is exactly a disjoint union of groups of clauses sharing one identical variable set
+— a narrow class, not a route to general SAT.
+
+---
+
+# Round-up
+
+Twenty agents, twenty reports. **No counterexample, no new algorithm, no progress on
+P vs NP.** That was the expectation stated at the start and it held.
+
+What the round actually produced, in order of value:
+
+1. **A correction to the repo's own notes** (note 17) confirmed three independent ways,
+   and a sharper reading of it: the `zeroFallback` exit is a literal suffix pattern match
+   at `GuardedPooling/Unrestricted.lean:775`, circular when applied to the core itself.
+2. **Working Lean in this repo** that did not exist before: `Complexity.lean` (P and NP
+   actually defined, `P_subset_NP` proved), `DPLL.lean` (correctness plus a `2^(k+1)−1`
+   bound), `Tseitin.lean` (encoding equivalence plus linear clause bounds), and
+   `Ladner.lean` (the padding fragment). All build, all audited in `PVNP/Audit.lean`,
+   all depending only on Lean's kernel axioms.
+3. **Two small theorems worth keeping**: positive 1-in-3 clauses can never be
+   parity-refuted (an odd-weight counting argument), and XOR+2-CNF is NP-complete via a
+   3-colouring reduction.
+4. **A negative result with a clean explanation**: planar 3-SAT looks easy only because
+   the Euler bound caps density at 2.
+5. **A methodological warning**: fitting asymptotics at `n ≤ 24` makes three provably
+   hard families look polynomial.
+
+### Seven corrections to premises I supplied
+
+| I asserted | Actually | Caught by |
+|---|---|---|
+| easy oracle for SAT is PSPACE-complete | SAT is NP-complete; the oracle is TQBF | BGS agent |
+| a `2^(k+1)` upper bound shows non-polynomiality | needs a matching lower bound | DPLL agent |
+| XOR-3-SAT is a hard example | tractable (affine class) | Schaefer agent |
+| monotone NAE is tractable | NP-complete (Schaefer) | Horn/XOR and taxonomy agents |
+| Tovey: "bounded occurrence" | threshold is 4 (`≤3` trivial, `≤4` NP-complete) | taxonomy agent |
+| `(3,3)`-SAT is NP-complete | trivially satisfiable; `(3,4)` is the hard case | occurrence agent |
+| SAT is FPT in clique-width | only for the *incidence* graph, not the primal | clique-width agent |
+
+Seven of seven, plus the minor "minority is XOR, not at-most-one" confusion I hit while
+checking the Schaefer counts myself.
+
+### What this says
+
+The swarm's main product was again a correction to my own framing rather than new
+mathematics — the same pattern as round one, where every landmark premise I supplied was
+stale. That is worth stating plainly: **on restricted SAT and complexity-class folklore my
+recall is unreliable in a way that only checking catches.** The agents earned their keep
+by reading the literature and by refusing bad briefs — the occurrence agent declined to
+implement an algorithm for a class it could see was trivial, and the clique-width agent
+supplied a witness against my own framing before doing any work.
+
+The one thing genuinely new to the repo is the Lean infrastructure. Before this round the
+project could not define P or NP; now it can, with a proved containment and an axiom
+audit that CI enforces.
+
