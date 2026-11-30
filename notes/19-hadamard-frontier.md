@@ -132,3 +132,39 @@ none could — every one is a multiple of 4, exactly where existence is conjectu
 No source dated after August 2026 claims a construction at any of the 79. The twelve
 orders resolved in August 2026 were all below 2000, and the follow-up work extended
 above 2000 but not into this set.
+
+## What has happened since August, and what has not
+
+**Progress elsewhere is real but does not touch our targets.** The main follow-up is
+Egan–Kotsireas–London–Ó Catháin, arXiv:2610.27175 (v2, 3 Nov 2026), which independently
+verified all twelve August matrices — each a Goethals–Seidel array over an abelian
+group — and constructed matrices at sixteen further previously-open orders (2076, 3460,
+4844, 6228, 7612, 8996 in a family `4·173·t`, plus 3732, 4492, 5932, 5020, 5788, 8476,
+5436, 6644, 7852, 7172), with v2 reporting 26 total closed. **None is 2396, 2676, 2876 or
+2956.** Separately, Kline has posted a construction at order 15,896 (Zenodo
+10.5281/zenodo.24615122, 28 Nov 2026), which lies above the 10,000 range entirely.
+
+**The one 2396-specific effort found is honest and unsuccessful.** `github.com/DZHI0019/
+hadamard-2396-research` (checkpoint 29 Nov 2026) is AI-assisted, explicitly labelled
+"SOMA", and says verbatim: *"Status: unsolved. … It does not claim to construct a real
+Hadamard matrix of order 2396, nor to prove its nonexistence."* Its verified content is
+nine explicit binary pairs of length 1197 on `F₃² × C₁₉ × C₇`; the strongest satisfies 222
+of 1196 non-identity correlations, and the expanded 2396-square sign matrix has
+1,165,878 non-orthogonal row pairs out of 2,869,210 — **not Hadamard**. It also excludes
+one narrow multiplier-symmetric family by exact enumeration.
+
+Two things are worth taking from that repository. First, someone else is attacking this
+order with the same general machinery and has not succeeded — useful calibration against
+overconfidence. Second, the work is scoped honestly, which is the standard to hold our own
+agents to.
+
+**The Legendre route is live but has not been tried at our length.** The 2026
+constructions use Legendre quadruples of lengths **522, 572 and 646** — never 598. Order
+668 came from length 166, so the pattern for `4·599` is a Legendre quadruple of length
+598, sitting between 572 and 646. Nothing is known to be impossible there; it is simply
+unattempted in public. That is the most promising single target in this round, and it is
+what several of the running agents are aimed at.
+
+**Also checked and negative:** no extension by Alpöge, Voinov or Reynolds-Haertle beyond
+the twelve; OEIS A007299 records those twelve but says nothing about 2396; `hadamards.com`
+covers only `n ≤ 300`, so 599 is untracked there.
