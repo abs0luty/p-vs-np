@@ -613,3 +613,41 @@ algorithm.
 **Limits.** One heuristic, measured growth rather than complexity theorems, censoring
 explicit, `n ≤ 128` pre-asymptotic.
 
+## Occurrence bounds — and a wrong premise in my brief
+
+I wrote that `(3,3)`-SAT — clauses of exactly 3 literals, every variable in at most 3
+clauses — is NP-complete. **That is wrong.** In the standard `(k,s)` convention the
+threshold `f(k)` satisfies `f(3) = 3`, so `(3,3)` is *trivially satisfiable* and `(3,4)`
+is the NP-complete case (Tovey 1984; Kratochvíl–Savický–Tuza 1993). The agent checked
+it before implementing anything and refused to fabricate an algorithm for a class it
+could see was wrong — which is the right response to a bad brief.
+
+**Where the hardness actually lives.** Occurrence-bounded SAT is hard at occurrence 3
+only when **2-clauses are allowed**: `(clause size ≤ 3, occurrence ≤ 3)` is NP-complete,
+because the binary clauses are what encode constraint propagation. With clauses of
+exactly 3 literals it collapses to trivially satisfiable.
+
+**Verified here.**
+
+1. **`occ ≤ 2 ⇒ satisfiable`**: ~580,000 random instances, `n ≤ 18`, clause size 3 and
+   `{2,3}`, **zero UNSAT**. I spot-checked with my own generator: 2,000 random exact-3
+   instances at `n = 3..12`, 0 UNSAT. Scope caveat the agent found: the claim needs
+   clause size ≥ 2. With unit clauses it fails immediately — `(x) ∧ (¬x)` has `x` at
+   occurrence 2 and is UNSAT, which I confirmed directly.
+2. **Reduction `3-SAT → (clause ≤ 3, occ ≤ 3)`**, Tovey-style with a cyclic equality
+   chain per over-occurring variable: satisfiability verified to be preserved in **both
+   directions** by brute force on 4,726 instances (4,700 SAT→SAT, 26 UNSAT→UNSAT), with
+   `ψ` always respecting the bounds.
+3. Concrete UNSAT witnesses: a 4-variable formula maps to a 24-variable `ψ` with every
+   variable at occurrence exactly 3, still UNSAT.
+
+**What this does and does not show.** It is evidence that `(size ≤ 3, occ ≤ 3)`-SAT is
+NP-complete — the reduction preserves satisfiability and lands in the class — but
+NP-completeness itself was *not* proved, only the reduction's correctness. And the
+target has 2-clauses, so it is clause-size-≤3, not clauses-exactly-3.
+
+**Consequence for the earlier framing.** My `(3,2)`-poly line was true but for an
+uninteresting reason: `occ ≤ 2` is always satisfiable, so the correct polynomial
+algorithm is constant-time accept. There is no clever algorithm to implement, and no
+such algorithm exists for the binary-clause `occ ≤ 3` class unless `P = NP`.
+
