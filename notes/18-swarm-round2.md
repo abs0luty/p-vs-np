@@ -558,3 +558,58 @@ three different classes. Two of the three are right; **XOR-3-SAT is tractable**,
 affine/minority class. Also, "AND ⇒ all-zeros" is the `c₀` rule, not the AND rule — the
 AND class is solved by Horn-SAT. The agent corrected both.
 
+## Taxonomy of easy families — and why most of the empirical numbers here are unreliable
+
+This one is the most useful result of the round, because it partially undercuts the
+others. Node counts (not timings), one DPLL with unit propagation and MOMS branching,
+five seeds, medians. `exp` is the log-log slope over the stated range.
+
+| family | theory status | slope `10–24` | slope `32–128` | reading |
+|---|---|---|---|---|
+| tw ≤ 3 | poly (Courcelle/DP) | 0.88 | 1.04 | poly |
+| occ ≤ 3 | always SAT (Tovey 1984) | 0.94 | 0.98 | poly |
+| occ ≤ 4 | NP-complete (Tovey) | 0.90 | 0.96 | typical-easy |
+| degree ≤ 8 | NP-complete (Tovey) | 0.85 | 0.99 | typical-easy |
+| monotone positive | trivial SAT | 0.94 | 0.98 | poly |
+| **monotone NAE** | **NP-complete (Schaefer)** | **1.18** | **3.07** | exponential |
+| random `c = 3.0` | poly to ≈3.26 (Achlioptas) | 0.84 | 0.85 | poly |
+| **random `c = 4.26`** | **threshold ≈4.267** | **0.82** | **2.67** | exponential |
+| fixed UNSAT core, visible | trivially poly | 0.00 | 0.00 | 3 nodes |
+| fixed UNSAT core, hidden | trivially poly | 2.52 | 5.06 | DPLL exponential |
+
+**The methodological finding, which applies to several results above.** On the `n = 10..24`
+grid, *three provably hard families look polynomial* — monotone NAE at 1.18, occ ≤ 4 at
+0.90, degree ≤ 8 at 0.85. Extending to `n = 128` overturns monotone NAE (3.07) and
+critical random (2.67). **Fitting asymptotics on `n ≤ 24` produces false positives.** That
+is a direct caveat on the treewidth and planar measurements recorded in this note: their
+linear fits are real, but "fits look linear" is weak evidence on its own.
+
+**The pvsnp-lean guard, dissected.** A *visible* fixed UNSAT core is refuted in exactly
+**3 nodes at every `n`** — the solver finds it immediately. The *same core* at occurrence
+8 is exponential for DPLL, base `1.116`, with every seed capped above `n = 96`. So the
+family is trivially polynomial (check the core first) while DPLL is exponential on it.
+This confirms exactly the note-17 reading: the construction tests a branching heuristic,
+not a structural tractability class.
+
+**The one genuinely open empirical entry.** Random 3-SAT at `c ≈ 3.6–3.8` measures
+polynomial (slope 0.73–0.83, 42–54 nodes at `n = 128`), while proven myopic algorithms
+reach only `c ≈ 3.26`, non-myopic greedy analyses `≈3.52`, and the conjectured threshold
+is `≈4.267`. The same solver turns exponential at `c = 4.0`, putting the empirical
+boundary near 3.9. **No polynomial-time algorithm is proved to work w.h.p. in that
+interval** — but this is an average-case question, not a worst-case one, and it says
+nothing about P vs NP.
+
+**Corrections to my own briefs, both mine.**
+
+1. I listed "monotone NAE" among the tractable fragments to implement. It is
+   **NP-complete** (Schaefer) — the trivial monotone case is monotone *positive* 3-SAT.
+2. I described Tovey's result loosely as "bounded occurrence". The actual threshold is
+   **4**: occurrences ≤ 3 always satisfiable, ≤ 4 NP-complete.
+
+Also worth noting: occ ≤ 4 and degree ≤ 8 force `m/n ≤ 4/3`, far below the hard density
+region, so their empirical ease is a typical-versus-worst-case gap, not a missing
+algorithm.
+
+**Limits.** One heuristic, measured growth rather than complexity theorems, censoring
+explicit, `n ≤ 128` pre-asymptotic.
+
