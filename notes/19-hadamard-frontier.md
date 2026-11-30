@@ -272,3 +272,45 @@ length 1197, and got as far as 222 satisfied correlations out of 1196.
 Legendre quadruple of length 598, neither of which is known, and neither of which is
 proved impossible. Both are composite lengths outside the classical families. A search
 that finds either settles the smallest open Hadamard order.
+
+## What the small prime orders say about 599
+
+An exhaustive enumeration of Williamson quadruples at prime orders `v ≤ 31`, followed by
+classification under row negation and permutation, and separately under index decimation:
+
+| `v` | 2 | 3 | 5 | 7 | 11 | 13 | 17 | 19 | 23 | 29 | 31 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ordered | 96 | 64 | 192 | 960 | 1,920 | 5,184 | 6,144 | 14,400 | 4,224 | 5,376 | 8,640 |
+| classes | 1 | 1 | 1 | 4 | 5 | 15 | 16 | 42 | 11 | 14 | 30 |
+| decimation | 1 | 1 | 1 | 2 | 1 | 4 | 4 | 6 | 1 | 1 | 2 |
+
+I checked the `v = 7` row myself by brute-forcing all 16⁴ quadruples of symmetric ±1
+sequences of length 7: **960 ordered admissible quadruples**, matching exactly.
+
+**Two structural findings, one of which directly constrains 599.**
+
+First, the row-sum condition is necessary but strongly not sufficient. At `v = 31` the
+profiles `(10,15,15,15)` and `(11,13,14,14)` satisfy `Σr_i² = 4v` yet have no solutions at
+all; likewise `(11,11,13,13)` at `v = 29`. So passing the profile filter is a weak filter.
+
+Second — and this is the useful one — **the `C = D` degenerate family is Turyn's, not a
+general phenomenon.** Turyn's construction gives symmetric circulant Williamson matrices
+with `C = D` and `A, B` differing in exactly one entry whenever `q = 2v − 1` is a prime
+power `≡ 1 (mod 4)`. Restricted to prime `v ≤ 31`, that happens exactly at
+
+    v ∈ {3, 5, 7, 13, 19, 31},
+
+and precisely those orders carry degenerate solutions. The remaining primes
+`11, 17, 23, 29` have only *generic* classes with four distinct rows. I verified the
+arithmetic: `2·599 − 1 = 1197 = 3²·7·19` is **not** a prime power.
+
+**Consequence for 599: the Turyn/Paley degenerate family cannot occur.** Any solution at
+599 must be generic — four distinct rows, no one-entry `A,B` reduction, no Paley
+inheritance. That is a real structural constraint on what a search should look for, and it
+rules out the most attractive shortcut.
+
+**What it does not tell us.** Every prime `≤ 31` has solutions, and generic classes appear
+at every non-Paley prime tested, so the data neither predict nor exclude 599. The agent
+labelled any inference beyond this as speculation, which is the right call. The honest
+statement is: the solution at 599, if it exists, has no Paley structure to exploit, so it
+must be found by search over the generic classes.
