@@ -546,3 +546,73 @@ target**. At the four targets it left residuals of 4193, 5436, 5852 and 7092 aga
 required 0.
 
 **No matrix was found or fabricated at any of the four orders.**
+
+## SAT/CP at 599: feasible formulation, infeasible size
+
+A clean encoding of the Williamson problem at `n = 599`: 1,200 free `±1` variables (300 per
+sequence), 299 autocorrelation equalities (symmetry halves the 598 to 299), plus the
+row-sum condition. The 28-profile cut reduces to fixing four weights.
+
+**Calibration, and the ceiling it establishes.**
+
+| `v` | 7 | 13 | 21 | 25 | 31 |
+|---|---|---|---|---|---|
+| status | 0.03 s | 0.02 s | 28.6 s | 12.9 s | **timeout** |
+
+Largest solved `v = 25`, and the agent flagged that even 25 is seed-sensitive (the same
+multiset exceeded 120 s under a different seed). `v = 31` produced only timeouts across
+CP-SAT and CaDiCaL. **I verified the order-100 solution myself**: the four 13-bit rows
+expand to symmetric length-25 sequences with row sums `(1,5,5,7)`, `ΣAᵢ² = 100·I`, and the
+assembled 100×100 matrix satisfies `HHᵀ = 100·I` exactly.
+
+**The gap, quantified.** Free space at `v = 599` is `2^1200 ≈ 10^361`; at `v = 25` it is
+`2^52 ≈ 10^16`. The target is `10^345.6` times larger. The row-sum cut removes only
+`2^23.2` — real but negligible, since a random sequence already concentrates near
+`w ≈ O(√v)`. A 180-second run at 599 produced 219 conflicts and essentially no progress.
+**SAT/CP cannot reach this; any existence proof must be constructive or recursive.**
+
+## Base sequences: a notation correction and a sharp feasibility window
+
+**Correction to the archive reading.** `math74`'s `B(n,k)` denotes *bordered
+B-sequences* — order `4(n+k)` — **not** Đoković's base sequences `BS(m,n)`. My earlier note
+gave the order formula correctly but the object's identity was ambiguous, and an agent read
+it as `BS(166,1)`. That reading is impossible: the `λ`-condition forces
+`(ΣA₁)² + (ΣA₂)² = 332`, i.e. `83` as a sum of two squares, and `83 ≡ 3 (mod 4)`. I
+checked this — `332/4 = 83`, and `83 ≡ 3 (mod 4)` is never a sum of two squares. So
+`668 = G(B(166,1))` says nothing about `BS(166,1)`, and consistently 668 stayed open until
+August 2026 and was settled another way.
+
+**The object for 2396 is `BS(m,n)` with `m + n = 599`**, since a base-sequence quadruple
+yields a T-sequence of length `m+n`, hence a Hadamard matrix of order `4(m+n) = 2396`.
+
+**Đoković's theorem narrows the search to exactly 100 pairs.** He proved `BS(m,n) = ∅`
+when `m ≥ 2n` (with `n > 1`), and `BS(2n−1, n) = ∅` for odd `n > 1`. With `m ≥ n` and
+`m + n = 599` odd, `m ≥ 2n` means `n ≤ 199`, so **`n ≤ 199` is impossible**. `n = 0` fails
+mod 8; `n = 1` fails since `299 = 13·23` is not a sum of two squares. Conversely every
+`n ∈ [200, 299]` satisfies the `λ`-condition at `z = ±1, i, ω`. So the locally feasible
+pairs are exactly
+
+    (m, n) = (599 − k, k),  k = 200, …, 299   — 100 pairs, no known obstruction
+
+**Search status.** `k = 299` is `BS(300,299)`, the base-sequence conjecture `BS(n+1,n)`
+known only to `n ≤ 43`; `k = 200` is the Turyn-type family `TT(200)`, known only for even
+`n ≤ 46`. Exact MITM is exhaustive only to `m ≈ 11`. The agent's local search solves
+`n ≤ 11`, manages `BS(13,12)` only at 60k×5 restarts, and **still fails `BS(23,12)`, which
+is known to exist** — so its failure at 299/200 is uninformative, and it said so. Target
+runs stalled at energies 9300 and 20008 against a required 0.
+
+## A second T-sequence search, calibrated to n ≈ 20
+
+An independent implementation of the T-sequence route reached the same conclusion from a
+different angle. Its search solves `t = 17, 19` but **fails every `t ∈ [23, 71]`, all of
+which are known to admit T-sequences** — so its reach is about `t ≈ 20`, roughly 30× below
+the target. At `t = 599` it reached best energy 3,559 against a required 0, including a
+2.24-billion-iteration run.
+
+One useful fact it recorded: the T-sequence conjecture is established for all odd
+`n < 200` except 67 and primes above 71, so `t = 599` — prime and greater than 71 — sits in
+genuinely unproved territory. A length-599 T-sequence would settle order 2396, and nobody
+has one.
+
+**All three searches agree**: the formulations are correct and verified at small sizes, and
+each stalls roughly 1.5 orders of magnitude short of 599 regardless of encoding.
