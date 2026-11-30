@@ -786,3 +786,94 @@ So the natural construction for `599` is off by exactly one per row, at every ch
 That is not a small technicality — it is the reason this order resisted every classical
 route, and it explains why the successful 668 case needed a genuine search rather than a
 formula. The Paley set is the right shape with the wrong constant.
+
+## Where local search actually stops
+
+The last agent quantified the frontier rather than reporting a single negative, which is
+the most useful form the answer could take.
+
+| `v` | 7 | 13 | 21 | 25 | 29 | 33 | 37 | 45 | 49 | 61 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| runs solved | 14/14 | 14/14 | 14/14 | 14/14 | 6/14 | 1/21 | 0/16 | 0/14 | 0/14 | 0/14 |
+
+Its answer to "how far does this method actually reach": **`v = 25` reliably (every run),
+`v = 29` with a 14-run portfolio, `v = 33` sporadically, nothing at 37 or above.** All the
+listed orders are known to admit Williamson matrices — the nonexistent odd orders below 65
+are 35, 47, 53 and 59, none of which appears — so every failure at 37+ is a method failure,
+not a mathematical one.
+
+It also diagnosed the barrier: recurrent best states have two independent non-zero
+correlations of `±4` giving `D = 64`, and from such a state at `v = 33` **all 68 one-flip
+and 2,278 two-flip neighbours have `D ≥ 448`**, with 20,000 sampled three-flips at `D ≥ 480`.
+A two-defect local minimum with no escape at depth 2. And it checked that row-sum class
+coverage is *not* the obstacle — at `v = 45, 49, 61` every feasible class was visited.
+
+**I verified its order-132 solution myself**: row sums `(5,5,1,9)`, `ΣAᵢ² = 132·I`,
+`HHᵀ = 132·I` exactly.
+
+At `v = 599` it reached `D = 157,216` against a required 0, covering 100% of the 28
+inequivalent weight classes. Its own conclusion: a scaling failure of the method, not
+evidence about existence.
+
+---
+
+# Round-up
+
+Twenty agents, twenty reports. **No matrix, no closed order, no progress on 2396 itself.**
+That was the stated expectation and it held.
+
+What the round did establish, in order of significance:
+
+**1. The classical toolkit is provably exhausted.** Three independent arguments close every
+elementary route: no order `≡ 4 (mod 8)` above 4 is ever a Kronecker product (78 of 79 are
+therefore permanently inert); conference and skew-Hadamard routes fail by parity for all 79;
+and a systematic sweep of twelve further families — Paley I/II, T-sequences, Miyamoto,
+Yamada, Seberry–Yamada, CHK, CG, DG, CY, KW, AG — returned zero hits. This is stronger than
+"these orders are open": it says why.
+
+**2. No obstruction exists anywhere.** Row-sum conditions, Fourier conditions at every
+character, the SDS λ-condition, and the ramification structure of `Z[C₅₉₉]` are all
+simultaneously satisfiable. So there is no shortcut proof of impossibility either, and any
+progress must be constructive.
+
+**3. The object is pinned exactly.** Order 2396 needs a Legendre pair of length 1197 or a
+Legendre quadruple of length 598, equivalently the supplementary difference set
+`SDS 4-{598; 298,299,299,299; 596}`. The 2026 method was reconstructed from the Lean
+formalisation and validated by rebuilding order 668 and checking `HHᵀ = 668·I`.
+
+**4. The sharpest explanation of the difficulty.** The Paley difference set `(599,299,149)`
+is off by exactly one per row at every nontrivial character — `|λ|² = 600` against the
+required 599. The right shape with the wrong constant, which is why no formula works and a
+search is unavoidable.
+
+**5. One genuine reduction.** `2676 = 4·223·3` with `W(3)` known collapses order 2676 to
+`T`-matrices of order 223 — a 113-variable problem instead of a 669-order one. This is the
+single thread I would hand to anyone with more compute.
+
+**6. The frontier is measured, not guessed.** Every search calibrated itself against known
+cases. Exact meet-in-the-middle reaches `v = 37` (RAM-capped); local search reaches 25
+reliably and 33 sporadically; SAT/CP reaches 25. All agree that 599 is 1.5–2 orders of
+magnitude beyond reach with these methods, and none of them mistakes that for a theorem.
+
+### Corrections to premises I supplied
+
+| I asserted | Actually | Caught by |
+|---|---|---|
+| conference(m) gives `H(m+1)` | `H(2m)`; `m+1` is odd and impossible | conference agent |
+| `r ≡ 3 (mod 4)` is a restriction | automatic when `m ≡ 3 (mod 4)` | 2876/2956 agent |
+| archive `B(n,k)` = Djoković base sequences | *bordered* B-sequences; `BS(166,1)` is impossible | base-sequence agent |
+| archive covers 2421/2502, 81 open | 2423/2502, 79 open | archive audit |
+
+Plus one dispute between two agents — 26 versus 28 admissible weight profiles at 599 — which
+I adjudicated by enumeration: **28** is correct, and a search that fixed its classes from the
+26-list was exploring a space missing two valid profiles.
+
+### The honest verdict on order 2396
+
+It is not blocked. Every route that could have been closed by argument has been closed, every
+necessary condition is satisfiable, and the object is specified exactly. What remains is a
+search over roughly `2^2392` with no exploitable structure, where the best calibrated methods
+reach `v ≈ 37`. That is a statement about the state of the art and the compute available, not
+about the existence of the matrix — which the Hadamard conjecture says exists.
+
+The single most promising next step is not at 599 at all: it is `T(223)` for order 2676.
