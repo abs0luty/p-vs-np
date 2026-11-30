@@ -359,3 +359,83 @@ majority-greedy stand-in at instance 0.
 **The honest limit of the protocol:** UNSAT answers are never certified, so passing
 means only "no counterexample at the sampled `n`." Necessary, not sufficient.
 
+## P and NP, actually defined (Lean)
+
+The gap identified in note 17 is now closed in this repo. `lean/PVNP/Complexity.lean`
+defines an explicit deterministic machine model in core Lean — `Dir`, a zipper work
+tape, `InTape` with explicit end-of-input, a finite control with a transition
+`step : Fin Q → (Fin k → Option Bool) → Bool → (Fin Q × Bool × Dir × (Fin k → Dir))` —
+and builds the classes on top:
+
+```lean
+PolyTimeK len f := ∃ M deg c, ∀ args, ∃ t, t ≤ c*(len args + 1)^deg ∧
+                     isHalt (run M t (startCfg M args)) = true ∧
+                     accept (run M t (startCfg M args)) = f args
+InP L  := ∃ f, PolyTime f ∧ ∀ x, L x ↔ f x = true
+InNP L := ∃ V, PolyTime2 V ∧ ∃ deg c, ∀ x,
+            L x ↔ ∃ w, |w| ≤ c*(|x|+1)^deg ∧ V x w = true
+```
+
+**The main result is `P_subset_NP`, unconditional.** The proof lifts the deciding
+machine to a two-input machine that never reads or moves its second tape, and proves the
+simulation invariant `LAgree` by induction. Verified here: `lake build` completes (18
+jobs), no `sorry`, no `admit`, and
+
+```
+'PVNP.P_subset_NP'  depends on axioms: [propext, Quot.sound]
+'PVNP.evenLen_inP'  depends on axioms: [propext, Quot.sound]
+'PVNP.evenLen_inNP' depends on axioms: [propext, Quot.sound]
+```
+
+I added those three lines to `PVNP/Audit.lean` so CI enforces them.
+
+**Limits, stated by the agent and worth repeating:** this machine model *is* the
+definition of P and NP here — equivalence to a textbook tape-cost model is not proved,
+only that the transition system is genuine. Time counts macro-steps, not tape cells.
+`PolyTimeK` existentially quantifies the halting step count rather than computing a
+minimum (core Lean lacks `Nat.find`). And `P ⊆ NP` uses a verifier that ignores its
+witness, which is the standard argument and no more.
+
+This is infrastructure, not a result about the problem — but it is the infrastructure
+whose absence made the audited repo's claim vacuous, so having it, checked, is worth
+something.
+
+## Backdoor sets — a counterintuitive measurement
+
+Rigorous form of "easy structure": a strong backdoor set `B` is one where every
+assignment to `B` leaves a residual the solver decides. SAT is FPT in `|B|`. The natural
+expectation is that instances *below* the satisfiability threshold have small backdoors,
+because they are easy.
+
+**That expectation is wrong, and the data say so plainly.** 70,000 random 3-SAT
+instances, `n ∈ {8,…,16}`, seven densities, `N = 2000` per cell, exact minimum backdoor
+for `|B| ≤ 3`. At `n = 16`:
+
+| `d` | SAT / 2000 | fraction with `|B| ≤ 3` |
+|---|---|---|
+| 3.0 | 2000 | **131** (6.6%) |
+| 3.5 | 1942 | 329 (16.5%) |
+| 4.0 | 1705 | 815 (40.8%) |
+| 4.2 | 1524 | 1090 (54.5%) |
+| 4.4 | 1300 | 1398 (69.9%) |
+| 4.6 | 1083 | 1587 (79.4%) |
+| 5.0 | 707 | **1877** (93.9%) |
+
+The fraction rises monotonically with density — the opposite of naive intuition. The
+explanation is sound: **below threshold the residuals are satisfiable and
+underconstrained, so unit propagation stalls; near and above threshold they are tight,
+so propagation either completes a satisfying assignment or derives UNSAT.** The
+SAT-only trend rises too, so it is not merely that UNSAT is easy to detect.
+
+**Scale dependence.** At `d = 4.2`, the `|B| ≤ 3` fraction falls from 99.8% at `n = 8`
+to 54.5% at `n = 16`. Extrapolating that decay is exactly the kind of move this repo
+does not make; it is weak evidence against a fixed-size-3 guard for uniformly random
+threshold instances, not a proof, and the numbers are censored at 3.
+
+**Honest limits.** This is specific to unit-propagation-style subsolvers — a stronger
+simplifier (with subsumption and pure literals) gives 87.35% at `n = 12, d = 4.2` where
+UP-only gives 63.6%. It is not a claim about DPLL hardness, not a claim about worst-case
+complexity, and it neither implies `P = NP` nor validates any guarded-family `P = NP`
+claim. The finite-size caveat matters: at `n = 16, d = 4.2` the sample is 76% SAT, and
+the true 50% crossing is near `d = 4.6`.
+

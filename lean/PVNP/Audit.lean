@@ -45,6 +45,13 @@ import PVNP
 #print axioms PVNP.padded_not_in_P
 #print axioms PVNP.padded_npHard
 
+-- Explicit machine model: P, NP, and the unconditional containment.
+-- This is the first place in the repo where P and NP are *defined* rather than
+-- left primitive; `P_subset_NP` is the basic lemma that follows.
+#print axioms PVNP.P_subset_NP
+#print axioms PVNP.evenLen_inP
+#print axioms PVNP.evenLen_inNP
+
 -- abelian squares (correction to arXiv:2604.23188)
 #print axioms PVNP.countA_append
 #print axioms PVNP.not_isAbelianSquare_of_countA_one
