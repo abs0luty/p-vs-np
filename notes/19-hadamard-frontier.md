@@ -503,3 +503,46 @@ circulant is impossible since circulant Hadamard matrices require order `4u²` a
 **So Williamson is already the compressed object**, and there is no better encoding to
 switch to. That is a useful negative: it closes off the hope that the failure at 599 was an
 encoding problem rather than a scale problem.
+
+## T-sequences: both construction routes are blocked, for different reasons
+
+**The object.** `T(t)` is four sequences over `{−1, 0, +1}` with exactly one non-zero entry
+per position and zero non-periodic autocorrelation: `N_A(j)+N_B(j)+N_C(j)+N_D(j) = 0` for
+`j = 1..t−1`. A Goethals–Seidel array then gives a Hadamard matrix of **order `4t`**. The
+four open orders therefore need `t = 599, 669, 719, 739`.
+
+**The energy condition passes for all four**, and I checked each:
+
+| `t` | decomposition | sum |
+|---|---|---|
+| 599 | `3²+5²+6²+23²` | 599 ✓ |
+| 669 | `0²+4²+13²+22²` | 669 ✓ |
+| 719 | `3²+3²+5²+26²` | 719 ✓ |
+| 739 | `0²+1²+3²+27²` | 739 ✓ |
+
+So no arithmetic obstruction — as with everything else this round, the conditions are
+satisfiable and the difficulty is constructive.
+
+**Two routes exist, and they fail on complementary targets**, which I verified:
+
+- **Golay route.** Computed T-sets come from a binary Golay pair with `t = 2g + 1`.
+  Exhaustive search for `g ≤ 20` finds binary Golay pairs only at even `g`, so realisable
+  `t ≡ 1 (mod 4)`. For `t = 599, 719, 739` the required `g = 299, 359, 369` are all **odd**
+  — impossible by this route. For `t = 669`, `g = 334` is even and admissible, but
+  `334 = 2·167` is not of the realisable form `2^a 5^b 13^c`, and no `Golay(334)` is known.
+- **Classical Turyn route.** `T(4l−1)` needs `l = (t+1)/4`, giving `l = 150, 180, 185` for
+  599, 719, 739 — integer, but those Turyn sequences are unknown. For `t = 669`,
+  `(669+1)/4 = 167.5` is **not an integer**, so the route does not apply at all.
+
+**So each target is blocked on at least one route and unavailable on the other.** That is a
+route-level statement, not a proof that the T-sequences do not exist — the same distinction
+that has to be maintained everywhere in this round.
+
+**Validation and calibration.** The agent rebuilt archive orders from the archive's own
+T-sets: `G(T(47))` gives an exactly verified 188×188 Hadamard, `G(T(209))` an 836×836 one,
+and all 91 published T-sets satisfy the definition. Its own search solves `t = 9, 17`,
+stalls at `t ≥ 21`, and reaches at most `t = 41` (order 164) — **16× below the smallest
+target**. At the four targets it left residuals of 4193, 5436, 5852 and 7092 against a
+required 0.
+
+**No matrix was found or fabricated at any of the four orders.**
