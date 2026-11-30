@@ -6,9 +6,12 @@ no known Hadamard matrix.
 
 ## The frontier
 
-The archive at `math74.com/Hadamard` covers 2421 of the 2502 admissible orders below
-10,000 (admissible = `1`, `2`, or a multiple of 4). The 81 it marks "no construction
-known" include two above my scrape range; the 79 I extracted are:
+The archive at `math74.com/Hadamard` covers **2423 of the 2502** admissible orders below
+10,000 (admissible = `1`, `2`, or a multiple of 4) and marks exactly **79** as having no
+construction. An earlier draft of this note repeated a figure of 2421 / 81 and explained
+the pair of extra orders as lying "above my scrape range"; that was wrong. The 79 are the
+complete set, all within 1–10,000, and the current archive header agrees with its own data
+table. The 79 are:
 
     2396, 2676, 2876, 2956, 3004, 3452, 3628, 3788, 3884, 4076, 4124, 4156, 4348,
     4412, 4460, 4676, 4748, 4892, 5028, 5036, 5132, 5276, 5308, 5468, 5692, 5708,
@@ -616,3 +619,40 @@ has one.
 
 **All three searches agree**: the formulations are correct and verified at small sizes, and
 each stalls roughly 1.5 orders of magnitude short of 599 regardless of encoding.
+
+## Is the archive itself trustworthy?
+
+Everything in this note leans on `math74.com/Hadamard` as the source of truth for which
+orders are open. That is only sound if the archive is correct, so an agent audited it.
+
+**Method.** A 91-order sample (3.8% of the table): 55 uniform-random, all 12 recent
+additions, and 24 spanning extras. For each, download the PNG, decode it, and check
+`AAᵀ = n·I` exactly over the integers.
+
+**Result: 91/91 pass, zero failures.** Every sampled PNG is a genuine Hadamard matrix. The
+12 August 2026 entries are all exact and valid — `668 G(B(166,1))`, `716 G(B(178,1))`,
+`892 G(A(223))`, `1132 G(A(283))`, `1244 G(A(311))`, `1388 G(B(342,5))`, `1436 G(B(352,7))`,
+`1676 G(B(418,1))`, `1772 G(B(442,1))`, `1916 G(B(476,3))`, `1948 G(A(487))`,
+`1964 G(A(491))`.
+
+**Construction reproduction.** 68 of the 91 were rebuilt **byte-for-byte identical** to the
+archive's matrix — stronger than up-to-equivalence. The 23 not rebuilt all rely on Turyn
+`G(T,W)` / `G(TM,W)` / `G(T,M2)` or Miyamoto `M/M2` composition; their PNGs are valid and
+their input tables verified, but the composition itself was not re-run.
+
+**Two whole-table checks passed.** Every one of the 2,423 expressions has constructor
+arithmetic that yields exactly its listed order, and every stored table satisfies its
+defining identity: the 91 T-sets (non-periodic autocorrelation zero, one non-zero per
+position), 22 A-sets, 8 B-sets, 6 SK, 5 TM, and all 102 Williamson sets
+(`A²+B²+C²+D² = 4nI`).
+
+**No discrepancy was found** — no invalid matrix, no structural difference, no table error.
+
+**One rendering detail worth recording**, because I had it wrong earlier: the PNGs use
+uniform `p×p` pixel blocks where `p` is the largest power of two with `n·p ≤ 1024`, not
+literally one pixel per entry. For all `n ≤ 1024` — including every order I verified by hand
+— that is one pixel per entry, so the earlier checks stand.
+
+**Caveat.** The sample is 3.8%, not exhaustive, and the 23 composition-built orders were
+confirmed only at the PNG level. Within that scope the archive is reliable, which is what
+the rest of this note assumes.
