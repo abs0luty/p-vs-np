@@ -410,3 +410,56 @@ produced no matrices because there were none to produce. This is the cleanest ou
 round could have had short of a construction: the entire classical toolkit is now ruled
 out by explicit test, not by guesswork, so any future effort must be a direct sequence
 search at a specific length.
+
+## The Legendre-quadruple method, reconstructed and validated on 668
+
+One agent recovered the exact 2026 construction rather than guessing at it, and validated
+its understanding against the published result.
+
+**The method.** A Legendre quadruple of even length `m` is four `±1` sequences `a,b,c,d`
+on `Z/mZ` with
+
+    P(t) := Σ_{s∈{a,b,c,d}} Σ_i s_i·s_{i+t}  =  4m (t=0),  −4 (t≠0).
+
+Equivalently the circulants satisfy `AAᵀ+BBᵀ+CCᵀ+DDᵀ = (4m+4)I_m − 4J_m`. The `4m×4m`
+block array with reversal matrices, bordered by a width-4 Hadamard sign block, gives a
+matrix of order `n = 4m + 4`.
+
+**Validation.** For order 668, `m = 166 = 167 − 1`. The agent decoded the four 166-bit
+words from the Lean formalisation (`google-deepmind/formal-conjectures` PR #4900) and
+checked over `Z`: `P(0) = 664`, every other `P(t) = −4`, row sums `(2,0,0,0)`, entries
+`±1`, and **`HHᵀ = 668·I` with zero error**. I re-verified the saved matrix myself:
+668×668, entries `±1`, `HHᵀ = 668I` exactly. So the method is confirmed, not merely
+described.
+
+**The exact object for 2396: a Legendre quadruple of length 598** over `Z/598Z`, with
+`P(0) = 2392` and `P(t) = −4` for all `t = 1..597`. On `−1`-sets this is the cyclic
+supplementary difference set
+
+    SDS  4-{598; 298, 299, 299, 299; 596}
+
+which I checked: `Σk_i(k_i−1) = 355,812 = (m−1)λ` and `Σk_i − λ = 1195 − 596 = 599`. Note
+the parallel exactly mirrors 668: `598 = 599 − 1` with `599` prime `≡ 3 (mod 4)`, just as
+`166 = 167 − 1`. Since `m` is even, the row sums come out `(±2,0,0,0)` automatically — no
+extra constraint, and no shortcut from it.
+
+**The search failed, and correctly says why.** Simulated annealing on the 2392 spins over
+a symmetry-reduced space of about `6×10⁷`, minimising `Σ_{t≠0}(P(t)+4)²`: 12 seeds ×
+120 s, ~1.19×10⁹ proposals, best energy **29,152 against a target of 0** (random baseline
+~1.44×10⁶). Coverage ≈ `10⁻⁷⁰³` of the symmetry-reduced space.
+
+**The calibration is the decisive part: the same annealer cannot solve `m = 166` at all**
+— 12 seeds stall at `E ≈ 2000–2256` after 45 s. So the method is too weak for the problem
+it was aimed at, and the failure at 598 is **inconclusive, not evidence of
+nonexistence**. That is the opposite of the round's first attempt, which failed at 599
+without checking whether it could solve anything known.
+
+**No trivial obstruction.** At `ζ = −1` the necessary condition `ΣX̂(−1)² = 2396` is
+satisfiable, with the `y²` sum `599 = 22²+9²+5²+3²` matching parities. So no shortcut
+proof of impossibility either.
+
+**Summary of the state of play at 2396.** The object is now specified exactly and
+independently of guesswork; the published analogue has been rebuilt and verified; the
+classical constructions are all provably unavailable; and no obstruction exists. What
+remains is a search over a space of roughly `2^2392` with no Paley structure to exploit —
+which is precisely the statement that this is hard, not that it is impossible.
