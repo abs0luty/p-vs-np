@@ -101,3 +101,8 @@ avg_sens
 /test_high.json
 /test_mid.json
 /test_small.json
+
+# round-six agent working directories (isogenies, code-based, MQ)
+/isogeny/
+/codes_isd/
+/mq_groebner/
