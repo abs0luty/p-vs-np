@@ -241,3 +241,104 @@ the security guide's statement that the improvements vanish for McEliece.
 exponent at either point and are treated as structural.  BJMM was not implemented.  The MMT/BJMM/MO
 exponents are quoted from the literature.  Disputed 2026 structural-attack preprints claiming
 `~2^114–2^127` were excluded.
+
+## Multivariate quadratics: the false polynomial claim, and what replaced it
+
+MQ over GF(2) is NP-complete (Garey–Johnson, problem AN9, attributed to Fraenkel–Yesha).  The
+algebraic-attack literature on it contains the clearest example in this catalogue of a *published
+polynomial-time claim that was wrong for a structural reason*, and the corrected statement is worth
+recording exactly.
+
+### The corrected complexity
+
+For boolean MQ (`x_i² = x_i`), let `C = (m+n)/n`, counting the field equations.  The semi-regular
+degree of regularity is
+
+```
+d_reg ≈ (C − 1/2 − √(C(C−1))) n
+```
+
+(Bardet–Faugère–Salvy–Yang, MEGA 2005; INRIA RR-5049 gives `0.09n` at `m = n`).  XL, F4 and F5 all
+terminate at `d_reg`; the cost is `O(N^ω)` with `N = Σ_{k ≤ d_reg} C(n,k) ≈ 2^{H(d_reg/n)n}`, or
+`O(N²·nnz)` with Wiedemann.
+
+| `m` | `d_reg/n` | `N` | cost |
+|---|---|---|---|
+| `n` | 0.086 | `2^{0.42n}` | `2^{0.87n}` |
+| `n+2` | 0.086 | `2^{0.42n}` | `2^{0.87n}` |
+| `2n` | 0.0505 | `2^{0.29n}` | `2^{0.58n}` |
+| `εn²` | `O(1)` | poly | `n^{O(1/√ε)}` |
+
+The `0.87n` uses `ω = 2` / sparse algebra; with `ω = 2.376` the square exponent is about `1.00n`.
+Semi-regularity itself is **unproved for all `n` over GF(2)**.
+
+Best known: Dinur (SODA 2021, arXiv:2005.04800) gives `2^{0.6943n}` worst-case; BFSY (J. Complexity
+2013) `2^{0.792n}` expected under the heuristic; Yang–Chen's XL variant `2^{0.875n}`.
+
+### The false claim and its refutation
+
+**Courtois–Klimov–Patarin–Shamir** (EUROCRYPT 2000, LNCS 1807, 392–407) claimed two things.  First,
+for `m ≥ εn²`, XL is polynomial — roughly `n^{O(1/√ε)}`.  That one is essentially right: the table's
+last row.  Second, when `m` exceeds `n` by a slowly growing amount, XL is **subexponential**: they
+derived `D ≈ √n` from `m ≥ n²/(D(D−1))`, assuming the generated equations are independent.
+
+**Ars–Faugère–Imai–Kawazoe–Sugita** (ASIACRYPT 2004, LNCS 3329, 338–353; INRIA RR-5251) showed XL
+is a redundant variant of F4, that over GF(2) its termination degree is governed by `d_reg` (the
+least `D` such that the leading-term ideal contains every degree-`D` monomial — the first
+non-positive coefficient of the Hilbert series), and that **the generated equations are dependent**.
+In the non-boolean affine model `n = 128, m = 130`, XL reached `D = 66` against F5's 61 — about
+`n/2`, not `√n`.  Corrected: `D = Θ(n)` for `m = n + O(1)`, hence exponential; only `m = Ω(n²)`
+gives constant `d_reg` and polynomial cost.
+
+### What the toy implementation shows
+
+Boolean XL over GF(2) with exact bitsets, full degree-`D` matrix, triangular extraction and
+substitution verification, brute force via `2^n` truth tables; 3 seeds per `(n,m)`, `n = 8..16`,
+`m ∈ {n, n+2, 2n}`.  I re-ran it: all 15 instances match brute force.
+
+| `n` | XL degree at `m = n, n+2, 2n` |
+|---|---|
+| 8 | 4, 3, 3 |
+| 10 | 4, 4, 3 |
+| 12 | 4, 4, 3 |
+| 14 | 5, 4, 4 |
+| 16 | 5, 5, 4 |
+
+Degrees were seed-stable.  At `n = 16, m = 16`: `D = 5`, 6884 columns, 11152 rows, rank 6883, two
+solutions.  Rank/rows is 0.55–0.62 at `n = 16`: **about 40% of the generated equations are
+dependent**, so the independence premise of the CKKPS argument is false at every size tested.  The
+first-non-positive Hilbert-series `d_reg` equalled the observed `D` or `D−1` in all 15 cases.
+
+The toy data do not refute the naive counting heuristic — at `n ≤ 16`, `d_reg ≈ √n` numerically
+(`n = 16`: 5 against 4).  The asymptotic refutation is elsewhere: `d_reg(128,128) = 17` against
+`√128 ≈ 11.3`, and `d_reg(128,130) = 17`, so `m = n+2` does not help; the non-boolean `n = 128,
+m = 130` case has `D = 66` against 11.3.  That is the shape of the error: a finite-`n` coincidence
+extrapolated to an asymptotic claim.
+
+### Status
+
+**No subexponential algorithm for random MQ is known.**  Every structural scheme, however, has
+fallen to structure-specific attacks:
+
+* HFE: broken (Kipnis–Shamir; Faugère–Joux); all HFE signature variants (Tao–Petzoldt–Ding, CRYPTO
+  2021, ePrint 2020/1424).
+* GeMSS (HFEv−): broken for its submitted parameters by the same MinRank attack, complexity
+  `O(C(n+d+v+1, d+1)^ω)`; reported GeMSS128 at 118 bits against the 143 required — specific
+  parameters, not all of HFEv−.
+* Rainbow: broken by Beullens (CRYPTO 2022, ePrint 2022/214) — SL1 key recovery in about 53 hours on
+  a laptop, roughly `2^66` operations, exploiting nested oil subspaces; all NIST parameter sets.
+* UOV: no polynomial key-recovery attack known; UOV/MAYO/QR-UOV/SNOVA advanced to the NIST
+  additional-signature round 3 (NIST IR 8610, 2026).
+
+The lesson is the catalogue's thesis in its sharpest form: **structure supplies an efficient trapdoor
+and simultaneously supplies the low-dimensional invariant a MinRank or differential attack needs.**
+Rainbow's break is not a generic MQ algorithm — random MQ remains exponential — but generic hardness
+does not transfer to structured instances, so a scheme's security has to be argued against attacks
+that know its structure.
+
+**Not verified here.**  Rainbow's `2^66` is from secondary reporting (the abstract confirms the 53
+hours, SL1 and all parameter sets).  The GeMSS bit figures come from talk slides; the paper and the
+attack complexity were checked, not the table.  The `m = 2n` exponent is a substitution into BFSY,
+not a separately tabulated result.  The `0.09n` constant is asymptotic and untested at `n ≤ 16`.  The
+AFIKS `n = 128` example is from an RR-5251 search snippet; the PDF text was garbled, so the table was
+not read directly.
