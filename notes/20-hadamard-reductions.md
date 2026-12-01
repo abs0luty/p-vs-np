@@ -420,3 +420,36 @@ That gives the round a clean statement of where the frontier actually is: **not 
 order but a band of primes `≡ 3 (mod 4)` sitting immediately past the last constructive
 family** — and progress on any one of them most likely means a new Turyn, TT or base-sequence
 instance, not a stronger local solver.
+
+## T(179): the strongest search of the round, and a clean parity structure
+
+**Calibration ceiling `t = 47` — the highest any agent reached.** The TT annealer found
+`TT(16)` (known to exist) and Turyn's map produced a valid `T(47)` **without consulting the
+archive**, with `H(188)` verified. A PB-CNF SAT model solved `TT(8)` instantly and `TT(16)` in
+about 30 s. Both fail `TT(24)`. Against the other agents' ceiling of 21, this method is more
+than twice as far, and it is the one I would push further.
+
+**Six absolute profiles** for `t = 179`, which I verified: `(13,3,1,0)`, `(12,5,3,1)`,
+`(11,7,3,0)`, `(9,9,4,1)`, `(9,8,5,3)`, `(9,7,7,0)`. All admit feasible counts, and parity
+forces three odd `aᵢ` with the even one `≡ 0 (mod 4)`.
+
+**A neat parity invariant.** Reducing the definition mod 2 gives `m_s = #{j : colour(j) = colour(j+s)}`
+must be **even** for every `s ≠ 0`. The Paley partition `{0}, QR, NQR` satisfies this with
+`m_s = 88` for **every** shift — I verified the constant. The agent derived it from the
+`F₄` equation `Σ α_c α_c^{2⁸⁹} = 1`, noting `ord₁₇₉(2) = 178` so all non-trivial characters
+are Galois conjugate and no rational obstruction can arise.
+
+**Pipeline verified at the exact target shape:** `G(T(37),W(3)) = 444`, `G(T(47),W(11)) = 2068`,
+`G(T(177),W(11)) = 7788`, `G(T(177),W(13)) = 9204` — the last two using the identical code
+path needed for `H(7876)` and `H(9308)`. All exact.
+
+**Search, and it is inconclusive rather than negative.** With the Paley colouring fixed,
+14 annealers over ~7.5×10⁸ moves reached `ΣN(s)² = 1328`; a 720,545-clause SAT encoding
+(validated by recovering a valid `T(47)`) ran 240 CPU-seconds each on four solvers without
+deciding. Over all colourings, best energy 288. No `T(179)`, no `H(7876)`, no `H(9308)` —
+and no nonexistence claim.
+
+**The equivalent object is `TT(60)`** — lengths `60,60,60,59`, with `N_A+N_B+2N_C+2N_D = 0` —
+whose sum identity `a²+b²+2c²+2d² = 358` has 16 mod-8-consistent profiles. That is a second,
+structurally different target for the same order, and it is the one the `t = 47` calibration
+already reaches furthest toward.
