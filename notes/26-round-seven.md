@@ -199,3 +199,62 @@ assume "Anthropic's VP ≠ VNP theorem" as a "fabricated algebraic-complexity pr
 is wrong: the artifact exists, is machine-checked, and was audited in this note with no failure
 modes found. It is genuinely algebraic (Valiant) complexity, not P vs NP, and adopting it as a
 standing assumption is a scope decision, not a fabrication.
+
+## Sweep, 25 November – 2 December 2026
+
+**No new refereed result and no verified resolution claim.** Two new self-posted proofs appeared;
+neither survives inspection. One refereed proof-complexity paper is relevant but claims nothing
+about P vs NP.
+
+| date | venue / ID | claim | artifact | verdict |
+|---|---|---|---|---|
+| 25 Nov | Zenodo 24547646 (Islam) | "theorem-grade proof" of P ≠ NP; SAT ∉ P in Lean | 2 Lean files (445 + 11,127 lines) | **partial formalisation**: the conclusion is never stated |
+| 30 Nov | Zenodo 24703009 (Storm) | P = NP via a "receiver criterion" | 460-page PDF, no code | **conclusion-as-hypothesis** |
+| 26 Nov | Zenodo 24570933 (Smith) | "progress toward P = NP" | PDF | self-declares P vs NP open — not a claim |
+| 28 Nov | Zenodo 24631151 (Rouschev) | all seven Millennium problems | workbook | not auditable |
+| 1 Dec | Zenodo 24704151 (Towell) | 37 checked Lean lemmas | Lean | all finite circuit-size lemmas, no separation |
+| 1 Dec | GitHub cosmosgeek0/P-vs-NP | restricted circuit manuscripts | PDF + checks | README: unrestricted case outside scope |
+| 1 Dec | GitHub joshlf/pnp | relativised counterexample | Lean | README: P vs NP not resolved here |
+| 27 Nov | arXiv 2611.37552 | constructive adversaries for Frege/Res | — | **refereed (CCC 2026)**; proof complexity, no P-vs-NP claim |
+| 25 Nov | arXiv 2611.34803 | `AC⁰ ⊄ BQAC⁰/qpoly` | — | circuit lower bound (quantum), not a resolution claim |
+
+### The Islam artifact: the purest partial-formalisation specimen yet
+
+Read at source: `PNP_Identity_Part_CC.lean` (445 lines) and `PNP_Normal_Form_Paper_v1_16_0_CC.lean`
+(11,127 lines). Grep finds `axiom`, `sorry` and `native_decide` only inside comments. There is no
+axiom laundering and no `sorry`. The defect is logical:
+
+* `Sep M := ¬∃ A c k, ∀ x, Clean M A c k x` (read: "M ∉ P") and `SATinP := InP satLang`, so the
+  headline bridge `sep_tmlang_iff : Sep (TMLang L) ↔ ¬InP L` is definitional unfolding.
+* `the_faces_of_sat_not_in_p` is a **conjunction of six biconditionals** `¬SATinP ↔ X`, each `X` a
+  De Morgan restatement. The file's own header says "`¬ SATinP` and `P_ne_NP` are never stated
+  alone."
+* The only implication *to* the conclusion is
+  `the_posit_is_every_exit : ((NothingEscapes (Rec TMSAT) → NothingEscapes TMSAT) → ¬SATinP)`, whose
+  hypothesis is proved elsewhere to be **equivalent to** `¬SATinP`. Circular.
+* The "vacant seat" lemma is applied to Boolean negation, which has no fixed point — vacuous.
+* `the_domain_holds_both` exhibits "one separated, one not" using size-0 toy machines — model
+  degeneracy.
+* The two files do not import each other, so the identity file is not standalone. Not built.
+
+So: correct formal content, headline absent from it. That is the third failure mode in its purest
+form — the scaffolding is checked and the conclusion is never asserted.
+
+### The Storm artifact
+
+A 460-page PDF with no code. The structure is `P = NP` iff a "receiver criterion" holds, with the
+polynomial construction and readout cost explicitly left as an open obligation. The conclusion is
+put into the hypothesis.
+
+### Corroboration of the pequalnp picture
+
+The live `pequalnp.com/feed.atom` in this window contains only finite circuit-size lemmas — gate
+counts for 5×5 and 6×6 tables, at most 10 gates. There is no separation statement. That matches the
+independent audit of the repository.
+
+### Sources checked
+
+arXiv cs.CC recent (89 entries over the window; 2 Dec not yet announced at 23:09 UTC) and full-text
+searches for "P = NP", "P versus NP", "P vs NP"; the Zenodo API and each record's PDF/Lean files;
+Hexagon; viXra `all` and `dsalg`; GitHub repository search; `pequalnp.com` feed, papers and board.
+The Islam Lean files were read, not kernel-checked.
