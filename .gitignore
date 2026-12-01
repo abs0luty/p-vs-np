@@ -111,3 +111,8 @@ avg_sens
 /vp_audit/
 /proof_complexity/
 /hadamard_round6/
+
+# round-eight agent working directories (repo audits)
+/pequalnp_audit/
+/pvsnp_lean_audit2/
+/conj_audit/
