@@ -72,18 +72,34 @@ accepts, so the soundness half now has content. The vacuity caveat is removed.
 
 ## What is still not proved
 
-**1. The gate-count bound.** Partial. The structural toolkit is proved: `sum_map_const`,
-`length_flatMap_le`, `allReads_length_le` (`(allReads k).length ≤ 3^k`), and per-constructor
-bounds `numGates_mkAll_le`, `numGates_mkAny_le`, `numGates_mkEq_le`, `numGates_mkAnd_le`,
-`numGates_mkImp_le`, `numGates_mkLit_le`.
+**1. The gate-count bound.** Partial, and further than before. The structural toolkit is proved:
+`sum_map_const`, `length_flatMap_le`, `allReads_length_le` (`(allReads k).length ≤ 3^k`), the
+per-constructor bounds `numGates_mkAll_le`, `numGates_mkAny_le`, `numGates_mkEq_le`,
+`numGates_mkAnd_le`, `numGates_mkImp_le`, `numGates_mkLit_le`, and now the gadget bounds:
 
-What remains is the per-gadget bounds that feed `numGates_mkAll_le` (`ohShift`/`contShift` ≤ 2,
-`nonemptyLen ≤ sc+2`, `leftHeadD`/`rightHeadD ≤ sc+3`, `cellNext ≤ sc+3`, `readMatchTape ≤ sc+2`,
-`readMatch ≤ k*(sc+3)+2`, `workMatch ≤ 1`, and the `activeMatch`, `nextRowConstraint`,
-`transitionConstraint` lengths), plus the length bound of `nextRowConstraint`'s clause list
-(`Q + k*sc + 4*sc + 1`) and the final composition over the four clause groups (`2T+3` elements).
-With those the bound is `(2T+3)*(B+1)+2`, with dominant term `Q * 3^k * (k*sc+Q) * sc` where
-`sc = Q+T+1` — **degree 3 in `T`**, with a `3^k` factor.
+* `numGates_ohShift_le` (≤ 2), `numGates_contShift_le` (≤ 2);
+* `numGates_nonemptyLen_le` (≤ `sc+2`);
+* `numGates_leftHeadD_le`, `numGates_rightHeadD_le` (≤ `sc+3`);
+* `numGates_cellNext_le` (≤ `sc+3`), `numGates_readMatchTape_le` (≤ `sc+2`);
+* `numGates_readMatch_le` (≤ `readGateB`), `numGates_workMatch_le` (≤ 1),
+  `numGates_activeMatch_le` (≤ `activeGateB`),
+
+together with closed-form bound functions `startGateB`, `rowGateB`, `finalGateB`, `readGateB`,
+`activeGateB`, `nextLenB`, `nextGateB`, `transGateB`, `stepGateB`, `gateB`.
+
+The single missing lemma is `numGates_nextRowConstraint_le`:
+`(nextRowConstraint M T t q0 wv wd ids).numGates ≤ nextGateB M.Q k T`. It needs two facts about the
+explicit clause list: (1) every element is ≤ `2*sc+12`, a seven-way split of a right-associated
+concatenation of five `List.map`s, one nested `List.flatMap` and a singleton, each discharged by
+`mkEq_inp_bound` plus the gadget bounds above; (2) `list.length ≤ Q + k*sc + 4*sc + 1`, using
+`length_flatMap_le` on the head group. The obstruction is tactic-level list destructuring, not a
+mathematical gap; the unfinished lemma was removed rather than left broken or weakened.
+
+With it, the chain would be `numGates_transitionConstraint_le`, `numGates_stepCircuit_le`,
+`numGates_startCircuit_le`, `numGates_rowNonempty_le`, `numGates_finalCircuit_le`, and finally
+`numGates_tableauCircuit_le`: `(2T+3) * (gateB M.Q k T + 1) + 1`, with dominant term
+`Q * 3^k * (k*sc+Q) * sc` where `sc = Q+T+1` — **degree 3 in `T`**, with a `3^k` factor. None of
+those is claimed yet.
 
 **Correction.** My brief suggested a degree-2 shape, `(T+1)*(Q+T+1)*(k+6)*C` with `C` depending only
 on `Q,k`. That is wrong: `stepCircuit` has `Q*3^k*2` transitions, each carrying a

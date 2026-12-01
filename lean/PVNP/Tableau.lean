@@ -1901,19 +1901,26 @@ theorem sat_imp_acceptsWithin (M : Machine k) (args : Fin k → BinStr) (T : Nat
 
 /-! ## What remains
 
-The gate-count bound is only partly formalised.  The structural estimate is in
-place: `sum_map_const`, `length_flatMap_le`, `allReads_length_le` (the read
-pattern list has at most `3^k` elements), and `numGates_mkAll_le`,
-`numGates_mkAny_le`, `numGates_mkEq_le`, `numGates_mkAnd_le`,
-`numGates_mkImp_le`, `numGates_mkLit_le`.  What remains is the componentwise
-assembly: per-constructor bounds (`ohShift`/`contShift` ≤ 2, `nonemptyLen`,
-`readMatchTape`, `readMatch`, `activeMatch`, `nextRowConstraint`,
-`transitionConstraint`), the length of `nextRowConstraint`'s clause list
-(`Q + k*(Q+T+1) + 4*(Q+T+1) + 1`), and the final composition
-`mkAll_le` over the four clause groups.  With those, the bound is
-`(2T+3) * (B+1) + 2` with `B` the sum of the start/row/step/final bounds — a
-closed-form expression in `T, Q, k` whose dominant term is
-`Q * 3^k * (k*(Q+T+1)+Q) * (Q+T+1)`.
+The gate-count bound is partly formalised.  In place: the structural toolkit
+(`sum_map_const`, `length_flatMap_le`, `allReads_length_le`,
+`numGates_mkAll_le`, `numGates_mkAny_le`, `numGates_mkEq_le`,
+`numGates_mkAnd_le`, `numGates_mkImp_le`, `numGates_mkLit_le`), the bound
+functions (`startGateB`, `rowGateB`, `finalGateB`, `readGateB`, `activeGateB`,
+`nextLenB`, `nextGateB`, `transGateB`, `stepGateB`, `gateB`), and the gadget
+bounds `numGates_ohShift_le` (≤ 2), `numGates_contShift_le` (≤ 2),
+`numGates_nonemptyLen_le` (≤ sc+2), `numGates_leftHeadD_le`/`_rightHeadD_le`
+(≤ sc+3), `numGates_cellNext_le` (≤ sc+3), `numGates_readMatchTape_le` (≤ sc+2),
+`numGates_readMatch_le` (≤ readGateB), `numGates_workMatch_le` (≤ 1), and
+`numGates_activeMatch_le` (≤ activeGateB).  What is missing is the
+`nextRowConstraint` clause-list bound: `mkAll_bound_gen` needs
+`∀ c ∈ nrList, c.numGates ≤ 2*sc+12` (a seven-way split of the concatenation:
+state, heads, left length, left contents, cell, right length, right contents)
+and `nrList.length ≤ nextLenB = Q + k*sc + 4*sc + 1` (the head group uses
+`length_flatMap_le` with inner length `sc`).  After that,
+`numGates_transitionConstraint_le`, `numGates_stepCircuit_le`,
+`numGates_startCircuit_le`, `numGates_rowNonempty_le`,
+`numGates_finalCircuit_le`, and the final `(2*T+3)*(gateB+1)+2` composition are
+straightforward.  No final `numGates` theorem is claimed.
 The remaining `MachineToCircuit` step is also open, for a structural reason:
 the tableau witness is the run itself, so `tableauCircuit` is indexed by the
 full input tuple `args`.  A `CircVerifier` for `V x ·` instead needs a circuit
@@ -2402,6 +2409,198 @@ theorem numGates_mkAny_le (L : List Circuit) (B : Nat)
       rw [show (cs.length + 1) * (B + 1) = cs.length * (B + 1) + (B + 1) from by
         rw [Nat.succ_mul]]
       omega
+
+
+/-- Start-clause gate bound. -/
+def startGateB (Q k T : Nat) : Nat :=
+  (Q + k * slotCount Q T + 4 * slotCount Q T + 1) * 11 + 2
+
+/-- Row-nonemptiness gate bound. -/
+def rowGateB (Q k T : Nat) : Nat :=
+  (k + 3) * (slotCount Q T + 3) + 2
+
+/-- Final-clause gate bound. -/
+def finalGateB (Q : Nat) : Nat := Q + 3
+
+/-- Read-match gate bound. -/
+def readGateB (Q k T : Nat) : Nat := k * (slotCount Q T + 3) + 2
+
+/-- Active-match gate bound. -/
+def activeGateB (Q k T : Nat) : Nat := readGateB Q k T + 3
+
+/-- Number of clauses in a `nextRowConstraint`. -/
+def nextLenB (Q k T : Nat) : Nat := Q + k * slotCount Q T + 4 * slotCount Q T + 1
+
+/-- Next-row constraint gate bound. -/
+def nextGateB (Q k T : Nat) : Nat :=
+  nextLenB Q k T * ((2 * slotCount Q T + 12) + 1) + 2
+
+/-- Transition-constraint gate bound. -/
+def transGateB (Q k T : Nat) : Nat := activeGateB Q k T + nextGateB Q k T + 2
+
+/-- Step-circuit gate bound. -/
+def stepGateB (Q k T : Nat) : Nat :=
+  (Q * 3 ^ k * 2) * (transGateB Q k T + 1) + 2
+
+/-- Combined gate bound for the whole tableau circuit. -/
+def gateB (Q k T : Nat) : Nat :=
+  startGateB Q k T + rowGateB Q k T + stepGateB Q k T + finalGateB Q
+
+theorem numGates_ohShift_le (sc j : Nat) (f : Nat → Circuit) (d : Dir)
+    (hf : ∀ p, (f p).numGates = 0) :
+    (ohShift sc f d j).numGates ≤ 2 := by
+  cases d with
+  | N => simp only [ohShift]; rw [hf j]; omega
+  | R =>
+      by_cases h : j = 0
+      · subst j; simp [ohShift]
+      · simp only [ohShift]
+        rw [if_neg h, hf (j - 1)]; omega
+  | L =>
+      by_cases h : j = 0
+      · subst j
+        simp only [ohShift, ite_true, mkOr, Circuit.numGates]
+        rw [hf 0, hf 1]; omega
+      · simp only [ohShift]
+        rw [if_neg h]
+        by_cases hc : j + 1 < sc
+        · rw [dif_pos hc, hf (j + 1)]; omega
+        · rw [dif_neg hc]; simp
+
+theorem numGates_contShift_le (sc j : Nat) (f : Nat → Circuit) (d : Dir)
+    (wFirst : Circuit) (hf : ∀ p, (f p).numGates = 0) (hw : wFirst.numGates ≤ 2) :
+    (contShift sc f d wFirst j).numGates ≤ 2 := by
+  cases d with
+  | N => simp only [contShift]; rw [hf j]; omega
+  | R =>
+      simp only [contShift]
+      by_cases h : j = 0
+      · rw [if_pos h]; omega
+      · rw [if_neg h, hf (j - 1)]; omega
+  | L =>
+      simp only [contShift]
+      by_cases hc : j + 1 < sc
+      · rw [dif_pos hc, hf (j + 1)]; omega
+      · rw [dif_neg hc]; simp
+
+theorem numGates_mkAny_inp_le (L : List Circuit) (h : ∀ c, c ∈ L → c.numGates = 0) :
+    (mkAny L).numGates ≤ L.length + 2 := by
+  have := numGates_mkAny_le L 0 (fun c hc => by have := h c hc; omega)
+  simpa using this
+
+theorem numGates_nonemptyLen_le (sc : Nat) (f : Nat → Circuit)
+    (hf : ∀ p, (f p).numGates = 0) :
+    (nonemptyLen sc f).numGates ≤ sc + 2 := by
+  unfold nonemptyLen
+  have hlen : (List.filter (fun j => decide (0 < j)) (List.range sc)).length ≤ sc := by
+    have := List.length_filter_le (fun j => decide (0 < j)) (List.range sc)
+    simpa using this
+  have h := numGates_mkAny_inp_le
+    (List.map f (List.filter (fun j => decide (0 < j)) (List.range sc)))
+    (fun c hc => by
+      rw [List.mem_map] at hc
+      obtain ⟨p, _, rfl⟩ := hc
+      exact hf p)
+  rw [List.length_map] at h
+  omega
+
+theorem numGates_leftHeadD_le (M : Machine k) (T t : Nat) :
+    (leftHeadD M T t).numGates ≤ slotCount M.Q T + 3 := by
+  unfold leftHeadD
+  have hn := numGates_nonemptyLen_le (slotCount M.Q T)
+    (fun j => Circuit.inp (iLeftLen M.Q k T t j)) (fun j => rfl)
+  have ha := numGates_mkAnd_le
+    (nonemptyLen (slotCount M.Q T) (fun j => Circuit.inp (iLeftLen M.Q k T t j)))
+    (Circuit.inp (iLeftCont M.Q k T t 0))
+  have hi : (Circuit.inp (iLeftCont M.Q k T t 0)).numGates = 0 := rfl
+  rw [hi] at ha
+  omega
+
+theorem numGates_rightHeadD_le (M : Machine k) (T t : Nat) :
+    (rightHeadD M T t).numGates ≤ slotCount M.Q T + 3 := by
+  unfold rightHeadD
+  have hn := numGates_nonemptyLen_le (slotCount M.Q T)
+    (fun j => Circuit.inp (iRightLen M.Q k T t j)) (fun j => rfl)
+  have ha := numGates_mkAnd_le
+    (nonemptyLen (slotCount M.Q T) (fun j => Circuit.inp (iRightLen M.Q k T t j)))
+    (Circuit.inp (iRightCont M.Q k T t 0))
+  have hi : (Circuit.inp (iRightCont M.Q k T t 0)).numGates = 0 := rfl
+  rw [hi] at ha
+  omega
+
+theorem numGates_cellNext_le (M : Machine k) (T t : Nat) (wv : Bool) (wd : Dir) :
+    (cellNext M T t wv wd).numGates ≤ slotCount M.Q T + 3 := by
+  cases wd with
+  | N =>
+      simp only [cellNext]
+      have := numGates_mkLit_le wv
+      omega
+  | R => simp only [cellNext]; exact numGates_rightHeadD_le M T t
+  | L => simp only [cellNext]; exact numGates_leftHeadD_le M T t
+
+theorem numGates_readMatchTape_le (M : Machine k) (args : Fin k → BinStr) (T t : Nat)
+    (i : Fin k) (o : Option Bool) :
+    (readMatchTape M args T t i o).numGates ≤ slotCount M.Q T + 2 := by
+  unfold readMatchTape
+  have hlen : (List.filter (fun p => decide ((args i)[p]? = o))
+      (List.range (slotCount M.Q T))).length ≤ slotCount M.Q T := by
+    have := List.length_filter_le (fun p => decide ((args i)[p]? = o))
+      (List.range (slotCount M.Q T))
+    simpa using this
+  have h := numGates_mkAny_inp_le
+    (List.map (fun p => Circuit.inp (iHead M.Q k T t i.1 p))
+      (List.filter (fun p => decide ((args i)[p]? = o)) (List.range (slotCount M.Q T))))
+    (fun c hc => by rw [List.mem_map] at hc; obtain ⟨p, _, rfl⟩ := hc; rfl)
+  rw [List.length_map] at h
+  omega
+
+theorem numGates_readMatch_le (M : Machine k) (args : Fin k → BinStr) (T t : Nat)
+    (ρ : Fin k → Option Bool) :
+    (readMatch M args T t ρ).numGates ≤ readGateB M.Q k T := by
+  unfold readMatch readGateB
+  have h := numGates_mkAll_le
+    (List.map (fun i => readMatchTape M args T t i (ρ i)) (List.finRange k))
+    (slotCount M.Q T + 2)
+    (fun c hc => by
+      rw [List.mem_map] at hc
+      obtain ⟨i, _, rfl⟩ := hc
+      exact numGates_readMatchTape_le M args T t i (ρ i))
+  rw [List.length_map, List.length_finRange] at h
+  rw [show (slotCount M.Q T + 2) + 1 = slotCount M.Q T + 3 by omega] at h
+  exact h
+
+theorem numGates_workMatch_le (M : Machine k) (T t : Nat) (w : Bool) :
+    (workMatch M T t w).numGates ≤ 1 := by
+  cases w <;> simp [workMatch, Circuit.numGates]
+
+theorem numGates_activeMatch_le (M : Machine k) (args : Fin k → BinStr) (T t : Nat)
+    (q : Fin M.Q) (ρ : Fin k → Option Bool) (w : Bool) :
+    (activeMatch M args T t q ρ w).numGates ≤ activeGateB M.Q k T := by
+  unfold activeMatch activeGateB readGateB
+  have hr := numGates_readMatch_le M args T t ρ
+  have hw := numGates_workMatch_le M T t w
+  have hin : (Circuit.inp (iState M.Q k T t q.1)).numGates = 0 := rfl
+  have h1 := numGates_mkAnd_le (readMatch M args T t ρ) (workMatch M T t w)
+  have h2 := numGates_mkAnd_le (Circuit.inp (iState M.Q k T t q.1))
+    (mkAnd (readMatch M args T t ρ) (workMatch M T t w))
+  rw [hin] at h2
+  unfold readGateB at hr
+  omega
+
+
+theorem mkAll_bound_gen (L : List Circuit) (B lenB : Nat)
+    (hm : ∀ c, c ∈ L → c.numGates ≤ B) (hl : L.length ≤ lenB) :
+    (mkAll L).numGates ≤ lenB * (B + 1) + 2 := by
+  have h := numGates_mkAll_le L B hm
+  have h2 := Nat.mul_le_mul_right (B + 1) hl
+  omega
+
+theorem mkEq_inp_bound (a : Circuit) (i : Nat) (B : Nat) (ha : a.numGates ≤ B) :
+    (mkEq a (Circuit.inp i)).numGates ≤ 2 * B + 6 := by
+  have h := numGates_mkEq_le a (Circuit.inp i)
+  have hi : (Circuit.inp i).numGates = 0 := rfl
+  rw [hi] at h
+  omega
 
 
 #print axioms sat_iff_run

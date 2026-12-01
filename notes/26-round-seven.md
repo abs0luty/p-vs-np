@@ -157,3 +157,45 @@ The repository description now says "One Guarded NP Family Verified — 75/75 SA
 expected/reported labels, with the solver never replayed, and the repository still contains no `P`,
 `NP`, `PolyTime` or `TuringMachine` definition. The guarded-family theorem is real but
 family-restricted. Verdict unchanged; see the addendum in [notes/17](17-pvsnp-lean-audit.md).
+
+## Conjecture repositories: what the checkmarks certify
+
+Two agent-maintained collections were audited.
+
+**`solved-conjectures`.** The legend is explicit: ✅ = "Fully Lean-verified", 🟢 = partial Lean plus
+computer-assisted proof, 🟡 = partial Lean, ⬜ = none. `docs/lean-status.md` is candid: of 223 rows,
+94 are complete, 42 partial, 87 not formalized. The README table has 191 entries (78 ✅, 8 🟢,
+26 🟡, 79 ⬜).
+
+Two ✅ entries were checked independently:
+
+* **Batista / OEIS A398581** (Egyptian fractions). The claim: for admissible `k ≢ 1 (mod 5)`, the
+  lexicographically first solution of `5/k = 1/x+1/y+1/z` uniquely maximises `z`. The shipped
+  verifier reports `k = 1..1500`, 86 exceptions, all `≡ 1 (mod 5)`. An independent brute force for
+  `k ≤ 300` (no pruning) confirms the lex-first solution is the unique `z`-maximiser for every
+  admissible `k`, and the sole `k ≡ 1 (mod 5)` exception is `k = 11`. The Lean theorem states
+  exactly this, with the admissibility premise as its own hypothesis.
+* **McNamara–Steingrímsson Conj. 9.4.** The verifier reproduces
+  `8,598,793,292,661 > 8,598,464,986,146 < 8,599,053,474,845`; an independent recomputation of the
+  two downset polynomials and the assembly matches. The Lean theorem is the full negation, not a
+  weakened version.
+
+The Lean was **not** rebuilt: Mathlib is not vendored (6,798 files, 273 MB) and the build was out of
+budget. Statements, absence of `sorry`, and a repo-wide zero-`axiom` check were done instead.
+
+Caveat: ✅ certifies the headline theorem only. Several packages bundle supplementary claims that
+are not formalised, so the uniform mark slightly overstates a package.
+
+**`broken-conjectures`.** Result 1 (distance energy, GERAD G-2009-64) was checked: the exact-rational
+verifier passes, and the Lean proof concludes the negation of the stated conjecture. All six
+verifiers run in about four seconds. The README labels its own Python-only entries plainly.
+
+**P vs NP relevance: none.** The Steinke–Zakynthinou entry is a sample-complexity / learning result
+(proper randomized learners for thresholds with bounded CMI), with no polynomial-time requirement
+and no circuit or communication lower bound. It is not a complexity-class statement.
+
+**Correction to the audit's wording.** The agent described `solved-conjectures`' instruction to
+assume "Anthropic's VP ≠ VNP theorem" as a "fabricated algebraic-complexity premise". "Fabricated"
+is wrong: the artifact exists, is machine-checked, and was audited in this note with no failure
+modes found. It is genuinely algebraic (Valiant) complexity, not P vs NP, and adopting it as a
+standing assumption is a scope decision, not a fabrication.
