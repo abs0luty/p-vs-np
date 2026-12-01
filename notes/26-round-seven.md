@@ -84,3 +84,68 @@ Mulmuley–Sohoni consequence) is explicitly not formalised. Full detail in
 
 This is the contrast case to the round-five audits: a large, axiom-clean development whose README
 and paper state their own scope honestly. The failure it avoids is not deception but overreach.
+
+## Proof complexity: the implication structure, corrected
+
+**Cook–Reckhow (1979).** A proof system is a polynomial-time verifier whose range is TAUT. Then
+`NP = coNP` iff some proof system is polynomially bounded. Equivalently, `NP ≠ coNP` iff every proof
+system has a superpolynomial lower bound on some tautology family.
+
+**Correction to my own brief.** I asked the agent with "a superpolynomial Extended Frege lower
+bound would imply `NP ≠ coNP`". That is **not** the theorem, and the agent caught it. The valid
+direction is `NP ≠ coNP ⇒ EF is not p-bounded`. The converse fails because `NP = coNP` yields only
+*some* p-bounded system: EF's p-optimality is open (Cook's conjecture). Krajíček–Pudlák (1989) show
+every system is simulated by EF *plus that system's soundness axioms*, not by EF alone. So an EF
+lower bound would refute Cook's conjecture and give `S¹₂ ⊬ NP = coNP`, not `NP ≠ coNP`.
+
+Likewise a resolution lower bound for PHP_n is unconditional and says nothing about P vs NP: PHP has
+polynomial-size Frege (Buss 1987) and EF (Cook–Reckhow 1979) proofs, so resolution hardness
+separates proof systems, not complexity classes.
+
+**The bounds.**
+
+| system | family | bound | status |
+|---|---|---|---|
+| Resolution | PHP_n | `2^{Ω(n)}` (Haken 1985) | unconditional |
+| Resolution | Tseitin/expander | `c^n`, `c>1` (Urquhart 1987) | unconditional |
+| Resolution | random 3-CNF, large Δ | `2^{Ω(n)}` whp (Chvátal–Szemerédi 1988) | unconditional |
+| Resolution | width→size | `L ≥ exp(Ω((W−W₀)²/n))` (Ben-Sasson–Wigderson 2001) | unconditional |
+| tree-like Res | PHP_n | `2^{Ω(n log n)}` (Iwama–Miyazaki 1999) | unconditional |
+| Cutting planes | clique–colouring | `2^{Ω((n/log n)^{1/3})}` (Pudlák 1997) | unconditional |
+| Cutting planes | PHP_n | polynomial (Cook–Coullard–Turán 1987) | upper bound |
+| Polynomial calculus | PHP | degree `⌈n/2⌉+1`, exponential size (Razborov 1998; IPS 1999) | unconditional |
+| Depth-`d` Frege | PHP | `2^{n^{ε_d}}` (Ajtai 1988; Pitassi–Beame–Impagliazzo 1993; KPW 1995) | unconditional |
+| Frege | PHP | polynomial (Buss 1987); best known lower bound quadratic | lower bound open |
+| Extended Frege | PHP | polynomial (CR 1979); no superpolynomial bound known | open (Cook) |
+
+None of the lower bounds is conditional. `NP ≠ coNP` would imply all of them nonconstructively.
+
+**Lifting.** The 2019 paper is Göös–**Kamath**–Pitassi–Watson, *"Query-to-communication lifting for
+P^NP"*, Comput. Complexity 28(1):113–144 (CCC 2017) — four authors, not three, as I had it. Its
+proof-complexity applications are later (de Rezende et al., FOCS 2020; KRW composition, 2024;
+Res(⊕) lifting, 2024). They separate named systems; none separates classes.
+
+**The experiment.** An exact DPLL procedure with unit propagation emits a resolution refutation;
+every resolvent is recomputed by an independent checker. On PHP_n:
+
+| n | DPLL nodes | leaves | proof steps | distinct | max width |
+|---|---|---|---|---|---|
+| 4 | 47 | 24 | 318 | 250 | 7 |
+| 5 | 239 | 120 | 1,844 | 1,209 | 11 |
+| 6 | 1,439 | 720 | 13,200 | 7,332 | 16 |
+| 7 | 10,079 | 5,040 | 109,787 | 52,947 | 22 |
+
+All four refutations pass the checker exactly (13 tests, including rejection of tampered proofs).
+Leaves are exactly `n!` and nodes `2n!−1` for this heuristic. The fit is
+`log₂(steps) = 0.979·n log₂ n − 0.992·n + 4.44` (max residual 0.006), so growth is `2^{Θ(n log n)}`,
+not `2^{Θ(n)}`.
+
+That is the tree-like regime: the DPLL tree matches the Iwama–Miyazaki `2^{Ω(n log n)}` shape, while
+Haken's `2^{Ω(n)}` is a floor on every general-resolution proof and is not what this measures. It is
+also far from general-resolution optimality: Buss–Pitassi (CSL 1998) build `n³2^n`-clause
+refutations — 43,904 at `n = 7`, already below 109,787 and growing as `2^n`. So the experiment
+measures a valid tree-like family and the tree-like/general gap; it does not find minimum proofs, and
+it says nothing about Frege, Extended Frege, or P vs NP.
+
+**Not verified.** The original Cook–Reckhow text (paywalled; relied on secondary expositions);
+Haken's literal constant; the exact `ε_d`; the "best Frege bound is quadratic" claim (secondary).
