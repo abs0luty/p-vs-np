@@ -68,3 +68,84 @@ known to reach that density; the best proven is 3.52. The gap is average-case ev
 proof, and it is the honest boundary of this strand.
 
 Code: `sat_scaling/satlab.cpp` (gitignored working directory).
+
+## Isogenies: a proved polynomial-time break of SIDH, and what survives
+
+This is the cleanest case in the catalogue of a structure being *fully* consumed: the attack is no
+longer heuristic at all, at the cost of a large constant.
+
+### SIDH/SIKE
+
+**The leak.** SIDH publishes `φ(P_B), φ(Q_B)`, the images of the `2^a`-torsion basis under the
+secret odd-degree isogeny `φ : E₀ → E_A`.  Since `gcd(2^a, deg φ) = 1`, `φ|E₀[2^a]` is an
+isomorphism, so the public key hands over the full action of `φ` on `2^a`-torsion.
+
+**The attack.** Castryck–Decru feed that into **Kani's reducibility criterion**: the graph
+`{(P, φ(P))} ⊂ E₀[N] × E_A[N]` supplies the kernel of an `(N,N)`-isogeny between abelian surfaces,
+realised as a chain of Richelot `(2,2)`-isogenies.  A splitting test — does the image surface factor
+as a product of elliptic curves? — descends to `φ`.  The auxiliary isogeny comes from the known
+non-scalar endomorphism of `y² = x³ + x` when `a = a₁² + 4a₂²`.
+
+**Variants and their strength.**
+
+| result | assumption | complexity |
+|---|---|---|
+| Castryck–Decru (ePrint 2022/975; EUROCRYPT 2023) | `End(E₀)` known | heuristic, very fast |
+| Maino–Martindale (2022/1026) | drops `End(E₀)` via smooth-degree `γ` | `L(1/2)` |
+| Robert (2022/1038; EUROCRYPT 2023) | arbitrary `E₀`, theta coordinates | **proved polynomial**, constant exponential in dimension 8 |
+
+Kani's criterion and the pairing/torsion algebra are theorems; only CD's *runtime* is heuristic.
+
+**The record.** SIKEp434 (NIST level 1) fell in about **10 minutes on one core** (final Magma;
+the initial preprint reported ~62 min on a Xeon E5-2630v2).  p503/610/751: initially ~2h19m / 8h15m
+/ 20h37m, improved to ~20m / 55m / 3h15m; Microsoft's IKEp217 in under 5 minutes.  SIKE was a NIST
+4th-round KEM candidate until August 2022; the team then declared SIDH/SIKE insecure and NIST
+dropped it.  This is the strongest kind of negative result in the notes: a proved polynomial-time
+attack on a deployed parameter family.
+
+### CSIDH / CSURF
+
+Nothing transfers.  The secret isogeny is not published, and the class-group action is commutative,
+so Kani's criterion has no input.
+
+* **Classical:** `|Cl| ≈ √p`, so BSGS / meet-in-the-middle gives `O(√|Cl|) = O(p^{1/4})` — about
+  `2^128` for CSIDH-512.  **No subexponential classical attack is known.**
+* **Quantum:** Childs–Jao–Soukharev reduce to an abelian hidden shift; Kuperberg's algorithm is
+  `L[1/2, √2]` with large constants and memory.  Peikert (ePrint 2019/721; EUROCRYPT 2020) gives
+  CSIDH-512 at about `2^16` quantum evaluations, `2^40` bits of quantumly accessible classical
+  memory, and `< 2^64` T-gates under a best-case evaluation cost — below NIST level 1.  CSIDH-1024
+  and -1792 also fall below level 1 except near high MAXDEPTH.  Restoring 128-bit quantum security
+  needs `p ≈ 4096` bits.  Bonnetain–Schrottenloher (2018/537) give `≈ 2^{1.8√log N}` queries.
+* CSURF (2019/1404), the `p ≡ 3 mod 4` surface analogue, has the same class group and security and
+  is ~5.7% faster at 512 bits.
+
+### What the toy code verified
+
+Stdlib-only exact arithmetic over `F_{p²}`, `y² = x³ + x`, `p = 11, 107, 431`:
+
+| check | result |
+|---|---|
+| supersingular vertices | `V = 2, 10, 37 = ⌊p/12⌋ + 2` |
+| `2`-graph / `3`-graph | 3-regular / 4-regular (`6/30/111`, `8/40/148` directed edges) |
+| connectedness, symmetry | true at every `p`, same vertex set |
+| mass formula `Σ 1/|Aut(j)| = (p−1)/24` | `5/12, 53/12, 215/12` — matches |
+| length-2 walks | `9V` exactly |
+| Vélu formulas | independently checked: homomorphism, on-curve, `2`-isogeny `y² = x³ − 4Ax` |
+
+SIDH at `(a,b) = (2,1), (2,3), (4,3)`: both shared secrets agree (`p=107`: `j = 74+57i`;
+`p=431`: `j = 190+87i`), and key recovery **from the public key alone** is unique — Alice's
+`3^b`-isogeny has 4/36/36 cyclic candidates with distinct signatures and exactly one match; Bob's
+`2^a`-isogeny 6/6/24, likewise.  The recovered kernel equals the true kernel, the codomain `j` equals
+the public `j`, and the published images are reproduced.
+
+The Kani input was checked directly: `φ|E₀[2^a]` is an anti-isometry iff `2^a | 1 + deg φ`.  At
+`p = 11, 107` it is isotropic (`4 | 4`, `4 | 28`) and the public subgroup is maximal isotropic; at
+`p = 431` (`N = 16`, `1+27 ≡ 12 mod 16`) the naive input has order `N² = 256` but is **not**
+isotropic — exactly the case where CD's auxiliary isogeny is required.  That is a clean
+demonstration that the naive Kani construction does not suffice in general.
+
+**Limits.**  No genus-2/Richelot/theta machinery: the surface `(E₀ × E_A)/H`, the Richelot chain and
+the splitting test are not constructed, so polynomial time is **not** demonstrated.  Recovery is
+exhaustive over the `l^e` cyclic subgroups (36/24 here), not `poly(log p)`.  SIKE timings are from
+the literature, not reproduced.  The surface-splitting-to-`φ` step and Robert's dimension-8
+construction remain unverified here.
