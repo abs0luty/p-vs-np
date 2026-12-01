@@ -93,3 +93,11 @@ avg_sens
 /lattice_barrier/
 /deriv.py
 /dlp.py
+/qpa_dlp/
+/repo/
+/rsa_partial/
+/sat_scaling/
+/snfs/
+/test_high.json
+/test_mid.json
+/test_small.json
