@@ -73,8 +73,7 @@ On that model:
 | P ⊆ Σ_k and P ⊆ Π_k | proved in Lean |
 | P = NP ⟹ Σ_k ⊆ P (collapse of the hierarchy) | proved at level 1; general `k` from `PairBridge` |
 | Cook–Levin reduction to SAT | proved conditional on `MachineToCircuit` |
-| tableau circuit: satisfying assignment ⇒ accepting run | proved in Lean |
-| tableau circuit: accepting run ⇒ satisfiable | open |
+| tableau circuit: satisfiable ⇔ accepting run | proved in Lean |
 | NP ⊆ P/poly ∧ `KLVerification` ⟹ Π₂ ⊆ Σ₂ | proved in Lean |
 | P ≠ NP | **open** |
 
@@ -142,7 +141,7 @@ notes/
   22-p-n-p-claim-audits.md  fourteen claims and three failure modes
   23-model-degeneracy.md our own P/NP model was degenerate; the repair
   24-round-six-average-case.md  3-SAT local search, isogenies, ISD, MQ/XL
-  25-cook-levin-tableau.md  the tableau construction; what is proved and what is not
+  25-cook-levin-tableau.md  the tableau equivalence; gate count and MachineToCircuit still open
 lean/
   PVNP/Basic.lean        languages, PolyTime, MemP, MemNP, Reduces, NP-hard/complete
   PVNP/Arith.lean        the length arithmetic behind closure of NP under reduction
@@ -153,7 +152,7 @@ lean/
   PVNP/CookLevin.lean    Cook–Levin fragment over the Tseitin encoding
   PVNP/KarpLipton.lean   P/poly, the KL reduction, the isolated verification step
   PVNP/Degeneracy.lean   the old model's collapse, machine-checked
-  PVNP/Tableau.lean      the Cook–Levin tableau: soundness proved, completeness open
+  PVNP/Tableau.lean      the Cook–Levin tableau: full satisfiability/acceptance equivalence
   PVNP/Audit.lean        axiom audit
 ```
 

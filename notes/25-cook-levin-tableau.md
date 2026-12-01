@@ -1,13 +1,14 @@
-# 25 — The Cook–Levin tableau, half formalised
+# 25 — The Cook–Levin tableau: the equivalence is proved
 
 The machine→circuit step was the largest gap in the Lean development: `PVNP/CookLevin.lean` proves
 the reduction of an `NP` language to CNF satisfiability *conditional* on `MachineToCircuit`, a
-`Prop` that no file constructed. This note records progress on it and states precisely what remains.
+`Prop` that no file constructed. `PVNP/Tableau.lean` now constructs the tableau circuit for a fixed
+input tuple and proves both directions of its correctness.
 
 ## What was built
 
-`PVNP/Tableau.lean` (1930 lines), imported from `PVNP.lean`, `lake build` green at 36 jobs, no
-`sorry`, no `axiom`.
+`PVNP/Tableau.lean` (2414 lines), imported from `PVNP.lean`, `lake build` green at 36 jobs, no
+`sorry`, no `axiom`, no `native_decide`.
 
 Given `M : Machine k`, `args : Fin k → BinStr` and a budget `T`, the file encodes a candidate run of
 length `T` as a fixed-width bit string — one row per configuration, `T+1` rows — and builds a
@@ -34,43 +35,67 @@ Config-level theory:
 * `tableau_forced` — any tableau is the `run` orbit;
 * **`exists_tableau_iff`** — `(∃ cfg, Tableau M args T cfg) ↔ AcceptsWithin M args T`.
 
-Circuit semantics:
+Soundness (satisfying assignment ⇒ accepting run):
 
 * `start_sound`, `eval_rowNonempty`, `eval_ohShift`, `decLeft_shift`, `decRight_shift`;
 * `nextRow_sound` — one `nextRowConstraint` forces the decoded next row;
 * `step_sound` — `stepCircuit` forces `decRow (t+1) = stepCfg (decRow t)`;
-* `final_sound`, `tableau_sound`, and **`sat_imp_acceptsWithin`** — any satisfying assignment
-  decodes to a genuine accepting run.
+* `final_sound`, `tableau_sound`, and **`sat_imp_acceptsWithin`**.
 
-Axiom footprints: `sat_imp_acceptsWithin`, `tableau_sound`, `decRow_encSigma` depend on
-`[propext, Classical.choice, Quot.sound]`; `exists_tableau_iff` on `[propext, Quot.sound]`. No
-custom axioms, no `sorryAx`.
+Completeness (accepting run ⇒ satisfying assignment):
 
-## What is not proved, and why it matters
+* `eval_startCircuit_iff`, `eval_nextRowConstraint_iff`, `start_complete`, `tableau_bounds`,
+  `rowNonempty_complete`, `final_complete`;
+* `cons_getD`, `tapeSideUpdate_length`, `contShift_eval_left`, `contShift_eval_right`,
+  `nextRow_complete`, `step_complete`;
+* **`tableau_complete`** — `Tableau M args T cfg → eval (encSigma M cfg T) (tableauCircuit M args T) = true`.
 
-**1. The converse.** `(∃ σ, eval σ (tableauCircuit M args T) = true) ↔ AcceptsWithin M args T` is
-not proved; only the forward direction is. The precise obstruction, documented in the file: under
-the induced assignment `encSigma cfg T`, the padding bits of each work-tape content field beyond the
-decoded side length must be shown `false`, and the `contShift` clauses (which read slots `j±1`) must
-be matched against `tapeSideUpdate` on the content list. The component lemmas exist; the missing
-step is the assembly `Tableau M args T cfg → eval (encSigma M cfg T) (tableauCircuit M args T) = true`.
+**The main theorem:**
 
-**This matters for the value of the soundness half.** A soundness theorem for a circuit that is
-never satisfiable is vacuous — exactly the failure mode of [note 23](23-model-degeneracy.md), at one
-remove. The config-level `exists_tableau_iff` is fully two-sided and non-vacuous, so the tableau
-notion itself is meaningful; but until the converse is proved, satisfiability of `tableauCircuit` is
-not established in Lean. The honest statement is: the circuit is a correct *checker* of a supplied
-run, and the checker's soundness is proved; that it is also complete is open.
+```
+theorem sat_iff_run (M : Machine k) (args : Fin k → BinStr) (T : Nat) :
+    (∃ σ, Circuit.eval σ (tableauCircuit M args T) = true) ↔ AcceptsWithin M args T
+```
 
-**2. No gate-count bound.** `numGates` and `numGates_le_size` exist, but no polynomial bound on
-`tableauCircuit` is formalised. The construction is explicit and manifestly polynomial for fixed
-`Q, k`, but the arithmetic is not in the file.
+Axiom footprints: `sat_iff_run`, `tableau_complete`, `nextRow_complete`, `tableau_sound`,
+`sat_imp_acceptsWithin`, `decRow_encSigma` depend on `[propext, Classical.choice, Quot.sound]`;
+`exists_tableau_iff` and `start_complete` on `[propext, Quot.sound]`. No custom axioms, no
+`sorryAx`.
 
-**3. No `MachineToCircuit` instantiation.** The tableau takes the run itself as the witness, so the
+## Why the equivalence matters
+
+A soundness theorem for a circuit that is never satisfiable would be vacuous — the failure mode of
+[note 23](23-model-degeneracy.md), one level up. The earlier revision of this file had only the
+soundness direction, so satisfiability of `tableauCircuit` was not established in Lean. With
+`sat_iff_run` both directions are proved: the circuit is satisfiable exactly when the machine
+accepts, so the soundness half now has content. The vacuity caveat is removed.
+
+## What is still not proved
+
+**1. The gate-count bound.** Partial. The structural toolkit is proved: `sum_map_const`,
+`length_flatMap_le`, `allReads_length_le` (`(allReads k).length ≤ 3^k`), and per-constructor
+bounds `numGates_mkAll_le`, `numGates_mkAny_le`, `numGates_mkEq_le`, `numGates_mkAnd_le`,
+`numGates_mkImp_le`, `numGates_mkLit_le`.
+
+What remains is the per-gadget bounds that feed `numGates_mkAll_le` (`ohShift`/`contShift` ≤ 2,
+`nonemptyLen ≤ sc+2`, `leftHeadD`/`rightHeadD ≤ sc+3`, `cellNext ≤ sc+3`, `readMatchTape ≤ sc+2`,
+`readMatch ≤ k*(sc+3)+2`, `workMatch ≤ 1`, and the `activeMatch`, `nextRowConstraint`,
+`transitionConstraint` lengths), plus the length bound of `nextRowConstraint`'s clause list
+(`Q + k*sc + 4*sc + 1`) and the final composition over the four clause groups (`2T+3` elements).
+With those the bound is `(2T+3)*(B+1)+2`, with dominant term `Q * 3^k * (k*sc+Q) * sc` where
+`sc = Q+T+1` — **degree 3 in `T`**, with a `3^k` factor.
+
+**Correction.** My brief suggested a degree-2 shape, `(T+1)*(Q+T+1)*(k+6)*C` with `C` depending only
+on `Q,k`. That is wrong: `stepCircuit` has `Q*3^k*2` transitions, each carrying a
+`nextRowConstraint` of about `k*(Q+T)` clauses of about `Q+T` gates, repeated for `T` steps. The
+honest closed form is cubic in `T` and the constant must absorb `3^k`. No final `numGates` theorem
+is claimed; the agent declined to assert an unproved bound, which is the right call.
+
+**2. No `MachineToCircuit` instantiation.** The tableau takes the run itself as the witness, so the
 circuit family is indexed by `args` (input plus witness) rather than by the input alone. A
 `CircVerifier` needs a circuit that *computes* `stepCfg` from the verifier's witness bits — a
-deterministic-simulation circuit, not a run-checker. That is a distinct construction, and it is the
-real distance between this file and `P ⊆ P/poly`.
+deterministic-simulation circuit, not a run-checker. That remains the real distance between this
+file and `P ⊆ P/poly`.
 
 ## Status
 
@@ -79,6 +104,7 @@ real distance between this file and `P ⊆ P/poly`.
 | tableau encoding / decoding | proved |
 | `∃ tableau ↔ accepts within T` | proved |
 | circuit soundness | proved |
-| circuit completeness | open, precise obstruction recorded |
-| polynomial gate count | open |
+| circuit completeness | proved |
+| `sat_iff_run` (full equivalence) | proved |
+| polynomial gate count | partial: toolkit proved, gadget bounds and assembly open |
 | `MachineToCircuit` | open, needs a compute-circuit |

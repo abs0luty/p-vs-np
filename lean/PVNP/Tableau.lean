@@ -12,13 +12,13 @@ bit string (a *tableau*: one row per configuration, `T+1` rows) and build a
   * every consecutive pair of rows is related by `stepCfg M`;
   * the final row is halting and accepting.
 
-The theorem `sat_imp_acceptsWithin` proves **soundness**: any assignment
-satisfying the circuit decodes to a genuine run that halts accepting within `T`
-steps.  This is the substantive direction — the circuit's local transition
-checks force the decoded rows to be the deterministic orbit of `startCfg M
-args`.  The converse (every accepting run induces a satisfying assignment) is
-not formalised here; see the closing note.  Consequently the full
-satisfiability-iff-acceptance statement remains open in this file.
+The main theorem `sat_iff_run` proves the full equivalence: the circuit is
+satisfiable exactly when `M` halts accepting on `args` within `T` steps.
+Soundness (`sat_imp_acceptsWithin`) shows that any satisfying assignment
+decodes to a genuine run — the circuit's local transition checks force the
+decoded rows to be the deterministic orbit of `startCfg M args`.  Completeness
+(`tableau_complete`) shows that the induced assignment `encSigma cfg T` of an
+accepting run satisfies every clause.
 
 Layout
 ------
@@ -1901,30 +1901,514 @@ theorem sat_imp_acceptsWithin (M : Machine k) (args : Fin k → BinStr) (T : Nat
 
 /-! ## What remains
 
-The soundness direction (`sat_imp_acceptsWithin`) is complete: any satisfying
-assignment decodes to a run that halts accepting within `T` steps.  The
-converse — constructing a satisfying assignment from an accepting run — needs
-one more ingredient: under the induced assignment `encSigma cfg T`, the
-*padding* bits of every work-tape content field beyond the decoded tape side
-must be proved `false`, so that `contShift` (which reads slot `j-1`/`j+1`) agrees
-with `tapeSideUpdate` applied to the content list.  The field lemmas
-(`encSigma_leftCont`, `encSigma_rightCont`) and the list identities
-(`shiftR_map`, `shiftL_map`, `range_map_getD`) already supply the needed
-components; the missing step is the assembly
-`Tableau M args T cfg → Circuit.eval (encSigma M cfg T) (tableauCircuit M args T) = true`.
-With it, `sat_imp_acceptsWithin` would upgrade to the full equivalence
-`(∃ σ, eval σ (tableauCircuit M args T) = true) ↔ AcceptsWithin M args T`.
-
-Separately, the tableau witness is the run itself, so this circuit family is
-indexed by the full input tuple `args`; connecting it to `MachineToCircuit`,
-whose witness is the verifier's own witness string, still requires a circuit
-that *computes* `stepCfg` rather than one that merely *checks* a supplied run.
+The gate-count bound is only partly formalised.  The structural estimate is in
+place: `sum_map_const`, `length_flatMap_le`, `allReads_length_le` (the read
+pattern list has at most `3^k` elements), and `numGates_mkAll_le`,
+`numGates_mkAny_le`, `numGates_mkEq_le`, `numGates_mkAnd_le`,
+`numGates_mkImp_le`, `numGates_mkLit_le`.  What remains is the componentwise
+assembly: per-constructor bounds (`ohShift`/`contShift` ≤ 2, `nonemptyLen`,
+`readMatchTape`, `readMatch`, `activeMatch`, `nextRowConstraint`,
+`transitionConstraint`), the length of `nextRowConstraint`'s clause list
+(`Q + k*(Q+T+1) + 4*(Q+T+1) + 1`), and the final composition
+`mkAll_le` over the four clause groups.  With those, the bound is
+`(2T+3) * (B+1) + 2` with `B` the sum of the start/row/step/final bounds — a
+closed-form expression in `T, Q, k` whose dominant term is
+`Q * 3^k * (k*(Q+T+1)+Q) * (Q+T+1)`.
+The remaining `MachineToCircuit` step is also open, for a structural reason:
+the tableau witness is the run itself, so `tableauCircuit` is indexed by the
+full input tuple `args`.  A `CircVerifier` for `V x ·` instead needs a circuit
+that *computes* `stepCfg` from the verifier's witness bits, not one that checks
+a supplied run.  See the `PVNP.CookLevin` header for the isolated obligation.
 -/
 
 #print axioms tableau_sound
 #print axioms sat_imp_acceptsWithin
 #print axioms exists_tableau_iff
 #print axioms decRow_encSigma
+
+/-! ## Completeness of the static clauses -/
+
+theorem eval_startCircuit_iff (M : Machine k) (args : Fin k → BinStr) (T : Nat)
+    (σ : Nat → Bool) :
+    Circuit.eval σ (startCircuit M args T) = true ↔
+      (∀ q : Fin M.Q, decide (q = M.start) = σ (iState M.Q k T 0 q.1)) ∧
+      (∀ (i : Fin k) (p : Nat), p < slotCount M.Q T →
+        decide (p = 0) = σ (iHead M.Q k T 0 i.1 p)) ∧
+      (∀ j, j < slotCount M.Q T →
+        decide (j = 0) = σ (iLeftLen M.Q k T 0 j)) ∧
+      (∀ j, j < slotCount M.Q T → σ (iLeftCont M.Q k T 0 j) = false) ∧
+      (σ (iCell M.Q k T 0) = false) ∧
+      (∀ j, j < slotCount M.Q T →
+        decide (j = 0) = σ (iRightLen M.Q k T 0 j)) ∧
+      (∀ j, j < slotCount M.Q T → σ (iRightCont M.Q k T 0 j) = false) := by
+  simp [startCircuit]
+
+theorem eval_nextRowConstraint_iff (M : Machine k) (T t : Nat) (q0 : Fin M.Q)
+    (wv : Bool) (wd : Dir) (ids : Fin k → Dir) (σ : Nat → Bool) :
+    Circuit.eval σ (nextRowConstraint M T t q0 wv wd ids) = true ↔
+      (∀ a : Fin M.Q, decide (a = q0) = σ (iState M.Q k T (t + 1) a.1)) ∧
+      (∀ (a : Fin k) (a_1 : Nat), a_1 < slotCount M.Q T →
+        Circuit.eval σ (ohShift (slotCount M.Q T)
+          (fun j' => Circuit.inp (iHead M.Q k T t a.1 j')) (ids a) a_1)
+          = σ (iHead M.Q k T (t + 1) a.1 a_1)) ∧
+      (∀ a, a < slotCount M.Q T →
+        Circuit.eval σ (ohShift (slotCount M.Q T)
+          (fun j' => Circuit.inp (iLeftLen M.Q k T t j')) wd a)
+          = σ (iLeftLen M.Q k T (t + 1) a)) ∧
+      (∀ a, a < slotCount M.Q T →
+        Circuit.eval σ (contShift (slotCount M.Q T)
+          (fun j' => Circuit.inp (iLeftCont M.Q k T t j')) wd (mkLit wv) a)
+          = σ (iLeftCont M.Q k T (t + 1) a)) ∧
+      (Circuit.eval σ (cellNext M T t wv wd) = σ (iCell M.Q k T (t + 1))) ∧
+      (∀ a, a < slotCount M.Q T →
+        Circuit.eval σ (ohShift (slotCount M.Q T)
+          (fun j' => Circuit.inp (iRightLen M.Q k T t j')) (swapDir wd) a)
+          = σ (iRightLen M.Q k T (t + 1) a)) ∧
+      (∀ a, a < slotCount M.Q T →
+        Circuit.eval σ (contShift (slotCount M.Q T)
+          (fun j' => Circuit.inp (iRightCont M.Q k T t j')) (swapDir wd) (mkLit wv) a)
+          = σ (iRightCont M.Q k T (t + 1) a)) := by
+  simp [nextRowConstraint]
+
+/-- The start row of a tableau evaluates to true under its induced assignment. -/
+theorem start_complete (M : Machine k) (args : Fin k → BinStr) (T : Nat)
+    (cfg : Nat → Config k M) (h0 : cfg 0 = startCfg M args) :
+    Circuit.eval (encSigma M cfg T) (startCircuit M args T) = true := by
+  rw [eval_startCircuit_iff]
+  have hjsc : ∀ j : Fin (slotCount M.Q T), j.1 < slotCount M.Q T := fun j => j.2
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro q
+    simp only [iState]
+    rw [encSigma_state M cfg T 0 q.1 q.2 (by have := q.2; unfold slotCount; omega)]
+    rw [h0]
+    simp [startCfg, eq_comm]
+  · intro i p hp
+    rw [encSigma_head M cfg T 0 i p hp]
+    rw [h0]
+    simp [startCfg, eq_comm]
+  · intro j hj
+    rw [encSigma_leftLen M cfg T 0 j hj]
+    rw [h0]
+    simp [startCfg, Tape.blank, eq_comm]
+  · intro j hj
+    rw [encSigma_leftCont M cfg T 0 j hj]
+    rw [h0]
+    simp [startCfg, Tape.blank]
+  · rw [encSigma_cell M cfg T 0]
+    rw [h0]
+    simp [startCfg, Tape.blank]
+  · intro j hj
+    rw [encSigma_rightLen M cfg T 0 j hj]
+    rw [h0]
+    simp [startCfg, Tape.blank, eq_comm]
+  · intro j hj
+    rw [encSigma_rightCont M cfg T 0 j hj]
+    rw [h0]
+    simp [startCfg, Tape.blank]
+
+/-- Bound bundle for a tableau row. -/
+theorem tableau_bounds (M : Machine k) (args : Fin k → BinStr) (T : Nat)
+    (cfg : Nat → Config k M) (hcfg : Tableau M args T cfg) {t : Nat} (ht : t ≤ T) :
+    (∀ i, ((cfg t).inputs i).pos < slotCount M.Q T) ∧
+    (cfg t).work.left.length < slotCount M.Q T ∧
+    (cfg t).work.right.length < slotCount M.Q T ∧
+    (∀ i, ((cfg t).inputs i).data = args i) := by
+  have htT := tableau_forced hcfg t ht
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro i
+    have := run_head_from_start M args t i
+    rw [← htT] at this
+    unfold slotCount; omega
+  · have := run_left_from_start M args t
+    rw [← htT] at this
+    unfold slotCount; omega
+  · have := run_right_from_start M args t
+    rw [← htT] at this
+    unfold slotCount; omega
+  · intro i
+    have := run_inputs_data_from_start M args t i
+    rw [← htT] at this
+    exact this
+
+/-- Every one-hot field of a tableau row is non-empty. -/
+theorem rowNonempty_complete (M : Machine k) (args : Fin k → BinStr) (T : Nat)
+    (cfg : Nat → Config k M) (hcfg : Tableau M args T cfg) {t : Nat} (ht : t ≤ T) :
+    Circuit.eval (encSigma M cfg T) (rowNonempty M T t) = true := by
+  obtain ⟨hpos, hl, hr, _hd⟩ := tableau_bounds M args T cfg hcfg ht
+  rw [eval_rowNonempty]
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · refine ⟨(cfg t).state, List.mem_finRange _, ?_⟩
+    simp only [iState]
+    rw [encSigma_state M cfg T t (cfg t).state.1 (cfg t).state.2
+      (by have := (cfg t).state.2; unfold slotCount; omega)]
+    exact decide_eq_true rfl
+  · intro i _
+    refine ⟨((cfg t).inputs i).pos, List.mem_range.mpr (hpos i), ?_⟩
+    rw [encSigma_head M cfg T t i ((cfg t).inputs i).pos (hpos i)]
+    exact decide_eq_true rfl
+  · refine ⟨(cfg t).work.left.length, List.mem_range.mpr hl, ?_⟩
+    rw [encSigma_leftLen M cfg T t (cfg t).work.left.length hl]
+    exact decide_eq_true rfl
+  · refine ⟨(cfg t).work.right.length, List.mem_range.mpr hr, ?_⟩
+    rw [encSigma_rightLen M cfg T t (cfg t).work.right.length hr]
+    exact decide_eq_true rfl
+
+/-- The final row of an accepting tableau evaluates the final constraint. -/
+theorem final_complete (M : Machine k) (args : Fin k → BinStr) (T : Nat)
+    (cfg : Nat → Config k M) (hcfg : Tableau M args T cfg) :
+    Circuit.eval (encSigma M cfg T) (finalCircuit M T) = true := by
+  rw [eval_finalCircuit_iff]
+  refine ⟨(cfg T).state, List.mem_finRange _, ?_, ?_⟩
+  · exact (Bool.and_eq_true _ _).mpr ⟨hcfg.2.2.1, hcfg.2.2.2⟩
+  · simp only [iState]
+    rw [encSigma_state M cfg T T (cfg T).state.1 (cfg T).state.2
+      (by have := (cfg T).state.2; unfold slotCount; omega)]
+    exact decide_eq_true rfl
+
+
+/-! ## Completeness of the step clause -/
+
+theorem cons_getD (a : Bool) (l : List Bool) (j : Nat) :
+    ((a :: l)[j]?.getD false) = if j = 0 then a else l[j - 1]?.getD false := by
+  cases j with
+  | zero => simp
+  | succ k => simp [List.getElem?_cons_succ]
+
+theorem tapeSideUpdate_length (wv : Bool) (d : Dir) (l : List Bool) :
+    (tapeSideUpdate wv d l).length = shiftIdx l.length d := by
+  cases d <;> simp [tapeSideUpdate, shiftIdx, List.length_tail]
+
+theorem contShift_eval_left (M : Machine k) (cfg : Nat → Config k M) (T t : Nat)
+    (wd : Dir) (wv : Bool) (j : Nat) (hj : j < slotCount M.Q T)
+    (hlen : (cfg t).work.left.length < slotCount M.Q T)
+    (hcont : ∀ j', j' < slotCount M.Q T →
+      encSigma M cfg T (iLeftCont M.Q k T t j') = (cfg t).work.left[j']?.getD false) :
+    Circuit.eval (encSigma M cfg T)
+        (contShift (slotCount M.Q T) (fun j' => Circuit.inp (iLeftCont M.Q k T t j'))
+          wd (mkLit wv) j)
+      = (tapeSideUpdate wv wd ((cfg t).work.left))[j]?.getD false := by
+  cases wd with
+  | R =>
+      rw [eval_contShift_R, eval_mkLit, tapeSideUpdate, cons_getD]
+      by_cases h0 : j = 0
+      · simp [h0]
+      · simp only [h0, if_false, eval_inp]
+        rw [hcont (j - 1) (by omega)]
+  | L =>
+      rw [eval_contShift_L, tapeSideUpdate]
+      by_cases hjc : j + 1 < slotCount M.Q T
+      · simp only [hjc, dif_pos, eval_inp]
+        rw [hcont (j + 1) hjc, List.getElem?_tail]
+      · simp only [hjc, dif_neg, Bool.false_eq_true]
+        rw [List.getElem?_tail, List.getElem?_eq_none (by omega)]
+        simp
+  | N =>
+      rw [eval_contShift_N, tapeSideUpdate]
+      exact hcont j hj
+
+theorem contShift_eval_right (M : Machine k) (cfg : Nat → Config k M) (T t : Nat)
+    (wd : Dir) (wv : Bool) (j : Nat) (hj : j < slotCount M.Q T)
+    (hlen : (cfg t).work.right.length < slotCount M.Q T)
+    (hcont : ∀ j', j' < slotCount M.Q T →
+      encSigma M cfg T (iRightCont M.Q k T t j') = (cfg t).work.right[j']?.getD false) :
+    Circuit.eval (encSigma M cfg T)
+        (contShift (slotCount M.Q T) (fun j' => Circuit.inp (iRightCont M.Q k T t j'))
+          (swapDir wd) (mkLit wv) j)
+      = (tapeSideUpdate wv (swapDir wd) ((cfg t).work.right))[j]?.getD false := by
+  cases wd with
+  | R =>
+      simp only [swapDir]
+      rw [eval_contShift_L, tapeSideUpdate]
+      by_cases hjc : j + 1 < slotCount M.Q T
+      · simp only [hjc, dif_pos, eval_inp]
+        rw [hcont (j + 1) hjc, List.getElem?_tail]
+      · simp only [hjc, dif_neg, Bool.false_eq_true]
+        rw [List.getElem?_tail, List.getElem?_eq_none (by omega)]
+        simp
+  | L =>
+      simp only [swapDir]
+      rw [eval_contShift_R, eval_mkLit, tapeSideUpdate, cons_getD]
+      by_cases h0 : j = 0
+      · simp [h0]
+      · simp only [h0, if_false, eval_inp]
+        rw [hcont (j - 1) (by omega)]
+  | N =>
+      simp only [swapDir]
+      rw [eval_contShift_N, tapeSideUpdate]
+      exact hcont j hj
+
+
+/-- Completeness of a single `nextRowConstraint`: if row `t+1` is the raw update
+of row `t`, the constraint evaluates to true under the induced assignment. -/
+theorem nextRow_complete (M : Machine k) (args : Fin k → BinStr) (T t : Nat)
+    (cfg : Nat → Config k M) (q0 : Fin M.Q) (wv : Bool) (wd : Dir) (ids : Fin k → Dir)
+    (hpos : ∀ i, ((cfg t).inputs i).pos < slotCount M.Q T)
+    (hl : (cfg t).work.left.length < slotCount M.Q T)
+    (hr : (cfg t).work.right.length < slotCount M.Q T)
+    (hdat : ∀ i, ((cfg t).inputs i).data = args i)
+    (hpos1 : ∀ i, ((cfg (t + 1)).inputs i).pos < slotCount M.Q T)
+    (hl1 : (cfg (t + 1)).work.left.length < slotCount M.Q T)
+    (hr1 : (cfg (t + 1)).work.right.length < slotCount M.Q T)
+    (hdat1 : ∀ i, ((cfg (t + 1)).inputs i).data = args i)
+    (hstep : cfg (t + 1) = rawNext M (cfg t) q0 wv wd ids) :
+    Circuit.eval (encSigma M cfg T) (nextRowConstraint M T t q0 wv wd ids) = true := by
+  have hrowT := rowOk_encSigma M cfg T t hpos hl hr
+  have hdecT := decRow_encSigma M args cfg T t hdat hpos hl hr
+  have hdecT1 := decRow_encSigma M args cfg T (t + 1) hdat1 hpos1 hl1 hr1
+  have hstateT : decState M (encSigma M cfg T) T t = (cfg t).state := by
+    simpa [decRow] using congrArg Config.state hdecT
+  have hheadT : ∀ i, (decHead M (encSigma M cfg T) T t i).1 = ((cfg t).inputs i).pos := by
+    intro i
+    have := congrArg (fun c : Config k M => (c.inputs i).pos) hdecT
+    simpa [decRow] using this
+  have hleftT : decLeft M (encSigma M cfg T) T t = (cfg t).work.left := by
+    have := congrArg (fun c : Config k M => c.work.left) hdecT
+    simpa [decRow, decWork] using this
+  have hrightT : decRight M (encSigma M cfg T) T t = (cfg t).work.right := by
+    have := congrArg (fun c : Config k M => c.work.right) hdecT
+    simpa [decRow, decWork] using this
+  have hleftLenT : (decLeftLen M (encSigma M cfg T) T t).1 = (cfg t).work.left.length := by
+    rw [← congrArg List.length hleftT]; simp [decLeft]
+  have hrightLenT : (decRightLen M (encSigma M cfg T) T t).1 = (cfg t).work.right.length := by
+    rw [← congrArg List.length hrightT]; simp [decRight]
+  have hdw : decWork M (encSigma M cfg T) T t = (cfg t).work := by
+    simpa [decRow, decWork] using congrArg Config.work hdecT
+  have hstateQ : (cfg (t + 1)).state = q0 := by rw [hstep]; rfl
+  have hheadQ : ∀ i, ((cfg (t + 1)).inputs i).pos
+      = shiftIdx ((cfg t).inputs i).pos (ids i) := by
+    intro i; rw [hstep]; unfold rawNext; exact InTape.move_pos _ _
+  have hleftQ : (cfg (t + 1)).work.left = tapeSideUpdate wv wd ((cfg t).work.left) := by
+    rw [hstep]; unfold rawNext; cases wd <;> rfl
+  have hrightQ : (cfg (t + 1)).work.right
+      = tapeSideUpdate wv (swapDir wd) ((cfg t).work.right) := by
+    rw [hstep]; unfold rawNext; cases wd <;> rfl
+  have hcellQ : (cfg (t + 1)).work.cell
+      = (Tape.move (Tape.write (cfg t).work wv) wd).cell := by
+    rw [hstep]; unfold rawNext; rfl
+  have hleftLenQ : (cfg (t + 1)).work.left.length
+      = shiftIdx ((cfg t).work.left.length) wd := by
+    rw [hleftQ, tapeSideUpdate_length]
+  have hrightLenQ : (cfg (t + 1)).work.right.length
+      = shiftIdx ((cfg t).work.right.length) (swapDir wd) := by
+    rw [hrightQ, tapeSideUpdate_length]
+  have hsc2 : 2 ≤ slotCount M.Q T := slotCount_two_le M T
+  rw [eval_nextRowConstraint_iff]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro a
+    simp only [iState]
+    rw [encSigma_state M cfg T (t + 1) a.1 a.2 (by have := a.2; unfold slotCount; omega)]
+    rw [hstateQ]
+    simp [eq_comm]
+  · intro a a_1 ha1
+    apply Bool.eq_iff_iff.mpr
+    rw [eval_ohShift (g := fun j' => Circuit.inp (iHead M.Q k T t a.1 j')) hsc2
+        (decHead M (encSigma M cfg T) T t a).2
+        (fun p hp => by simpa using rowOk_head_eval hrowT a p hp) (ids a) a_1 ha1]
+    rw [hheadT a]
+    rw [encSigma_head M cfg T (t + 1) a a_1 ha1, hheadQ a, decide_eq_true_eq]
+    exact eq_comm
+  · intro a ha
+    apply Bool.eq_iff_iff.mpr
+    rw [eval_ohShift (g := fun j' => Circuit.inp (iLeftLen M.Q k T t j')) hsc2
+        (decLeftLen M (encSigma M cfg T) T t).2
+        (fun p hp => by simpa using rowOk_leftLen_eval hrowT p hp) wd a ha]
+    rw [encSigma_leftLen M cfg T (t + 1) a ha, decide_eq_true_eq, hleftLenQ, ← hleftLenT]
+    exact eq_comm
+  · intro a ha
+    rw [encSigma_leftCont M cfg T (t + 1) a ha, hleftQ]
+    exact contShift_eval_left M cfg T t wd wv a ha hl
+      (fun j' hj => encSigma_leftCont M cfg T t j' hj)
+  · rw [encSigma_cell M cfg T (t + 1), hcellQ, ← hdw]
+    exact eval_cellNext hrowT wv wd
+  · intro a ha
+    apply Bool.eq_iff_iff.mpr
+    rw [eval_ohShift (g := fun j' => Circuit.inp (iRightLen M.Q k T t j')) hsc2
+        (decRightLen M (encSigma M cfg T) T t).2
+        (fun p hp => by simpa using rowOk_rightLen_eval hrowT p hp) (swapDir wd) a ha]
+    rw [encSigma_rightLen M cfg T (t + 1) a ha, decide_eq_true_eq, hrightLenQ, ← hrightLenT]
+    exact eq_comm
+  · intro a ha
+    rw [encSigma_rightCont M cfg T (t + 1) a ha, hrightQ]
+    exact contShift_eval_right M cfg T t wd wv a ha hr
+      (fun j' hj => encSigma_rightCont M cfg T t j' hj)
+
+
+/-- Completeness of one step constraint under the induced assignment. -/
+theorem step_complete (M : Machine k) (args : Fin k → BinStr) (T t : Nat)
+    (cfg : Nat → Config k M) (hcfg : Tableau M args T cfg) (ht : t < T) :
+    Circuit.eval (encSigma M cfg T) (stepCircuit M args T t) = true := by
+  obtain ⟨hposT, hlT, hrT, hdatT⟩ := tableau_bounds M args T cfg hcfg (by omega : t ≤ T)
+  obtain ⟨hposT1, hlT1, hrT1, hdatT1⟩ := tableau_bounds M args T cfg hcfg (by omega : t + 1 ≤ T)
+  have hrowT := rowOk_encSigma M cfg T t hposT hlT hrT
+  have hdecT := decRow_encSigma M args cfg T t hdatT hposT hlT hrT
+  have hstateT : decState M (encSigma M cfg T) T t = (cfg t).state := by
+    simpa [decRow] using congrArg Config.state hdecT
+  have hheadT : ∀ i, (decHead M (encSigma M cfg T) T t i).1 = ((cfg t).inputs i).pos := by
+    intro i
+    have := congrArg (fun c : Config k M => (c.inputs i).pos) hdecT
+    simpa [decRow] using this
+  have hdw : decWork M (encSigma M cfg T) T t = (cfg t).work := by
+    simpa [decRow, decWork] using congrArg Config.work hdecT
+  rw [eval_stepCircuit_iff]
+  intro q ρ w
+  rw [show Circuit.eval (encSigma M cfg T) (transitionConstraint M args T t q ρ w) = true ↔
+        (Circuit.eval (encSigma M cfg T) (activeMatch M args T t q ρ w) = true →
+         Circuit.eval (encSigma M cfg T) (nextRowConstraint M T t (M.step q ρ w).1
+            (M.step q ρ w).2.1 (M.step q ρ w).2.2.1 (M.step q ρ w).2.2.2) = true) from by
+      simp [transitionConstraint, eval_mkImp]]
+  intro hact
+  obtain ⟨hq, hreads, hw⟩ :=
+    (eval_activeMatch M args T t (encSigma M cfg T) q ρ w hrowT).mp hact
+  have hreadsEq : (fun i => InTape.read ((cfg t).inputs i))
+      = (fun i => (args i)[(decHead M (encSigma M cfg T) T t i).1]?) := by
+    funext i
+    have hposi : ((cfg t).inputs i).pos = (decHead M (encSigma M cfg T) T t i).1 :=
+      (hheadT i).symm
+    have hdatai : ((cfg t).inputs i).data = args i := hdatT i
+    unfold InTape.read
+    rw [hdatai, hposi]
+  have hcellEq : (cfg t).work.cell = decCell M (encSigma M cfg T) T t := by
+    rw [← hdw]; rfl
+  have hstepEq : cfg (t + 1)
+      = rawNext M (cfg t) (M.step q ρ w).1 (M.step q ρ w).2.1
+          (M.step q ρ w).2.2.1 (M.step q ρ w).2.2.2 := by
+    rw [hcfg.2.1 t ht,
+      show stepCfg M (cfg t) = rawNext M (cfg t)
+          (M.step (cfg t).state (fun i => InTape.read ((cfg t).inputs i))
+            (cfg t).work.cell).1
+          (M.step (cfg t).state (fun i => InTape.read ((cfg t).inputs i))
+            (cfg t).work.cell).2.1
+          (M.step (cfg t).state (fun i => InTape.read ((cfg t).inputs i))
+            (cfg t).work.cell).2.2.1
+          (M.step (cfg t).state (fun i => InTape.read ((cfg t).inputs i))
+            (cfg t).work.cell).2.2.2 from stepCfg_eq_rawNext M (cfg t)]
+    have hMs : M.step (cfg t).state (fun i => InTape.read ((cfg t).inputs i))
+        (cfg t).work.cell = M.step q ρ w := by
+      rw [show (cfg t).state = decState M (encSigma M cfg T) T t from hstateT.symm,
+        hreadsEq, hcellEq]
+      congr 1
+      · exact hq.symm
+      · funext i; exact (hreads i).symm
+      · exact hw.symm
+    rw [hMs]
+  exact nextRow_complete M args T t cfg (M.step q ρ w).1 (M.step q ρ w).2.1
+    (M.step q ρ w).2.2.1 (M.step q ρ w).2.2.2
+    hposT hlT hrT hdatT hposT1 hlT1 hrT1 hdatT1 hstepEq
+
+/-- **Completeness**: every accepting tableau induces a satisfying assignment. -/
+theorem tableau_complete (M : Machine k) (args : Fin k → BinStr) (T : Nat)
+    (cfg : Nat → Config k M) (hcfg : Tableau M args T cfg) :
+    Circuit.eval (encSigma M cfg T) (tableauCircuit M args T) = true := by
+  rw [eval_tableauCircuit_iff]
+  exact ⟨start_complete M args T cfg hcfg.1,
+    (fun t ht => rowNonempty_complete M args T cfg hcfg (by omega)),
+    (fun t ht => step_complete M args T t cfg hcfg ht),
+    final_complete M args T cfg hcfg⟩
+
+/-- **The full equivalence**: the tableau circuit is satisfiable exactly when
+the machine halts accepting within `T` steps.  This removes the one-directional
+caveat on `sat_imp_acceptsWithin`. -/
+theorem sat_iff_run (M : Machine k) (args : Fin k → BinStr) (T : Nat) :
+    (∃ σ, Circuit.eval σ (tableauCircuit M args T) = true) ↔ AcceptsWithin M args T := by
+  constructor
+  · exact sat_imp_acceptsWithin M args T
+  · intro hacc
+    obtain ⟨cfg, hcfg⟩ := (exists_tableau_iff M args T).mpr hacc
+    exact ⟨encSigma M cfg T, tableau_complete M args T cfg hcfg⟩
+
+/-! ## Gate-count bound -/
+
+theorem sum_map_const {α : Type} (l : List α) (b : Nat) :
+    (l.map (fun _ => b)).sum = l.length * b := by
+  induction l with
+  | nil => simp
+  | cons a as ih =>
+      simp only [List.map_cons, List.sum_cons, ih, List.length_cons]
+      rw [Nat.succ_mul]; omega
+
+theorem length_flatMap_le {α β : Type} (l : List α) (f : α → List β) (B : Nat)
+    (h : ∀ a, a ∈ l → (f a).length ≤ B) :
+    (l.flatMap f).length ≤ l.length * B := by
+  induction l with
+  | nil => simp
+  | cons a as ih =>
+      rw [List.flatMap_cons, List.length_append, List.length_cons]
+      have ha : (f a).length ≤ B := h a (by simp)
+      have has : (as.flatMap f).length ≤ as.length * B :=
+        ih (fun b hb => h b (by simp [hb]))
+      have := Nat.add_le_add ha has
+      rw [show (as.length + 1) * B = as.length * B + B from by rw [Nat.succ_mul]]
+      omega
+
+theorem allReads_length_le (k : Nat) : (allReads k).length ≤ 3 ^ k := by
+  induction k with
+  | zero => simp [allReads]
+  | succ k ih =>
+      rw [allReads, List.length_flatMap]
+      have h3 : List.map (fun g : Fin k → Option Bool =>
+            ([consFin Option.none g, consFin (some false) g,
+              consFin (some true) g] : List (Fin (k + 1) → Option Bool)).length)
+          (allReads k) = List.map (fun _ => 3) (allReads k) := by
+        apply List.map_congr_left
+        intro g _
+        simp
+      rw [h3, sum_map_const (allReads k) 3]
+      rw [show 3 ^ (k + 1) = 3 ^ k * 3 from Nat.pow_succ 3 k]
+      exact Nat.mul_le_mul_right 3 ih
+
+@[simp] theorem numGates_mkTrue : mkTrue.numGates = 2 := rfl
+@[simp] theorem numGates_mkFalse : mkFalse.numGates = 2 := rfl
+
+theorem numGates_mkLit_le (b : Bool) : (mkLit b).numGates ≤ 2 := by
+  cases b <;> simp [mkLit]
+
+theorem numGates_mkAnd_le (a b : Circuit) :
+    (mkAnd a b).numGates ≤ a.numGates + b.numGates + 1 := by
+  simp [mkAnd, Circuit.numGates] <;> omega
+
+theorem numGates_mkImp_le (a b : Circuit) :
+    (mkImp a b).numGates ≤ a.numGates + b.numGates + 2 := by
+  simp [mkImp, Circuit.numGates] <;> omega
+
+theorem numGates_mkEq_le (a b : Circuit) :
+    (mkEq a b).numGates ≤ 2 * a.numGates + 2 * b.numGates + 6 := by
+  simp [mkEq, mkXor, Circuit.numGates]
+  omega
+
+theorem numGates_mkAll_le (L : List Circuit) (B : Nat)
+    (h : ∀ c, c ∈ L → c.numGates ≤ B) :
+    (mkAll L).numGates ≤ L.length * (B + 1) + 2 := by
+  induction L with
+  | nil => simp [mkAll]
+  | cons c cs ih =>
+      have hc : c.numGates ≤ B := h c (by simp)
+      have hcs : (mkAll cs).numGates ≤ cs.length * (B + 1) + 2 :=
+        ih (fun d hd => h d (by simp [hd]))
+      simp only [mkAll, Circuit.numGates, List.length_cons]
+      rw [show (cs.length + 1) * (B + 1) = cs.length * (B + 1) + (B + 1) from by
+        rw [Nat.succ_mul]]
+      omega
+
+theorem numGates_mkAny_le (L : List Circuit) (B : Nat)
+    (h : ∀ c, c ∈ L → c.numGates ≤ B) :
+    (mkAny L).numGates ≤ L.length * (B + 1) + 2 := by
+  induction L with
+  | nil => simp [mkAny]
+  | cons c cs ih =>
+      have hc : c.numGates ≤ B := h c (by simp)
+      have hcs : (mkAny cs).numGates ≤ cs.length * (B + 1) + 2 :=
+        ih (fun d hd => h d (by simp [hd]))
+      simp only [mkAny, Circuit.numGates, List.length_cons]
+      rw [show (cs.length + 1) * (B + 1) = cs.length * (B + 1) + (B + 1) from by
+        rw [Nat.succ_mul]]
+      omega
+
+
+#print axioms sat_iff_run
+#print axioms tableau_complete
+#print axioms nextRow_complete
+#print axioms start_complete
+
 
 end Tableau
 end PVNP
