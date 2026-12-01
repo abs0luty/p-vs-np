@@ -468,3 +468,55 @@ happened in my own brief.
 **2020–2026 status.** Nothing extends quasi-polynomial DLP to large characteristic.
 Kleinjung–Wesolowski (2022) and Lido (2026) prove it only for fixed characteristic or
 characteristic logarithmic in the field order. Large `p` still uses TNFS at `L[1/3]`.
+
+---
+
+## Lattices: the dimension barrier, measured, and a correction to my brief
+
+**Correction.** My brief said a general attack needs approximation `2^{o(d)}` and treated that as
+the hard target. **That is not right**, and the agent caught it. `2^{o(d)}` is *achievable* in
+randomized polynomial time — Schnorr's hierarchy gives `2^{O(d log log d / log d)}`. I checked
+the exponent: `log log d / log d` is `0.33` at `d = 100` and `0.12` at `d = 10¹²`, tending to zero,
+so `2^{d·loglog d/log d} = 2^{o(d)}`. **The barrier is quantitative, not absolute.**
+
+**What is actually measured and what is actually hard:**
+
+| bound | value |
+|---|---|
+| LLL (δ = 3/4) | `‖b₁‖ ≤ 2^{(d−1)/2} λ₁` |
+| BKZ-β | `(6β²)^{d/(2β)} λ₁` at cost `2^{Θ(β)}` |
+| best poly-time exponent known | `Θ(log log d / log d)` |
+| NP-hard regime | factors `2^{(log d)^{1/2−ε}}` (Arora–Babai–Stern–Sweedyk; Khot) |
+
+So there is a gap between what polynomial time achieves and where NP-hardness begins, and the
+cryptographic question lives in that gap.
+
+**The crossover, measured on knapsack lattices.** CJLOSS/Lagarias–Odlyzko lattices with planted
+subsets, 20 trials per point, recoveries verified by exact subset-sum equality:
+
+| planted gap `δ` | crossover dimension |
+|---|---|
+| 0.70 | `d* ≈ 27` |
+| 0.50 | `d* ≈ 37–38` |
+
+**Random `q`-ary lattices**: measured `log₂(‖b₁‖/det^{1/d})` of 0.67, 1.27, 1.79, 2.30, 3.07 at
+`d = 20…60` against a proven bound of 4.75–14.75 — empirical root-Hermite factor ≈ `1.03`, rising
+about `0.05` in log₂ per dimension. At `d = 100` LLL's output sits only ~`2⁵` above the
+determinant scale, **and a planted vector much below that scale is invisible. That is the
+measured wall.**
+
+**Coppersmith is the structured exception, and this is the whole point.** For monic `f` of degree
+`δ` mod `N` with root `|x₀| ≤ N^{1/δ−ε}`, the lattice has dimension `d = O(δ/ε)` and gap
+`γ = N^{Ω(ε)}`. LLL's `2^{O(1/ε)}` is **independent of `N`**, so the *structure* supplies the gap
+that the dimension alone cannot. No such dimension/gap pair is known for general factoring or DLP.
+
+**Why general factoring and DLP lack it.** Factoring gives `pq = N` with `p, q ~ √N`: no unknown
+is small, and no embedding places the secret a polynomial factor below the Gaussian heuristic. DLP
+gives `g^x = h` with `x` uniform: one instance, no small root, no biased samples. **Lattice attacks
+need a small root or many noisy samples; general instances give neither.** NFS's lattice steps are
+auxiliary and constant-dimensional — its subexponential work is relation collection, not SVP.
+
+**2024–2026.** No classical breakthrough. Ducas–Loyer (2025) prove a no-go for DSP-based
+reduction. Gao et al. (2025/2026) sharpen deterministic balanced-semiprime factoring to
+`O(N^{1/5} log^{13/5} N / (log log N)^{3/5})` via a rank-3 Coppersmith lattice — **still
+exponential, far above NFS**. And SVP stays exponential: `2^{1.669n+o(n)}` classical.
