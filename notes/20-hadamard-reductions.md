@@ -138,4 +138,47 @@ annealing from random bottoms out at `D ≈ 2.2–2.5×10⁷` — still 4× wors
 One further sharpening: the Paley sequence is **antisymmetric** (`a_{−j} = −a_j`), not
 symmetric, so it is not even the right shape for a Williamson row — symmetrising it destroys
 the property entirely (`|λ|²` spreads over 0.02–3247). The near-miss was an artefact of
-comparing the right number in the wrong symmetry class.
+comparing the right number in the wrong symmetry class. I verified the antisymmetry directly
+(`a₁ = 1`, `a₅₉₈ = −1`).
+
+## The reduction landscape is fully mapped — and small Williamson orders cannot help
+
+An agent extracted and verified **all 102** Williamson quadruples from the archive's data:
+every one is symmetric `±1` circulant with `A²+B²+C²+D² = 4wI`, zero failures. The set is
+1–33 odd, then 37, 39, 41, 43, 45, 49, 51, 55, 57, 61, 63, 69, 75, 79, … up to 811, with
+35, 47, 53, 59 proved nonexistent.
+
+**The decisive structural fact: no missing odd `w < 167` divides any open `n/4`.** The
+reason is visible by factoring all 79:
+
+> Every open `n/4` is either prime, or is one large prime times a factor drawn only from
+> `{2, 3, 5, 7, 9, 11, 13}` — and Williamson matrices are already known at all of those.
+
+So **there is nothing between `w = 13` and the large prime cofactors**. Finding `W(37)`,
+`W(65)`, `W(101)` or any other small missing Williamson order would close **zero** open
+Hadamard orders. Small-order Williamson research, however satisfying, is irrelevant to this
+frontier.
+
+**Leverage is capped at two orders.** Exactly four `w` close two orders each:
+
+| `w` | closes |
+|---|---|
+| **167** | 4676, 8684 |
+| **179** | 7876, 9308 |
+| **223** | 2676, 4460 |
+| **419** | 5028, 8380 |
+
+88 further odd `w` would close one order each. No `w < 2500` closes three or more.
+
+**Reduced order count, resolving a discrepancy between two agents:** 17 orders reduce using
+the archive's `W` set, and 62 do not. The second agent's "18 reducible" counted `5752`
+against the trivially-valid but unarchived `W(2)`; both are correct under their own
+convention. The 61 with `n/4` prime plus `5752` are the irreducible core.
+
+**And the deepest target is now unambiguous.** `W(167)` is simultaneously the
+highest-leverage missing object (closes two orders), the smallest residual target, and the
+only classical object whose loss the archive does not work around — order 668 was built by
+Goethals–Seidel `G(B(166,1))`, *not* by a Williamson matrix of order 167. The search at 167
+was run and calibrated honestly: tabu solves `n ≤ 21`, fails 25 and above; the exact
+frontier from round three is 37. Against that, 167 is 4.5× beyond reach, and the observed
+energies (~9.3×10³–1.1×10⁴ against a required 0) are uninformative, as the agent said.
