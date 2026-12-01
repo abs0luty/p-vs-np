@@ -262,3 +262,34 @@ the same pattern as every other claimed breakthrough in these notes.
 
 Practical status is unchanged: rho at ~`1.25√n`, parallelisable, remains best for random
 prime-order curves. Records stand near 112–116 bits.
+
+## The factoring records moved twice in September 2026
+
+This matters enough to record separately, because the numbers in every textbook table are now
+stale.
+
+| date | number | bits | who |
+|---|---|---|---|
+| Feb 2020 | RSA-250 | 829 | Boudot et al. |
+| **3 Sep 2026** | **RSA-260** | **862** | **Eric Lu (Cognition), ~13.5 GPU-years** |
+| **19 Sep 2026** | **RSA-896** | **896** (270 digits) | **Stephen A. Weis (Anthropic), with Claude** |
+
+RSA-896 was a Claude-assisted port of CADO-NFS to GPUs, run on scavenged idle capacity — up to
+2,048 GPUs over about ten days, roughly **30 GPU-years**. Both factors are 135-digit primes.
+
+**And the framing matters more than the record.** Weis stated it "did not meaningfully improve"
+the GNFS runtime and "does not impact the security of deployed RSA-2048 keys." This is
+**engineering, not cryptanalysis** — the algorithm is unchanged, the hardware utilisation is
+what improved. That is exactly what the `L[1/3, 1.923]` exponent predicts: no asymptotic gain,
+just more parallelism.
+
+**The quantitative picture, which is the useful part.** At 2048 bits, changing the constant `c`
+by `Δc = 0.1` multiplies the runtime by only about **67×**, and the entire gap from `1.923` to
+the SNFS constant `1.526` is about `10⁷×` — still nowhere near enough. Reaching RSA-2048 would
+need `c ≈ 1.38` *and* the ~`10¹⁰` practical gap closed. RSA-1024 is estimated at ~1,050
+GPU-years; RSA-2048 about a billion times that.
+
+**So the honest reading:** two records fell, both by better engineering, and neither moved the
+exponent. The exponent has not moved in thirty years. Anyone extrapolating from RSA-896 to
+"RSA is falling" is doing the same arithmetic error the asymptotic constants refute — which is
+why the `c ≈ 1.38` figure is worth remembering as the thing that would actually matter.

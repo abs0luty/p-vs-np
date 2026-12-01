@@ -157,4 +157,108 @@ apply, and non-relativisation is expected of any genuine argument, not evidence 
 which the algorithm errs, so "unsound as written at that step" is the precise claim. That is the
 honest ceiling of a static audit.
 
+## The claim landscape, extended to December 2026
+
+Fourteen further claims screened, including everything dated after 1 November. **None is
+refereed** — arXiv, Zenodo, viXra, GitHub and Hexagon are all self-publication.
+
+**There is no December-dated resolution claim at all.** The only 1 December item is an essay
+(*AI and the Resolution of Mathematical Problems*, Hexagon 2612.00033), which explicitly
+disclaims a proof and lists its obligations as open. The newest actual claim is 28–29 November.
+
+**Only two of fourteen state their own scope honestly:**
+
+| claim | what it actually is |
+|---|---|
+| Bhattacharjee (Zenodo 24163297) | a **restricted** circuit lower bound: `E^NP` needs `> c(δ)N√log N` wires for fan-in `≤ N^(1−δ)`. Real, scoped, stays under the barriers |
+| Prunescu (arXiv 2611.15773) | a separation over **algebras** with `L(x*y)=x`, `R(x*y)=y` — not over Turing machines, and says so |
+
+Both explicitly state that P vs NP remains open. The other twelve either overreach or are not
+claims at all.
+
+**Barrier immunity is asserted, never exhibited.** Four claims declare they bypass
+relativisation, natural proofs and algebrization. **None exhibits an auditable non-relativising
+resource** — the assertion *is* the claim. That is exactly what makes a BGS-style argument
+vacuous, and it is the most reliable tell in this literature.
+
+**Three are self-undermining.** One states P vs NP as the disjunction `(P=NP) ∨ (P≠NP)` with a
+`gcd(8²±1, 91)` witness — a tautology with extra steps. One claims opposite directions in two
+different models and calls the pair a "dual resolution". And Arthanari appears again: arXiv +
+Lean + 2,968 build targets, with the decisive membership-characterisation necessity being one of
+six external-result axioms.
+
+**A third failure mode, distinct from the first two.** Bhattacharjee's restricted bound has a
+Lean formalisation — and a separate meta-audit (Zenodo 24635047) found **only 8 of 24 statements
+have Lean counterparts, 7 partial, and none of the headline theorems**. Verdict: "formally
+certified, mathematically unaudited." So we now have three distinct ways a formalisation can
+mislead:
+
+1. **axiom laundering** — the conclusion is assumed (Arthanari);
+2. **conclusion-as-hypothesis** — the theorem is conditional on the very thing it claims
+   (pvsnp-lean's `zeroFallback`);
+3. **partial formalisation** — the scaffolding is checked, the headline is not (Bhattacharjee).
+
+Only the third is hard to see from the paper alone, which makes it the most dangerous.
+
+**A claim I am not endorsing.** The same meta-audit reports ETH "refuted twice" and VP ≠ VNP
+"separated twice" in Oct–Nov 2026. The agent could not verify either — primary sources returned
+403 — and a separate agent on the ECDLP strand reported the same unverified ETH-refutation
+claims circulating in Oct–Nov preprints. **Treat both as unconfirmed.** Given the base rate
+established across this note the prior is strongly against them; but they are circulating, and
+if substantiated they would matter more than anything else in this file.
+
+## github.com/zhengbojin/mp: the separation is an alphabet gap, not a time bound
+
+This one is the most interesting audit of the round, because the development is genuinely large
+and genuinely axiom-free — and still does not establish what its README headline suggests.
+
+**Structure, obtained by cloning.** 67 Lean files, 101,771 lines (the README's figures are
+stale). Headline: `theorem P_F_neq_NP_F : P_F ≠ NP_F` in `Mp/FinalProof.lean:93`, with
+`FLanguage := Set (List F4)` and `F4 := Bool × Bool`.
+
+**The machine model is custom.** `CBTM` has transitions depending on *absolute head position*,
+and branching forced by a symbol's "imaginary" bit — exactly two successors when `im = true`,
+one otherwise. The P-side predicate `CBTM.IsRestricted` requires `alphabet ⊆ {zero, one}`, so
+**`P_F` machines cannot even read the mark symbols.**
+
+**And that is the whole proof.** The witness language's YES instances are encoded with
+`Sym.alpha` marks, and `IsP_A` requires machines to reject *every* aligned string containing
+`im = true`:
+
+```lean
+(∀ w : List F4, IsSymbolAligned w → (∃ c ∈ w, F4.im c = true) → ¬ M.acceptsTape w)
+```
+
+So no `P_A` machine can accept the YES encoding — `subsetSumLanguageF4Real ∉ P_A` follows
+immediately. **The proof of `subsetSum_not_in_P_F` does not use the polynomial-time hypothesis**
+(`_hpoly`); the authors themselves note "the negation is independent of the time bound (the
+proof does not cite `_hpoly`)."
+
+That is decisive: **it is a capability separation, not a complexity separation.** A machine that
+cannot read the witness cannot find it, regardless of time.
+
+**Three further problems.** (i) No theorem relates `P_F`/`NP_F` to classical P/NP; the repo's
+own `Spec.md:175` says "`P_sym0 ≠ NP_sym0` does not imply classical `P ≠ NP`". (ii) The barrier
+variant is vacuous: `languageWithOracle L _O := L` and
+`natural_proof_barrier_bypassed : True := trivial`. (iii) "0 axioms" is true only as "no
+user-declared axioms" — there are **764 `native_decide` occurrences**, so the trust base
+includes `Lean.ofReduceBool` and the compiler, plus the model field `h_branch_rule`. The agent
+got `lake build` to 8,669/8,722 jobs with no errors but could not capture the literal
+`#print axioms` before its cutoff.
+
+**The README concedes nearly all of it.** Line 5: "a proof of P ≠ NP **within the CBTM/IVM
+framework** (a custom machine model — the separation is framework-internal…)". Line 73: "this
+conclusion is **weaker than** classical P ≠ NP". Line 71: "outside the framework, [it] cannot be
+proven within the classical framework alone."
+
+So the honest verdict is the same as the paper's own, which is the best case in this file: **no
+classical P ≠ NP.** A true but model-internal statement about classes over a 4-symbol alphabet
+whose P-side cannot read the witness's mark symbols.
+
+**Why it still matters.** It is the only claim in the set that is large, axiom-free, and
+*honest in its README*. The failure is not deception; it is that the headline ("P ≠ NP") and
+the body ("P ≠ NP within this framework") diverge, and only the body is true. That is a
+different and more forgivable failure than Arthanari's `axiom P_equals_NP`, and worth
+distinguishing.
+
 ## The contrast worth drawing
