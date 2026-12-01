@@ -376,3 +376,47 @@ the periodic objective is the right one. Any T-set found that way closes `H(4676
 `H(8684)` via `Σ eᵢ ⊗ Wᵢ`. A verifier now exists that enforces the right conditions and
 raises rather than returning an unverified matrix — which is exactly the guard this round
 needed, given how easily the two conventions get confused.
+
+## T(191): a strict local minimum, and the shared structure of 167/179/191
+
+**Pipeline validated through `w > 1`**: `T(t) + W(9)` verified as `HHᵀ = 36t·I` for
+`t = 1, 9, 21, 47, 65, 93` (orders 36 to 3348), plus block-Gram checks at `T(189) → H(6804)`
+and `T(195) → H(7020)`. Only `T(191)` is missing for `H(6876)`.
+
+**The conditions, in Laurent-polynomial form.** The definition is equivalent to
+`Σ Aᵢ(x)Aᵢ(x⁻¹) = t`, which yields: `Σ sᵢ² = t` at `x = 1`; `Σ uᵢ² = t` at `x = −1` where
+`uᵢ = Σ aᵢ(j)(−1)^j`; every distance-`d` same-colour pair count even; and
+`tᵢ ≡ sᵢ ≡ uᵢ (mod 2)`. The four-square representation counts I verified are
+
+| `t` | 167 | 179 | 191 | 223 |
+|---|---|---|---|---|
+| representations | 5 | 6 | 5 | 9 |
+
+all compatible with a valid weight vector and with pair-parity. **No arithmetic obstruction
+at any of them** — for the fourth round running, the conditions are satisfiable and the
+difficulty is constructive.
+
+**The search hits a strict local minimum.** Warm starts from the nearest known lengths are
+excellent but rigid: `T(189)` plus two insertions gives `E = 81`; `T(195)` truncated gives
+178; deleting four consecutive positions gives 162. All are strict single-move minima — all
+`8·191` moves increase `E`. An **exhaustive** re-optimisation over all `8⁸ = 16,777,216`
+assignments in three separate 8-position windows found nothing lower, and 18 annealing
+configurations never beat 81. So the barrier is not effort but basin structure.
+
+**A correction on the Turyn route.** `Turyn(48) ⇒ T(191)` requires more than vanishing
+NPAC: the odd part of the construction forces `c_m + c_{−m−1} = 0` for `C(z) = Y(z)X(z⁻¹)`,
+a cross-correlation antisymmetry. Sum-NPAC alone is **not** sufficient — the agent found that
+Sage's `l = 13` passes while an NPAC-only `l = 13` output fails. So any Turyn search must
+enforce the antisymmetry, and a search that doesn't is invalid regardless of its energy.
+
+**The three lengths are one structural class.** `167, 179, 191` are all primes `≡ 3 (mod 4)`,
+and as `4l − 1` they need Turyn `l = 42, 45, 48` — an arithmetic progression sitting at the
+tail of the archive's missing `4l−1` list `{26, 32, 35, 38, 41, 42, 45, 47, 48}`. Every
+constructive family misses them by the same margin: Golay `2g+1` fails (`g = 83, 89, 95` are
+not Golay lengths), base sequences need `n > 43`, Turyn-type needs `n > 46`, and Yang
+multiplication cannot help a prime. They are just beyond every known factory, uniformly.
+
+That gives the round a clean statement of where the frontier actually is: **not one hard
+order but a band of primes `≡ 3 (mod 4)` sitting immediately past the last constructive
+family** — and progress on any one of them most likely means a new Turyn, TT or base-sequence
+instance, not a stronger local solver.
