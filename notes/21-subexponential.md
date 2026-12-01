@@ -293,3 +293,77 @@ GPU-years; RSA-2048 about a billion times that.
 exponent. The exponent has not moved in thirty years. Anyone extrapolating from RSA-896 to
 "RSA is falling" is doing the same arithmetic error the asymptotic constants refute — which is
 why the `c ≈ 1.38` figure is worth remembering as the thing that would actually matter.
+
+## SNFS: the criterion, the constant, and why "special prime" is not "weak modulus"
+
+**The criterion, concretely.** SNFS needs a low-degree polynomial with `O(1)` coefficients and
+an integer `m ≈ N^{1/d}` with `f(m) ≡ 0 (mod N)`. For `N = a^n ± b` with small `a, b`, and
+`d | (n ∓ 1)`, take `m = a^{(n∓1)/d}`; then `m^d ≡ b/a`, so `f(x) = x^d − c` works. Verified on
+`2^1277 − 1`: since `6 | 1278`, `m = 2^213` and `f(x) = x^6 − 2` satisfies `f(m) ≡ 0 (mod N)`.
+
+**The constant, and where the `2^{1/3}` comes from.** In NFS the two norms give
+`u₁ = log(norm₁)/log B` and `u₂ = log(norm₂)/log B`, and the yield needs `B·ρ(u₁)ρ(u₂) ≳ 1`. For
+SNFS the coefficients are `O(1)`, so `u₁ = d` and `u₂ = 1 + n/(dL)`. For GNFS, base-m selection
+forces coefficients `≈ N^{1/(d+1)}`, adding a term to **both** `u`s. That coefficient term is
+the *entire* difference. Minimising gives
+
+    2(2/3)^{2/3}     = (32/9)^{1/3} ≈ 1.5263   (SNFS)
+    2(2√2/3)^{2/3}   = (64/9)^{1/3} ≈ 1.9230   (GNFS)
+
+— both identities verified numerically, with ratio exactly `2^{1/3} = 1.2599`.
+
+**The measurement, and its honest ceiling.** A sieving experiment over 17,543 coprime `(a,b)`
+pairs with factor base ≤ 5000:
+
+| bits | SNFS relations | GNFS relations | pairs/relation | algebraic-norm ratio |
+|---|---|---|---|---|
+| 41 | 414 | 228 | 1.8× | `10^2.31` |
+| 59 | 331 | 157 | 2.1× | `10^3.00` |
+| 71 | 275 | 66 | 4.2× | `10^3.75` |
+
+The advantage is real and growing. But the agent flagged the ceiling itself: **at 71 bits it is
+~4×, not the asymptotic `2^{1/3}` exponent ratio**, which only dominates at large `N`. And it
+did not implement the algebraic-square-root stage, so this measures polynomial selection, not
+end-to-end SNFS. That is the right scope statement.
+
+**The RSA consequence, which is the useful part.** A random `N = pq` is not special, so **SNFS
+does not apply**. Crucially: **a special *prime* does not make `N` special.** If `p` is generated
+as `2^k ± c`, then `N` is still a generic modulus and SNFS-on-`N` still fails. The real weakness
+is different — entropy and `p ± 1` structure:
+
+> `p = 2^64 + 100023` (N of 126 bits) recovered by 100,024 trial divisions in **15 ms**.
+> `p = 2^127 − 1` (a Mersenne prime) with random `q`, `N` of 254 bits, broken by **Williams
+> `p+1`** in **0.12 ms** — because `p + 1 = 2^127` is entirely 2-smooth.
+
+That second number is the whole lesson in one line: a 254-bit modulus broken in a tenth of a
+millisecond, not because of its size but because one factor was chosen with a smooth neighbour.
+
+## Index calculus at small scale: the data cannot distinguish `L[1/2]` from `L[1/3]`
+
+This is the most honest negative result of the round, and worth recording for its method as much
+as its content.
+
+**Discrete log.** Full index calculus with `p−1` factoring, per-prime solving, Hensel lifting and
+CRT. 33 instances from `10^4` to `10^14`, every log verified by `pow(g,x,p) == h`, by the known
+exponent mod `p−1`, and by independent BSGS. All passed.
+
+Fit: `ln t = −14.48 + 1.594·√(ln p ln ln p)`, `R² = 0.995`. The predicted `L_p[1/2, √2]`
+constant is `1.414`; measured `1.594`, which is **12% high at 4.7 SE**.
+
+**Quadratic sieve.** Exact integer sieving, `GF(2)` elimination, `gcd(X±Y, n)`. 55 balanced
+semiprimes from 10 to 30 digits, every factor checked by exact product. All passed.
+
+Fit: `c = 0.613 ± 0.062` in `L_n[1/2, c]` — but theory predicts `c = 1`, and restricting to
+larger `n` gives `0.752` (`n ≥ 10^18`) then `0.920` (`n ≥ 10^22`). **The measured constant is
+below theory and still rising with range.**
+
+**The verdict, which is the point.** A power law fits *slightly better* than `L[1/2]` for both
+(`R² = 0.996` for DL, `0.937` for QS), and `L[1/3]` fits nearly as well. The apparent
+`L[1/2]` constant is not constant — for DL, `t/L[1/2,√2]` steps from `1.5×10⁻⁶` to `3.1×10⁻⁶`
+at `10^10`. And the agent computed what would actually settle it: a factor-2 divergence between
+the two models requires `p ≈ 2×10^22` for DL and `n ≈ 10^59` for QS.
+
+**So these experiments do not validate any asymptotic exponent, and the agent said so.** They
+confirm the algorithms work and are vastly better than brute force; they cannot distinguish
+`L[1/2]` from `L[1/3]` at reachable sizes. That is a much more useful statement than a fitted
+line presented as confirmation, and it is the standard the rest of this note should be held to.
