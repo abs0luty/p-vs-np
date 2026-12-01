@@ -105,6 +105,10 @@ theorem wsum_shift (x : Nat → Int) (k c n : Nat) :
     have hidx : k + (c + 1) = (k + c) + 1 := by omega
     rw [hidx]
 
+theorem wsum_shift_zero (x : Nat → Int) (k n : Nat) :
+    wsum (fun s => x (k + s)) 0 n = wsum x k n := by
+  simpa using wsum_shift x k 0 n
+
 /-- A periodic sequence has the same window sum at every starting point. -/
 theorem wsum_shift_periodic (x : Nat → Int) {ℓ : Nat}
     (hper : ∀ k, x (k + ℓ) = x k) (c : Nat) :
@@ -455,6 +459,9 @@ def entry {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int) (r c : Nat) : Int
           (if j < ℓ then circEntry hℓ b j (i - ℓ)
            else -circEntry hℓ a (j - ℓ) (i - ℓ))))
 
+theorem neg_pm_one {x : Int} (h : x = 1 ∨ x = -1) : -x = 1 ∨ -x = -1 := by
+  rcases h with h | h <;> rw [h] <;> decide
+
 /-- **Every entry is `±1`.** -/
 theorem entry_pmOne {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int)
     (ha : ∀ k, toPeriodic hℓ a k = 1 ∨ toPeriodic hℓ a k = -1)
@@ -462,12 +469,334 @@ theorem entry_pmOne {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int)
     ∀ r c, entry hℓ a b r c = 1 ∨ entry hℓ a b r c = -1 := by
   intro r c
   unfold entry circEntry
-  split_ifs <;>
-    first
-      | exact ha _
-      | exact hb _
-      | (left; rfl)
-      | (right; rfl)
+  dsimp only
+  by_cases hr0 : r = 0
+  · rw [if_pos hr0]
+    by_cases hc0 : c = 0
+    · rw [if_pos hc0]; simp
+    · rw [if_neg hc0]
+      by_cases hc1 : c = 1
+      · rw [if_pos hc1]; simp
+      · rw [if_neg hc1]; simp
+  · rw [if_neg hr0]
+    by_cases hr1 : r = 1
+    · rw [if_pos hr1]
+      by_cases hc0 : c = 0
+      · rw [if_pos hc0]; simp
+      · rw [if_neg hc0]
+        by_cases hc1 : c = 1
+        · rw [if_pos hc1]; simp
+        · rw [if_neg hc1]
+          by_cases hcl : c - 2 < ℓ
+          · rw [if_pos hcl]; simp
+          · rw [if_neg hcl]; simp
+    · rw [if_neg hr1]
+      by_cases hc0 : c = 0
+      · rw [if_pos hc0]; simp
+      · rw [if_neg hc0]
+        by_cases hc1 : c = 1
+        · rw [if_pos hc1]
+          by_cases hi : r - 2 < ℓ
+          · rw [if_pos hi]; simp
+          · rw [if_neg hi]; simp
+        · rw [if_neg hc1]
+          by_cases hi : r - 2 < ℓ
+          · rw [if_pos hi]
+            by_cases hj : c - 2 < ℓ
+            · rw [if_pos hj]; exact ha _
+            · rw [if_neg hj]; exact hb _
+          · rw [if_neg hi]
+            by_cases hj : c - 2 < ℓ
+            · rw [if_pos hj]; exact hb _
+            · rw [if_neg hj]; exact neg_pm_one (ha _)
+
+/-! ### Row sums for the array -/
+
+theorem wsum_neg (x : Nat → Int) (c n : Nat) :
+    wsum (fun k => - x k) c n = - wsum x c n := by
+  induction n generalizing c with
+  | zero => simp
+  | succ n ih =>
+    simp only [wsum]
+    rw [ih (c + 1)]
+    omega
+
+/-- The full row window splits into the two border columns and the two core
+blocks. -/
+theorem wsum_3split (f : Nat → Int) (ℓ : Nat) :
+    wsum f 0 (2 * ℓ + 2) = f 0 + f 1
+      + wsum (fun j => f (2 + j)) 0 ℓ
+      + wsum (fun j => f (2 + ℓ + j)) 0 ℓ := by
+  have h1 : 2 * ℓ + 2 = 2 + (ℓ + ℓ) := by omega
+  rw [h1, wsum_split f 0 2 (ℓ + ℓ), wsum_split f 2 ℓ ℓ]
+  have h2 : wsum f 0 2 = f 0 + f 1 := by simp [wsum]
+  rw [h2, ← wsum_shift_zero f 2 ℓ, ← wsum_shift_zero f (2 + ℓ) ℓ]
+  omega
+
+/-- The border row `0`, as a sequence over columns. -/
+def rowZero (c : Nat) : Int := if c = 0 then -1 else if c = 1 then -1 else 1
+
+theorem entry_zero {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int) (c : Nat) :
+    entry hℓ a b 0 c = rowZero c := by
+  unfold entry rowZero
+  rfl
+
+theorem entry_one {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int) (c : Nat) :
+    entry hℓ a b 1 c =
+      (if c = 0 then -1 else if c = 1 then 1 else if c - 2 < ℓ then 1 else -1) := by
+  unfold entry
+  rw [if_neg (by omega : (1 : Nat) ≠ 0), if_pos rfl]
+
+theorem rowZero_zero : rowZero 0 = -1 := by unfold rowZero; rfl
+theorem rowZero_one : rowZero 1 = -1 := by unfold rowZero; rfl
+theorem rowZero_ge_two {c : Nat} (hc : 2 ≤ c) : rowZero c = 1 := by
+  unfold rowZero
+  rw [if_neg (by omega), if_neg (by omega)]
+
+/-- Sum of an `a`-circulant row over a full period. -/
+theorem sum_circA {ℓ : Nat} (hℓ : 0 < ℓ) (a : Fin ℓ → Int) (i : Nat)
+    (hi : i < ℓ) :
+    wsum (fun j => circEntry hℓ a i j) 0 ℓ = seqSum hℓ a := by
+  unfold circEntry seqSum
+  have hfun : (fun j => toPeriodic hℓ a (j + ℓ - i))
+      = (fun j => toPeriodic hℓ a ((ℓ - i) + j)) := by
+    funext j; congr 1; omega
+  rw [hfun, wsum_shift_zero]
+  exact wsum_shift_periodic (toPeriodic hℓ a) (toPeriodic_periodic hℓ a) (ℓ - i)
+
+/-- Sum of a `b`-circulant row over a full period. -/
+theorem sum_circB {ℓ : Nat} (hℓ : 0 < ℓ) (b : Fin ℓ → Int) (i : Nat)
+    (hi : i < ℓ) :
+    wsum (fun j => circEntry hℓ b i j) 0 ℓ = seqSum hℓ b := by
+  unfold circEntry seqSum
+  have hfun : (fun j => toPeriodic hℓ b (j + ℓ - i))
+      = (fun j => toPeriodic hℓ b ((ℓ - i) + j)) := by
+    funext j; congr 1; omega
+  rw [hfun, wsum_shift_zero]
+  exact wsum_shift_periodic (toPeriodic hℓ b) (toPeriodic_periodic hℓ b) (ℓ - i)
+
+/-- Sum of a `bᵀ` row: a reflected period. -/
+theorem sum_circBtrans {ℓ : Nat} (hℓ : 0 < ℓ) (b : Fin ℓ → Int) (i : Nat) :
+    wsum (fun j => circEntry hℓ b j i) 0 ℓ = seqSum hℓ b := by
+  unfold circEntry seqSum
+  exact wsum_reflect (toPeriodic hℓ b) (toPeriodic_periodic hℓ b) (i + ℓ) (by omega)
+
+/-- Sum of an `aᵀ` row: a reflected period. -/
+theorem sum_circAtrans {ℓ : Nat} (hℓ : 0 < ℓ) (a : Fin ℓ → Int) (i : Nat) :
+    wsum (fun j => circEntry hℓ a j i) 0 ℓ = seqSum hℓ a := by
+  unfold circEntry seqSum
+  exact wsum_reflect (toPeriodic hℓ a) (toPeriodic_periodic hℓ a) (i + ℓ) (by omega)
+
+/-- Expand the inner product of border row `0` with an arbitrary row into the
+two border columns and the two core blocks. -/
+theorem row_zero_dot_expand {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int) (r : Nat) :
+    wsum (fun c => entry hℓ a b 0 c * entry hℓ a b r c) 0 (2 * ℓ + 2)
+      = - entry hℓ a b r 0 - entry hℓ a b r 1
+        + wsum (fun j => entry hℓ a b r (2 + j)) 0 ℓ
+        + wsum (fun j => entry hℓ a b r (2 + ℓ + j)) 0 ℓ := by
+  rw [wsum_3split (fun c => entry hℓ a b 0 c * entry hℓ a b r c) ℓ]
+  have h0 : entry hℓ a b 0 0 = -1 := by rw [entry_zero, rowZero_zero]
+  have h1 : entry hℓ a b 0 1 = -1 := by rw [entry_zero, rowZero_one]
+  rw [h0, h1]
+  have hw1 : wsum (fun j => entry hℓ a b 0 (2 + j) * entry hℓ a b r (2 + j)) 0 ℓ
+      = wsum (fun j => entry hℓ a b r (2 + j)) 0 ℓ := by
+    apply wsum_congr
+    intro j
+    rw [entry_zero, rowZero_ge_two (by omega), Int.one_mul]
+  rw [hw1]
+  have hw2 : wsum (fun j => entry hℓ a b 0 (2 + ℓ + j) * entry hℓ a b r (2 + ℓ + j)) 0 ℓ
+      = wsum (fun j => entry hℓ a b r (2 + ℓ + j)) 0 ℓ := by
+    apply wsum_congr
+    intro j
+    rw [entry_zero, rowZero_ge_two (by omega), Int.one_mul]
+  rw [hw2]
+  simp only [Int.neg_one_mul]
+  omega
+
+/-- Border row `0` has squared norm `2ℓ+2`. -/
+theorem row_zero_self {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int) :
+    wsum (fun c => entry hℓ a b 0 c * entry hℓ a b 0 c) 0 (2 * ℓ + 2)
+      = ((2 * ℓ + 2 : Nat) : Int) := by
+  rw [row_zero_dot_expand hℓ a b 0]
+  have h0 : entry hℓ a b 0 0 = -1 := by rw [entry_zero, rowZero_zero]
+  have h1 : entry hℓ a b 0 1 = -1 := by rw [entry_zero, rowZero_one]
+  rw [h0, h1]
+  have w1 : wsum (fun j => entry hℓ a b 0 (2 + j)) 0 ℓ = (ℓ : Int) := by
+    rw [wsum_congr (x := fun j => entry hℓ a b 0 (2 + j)) (y := fun _ => (1 : Int))]
+    · exact wsum_one 0 ℓ
+    · intro j; rw [entry_zero, rowZero_ge_two (by omega)]
+  have w2 : wsum (fun j => entry hℓ a b 0 (2 + ℓ + j)) 0 ℓ = (ℓ : Int) := by
+    rw [wsum_congr (x := fun j => entry hℓ a b 0 (2 + ℓ + j)) (y := fun _ => (1 : Int))]
+    · exact wsum_one 0 ℓ
+    · intro j; rw [entry_zero, rowZero_ge_two (by omega)]
+  rw [w1, w2]
+  omega
+
+/-- Border row `0` is orthogonal to border row `1`. -/
+theorem row_zero_row_one {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int) :
+    wsum (fun c => entry hℓ a b 0 c * entry hℓ a b 1 c) 0 (2 * ℓ + 2) = 0 := by
+  rw [row_zero_dot_expand hℓ a b 1]
+  have h0 : entry hℓ a b 1 0 = -1 := by
+    rw [entry_one]; rw [if_pos rfl]
+  have h1 : entry hℓ a b 1 1 = 1 := by
+    rw [entry_one]; rw [if_neg (by omega), if_pos rfl]
+  rw [h0, h1]
+  have w1 : wsum (fun j => entry hℓ a b 1 (2 + j)) 0 ℓ = (ℓ : Int) := by
+    rw [wsum_congr_lt (n := ℓ) (c := 0)
+          (f := fun j => entry hℓ a b 1 (2 + j)) (g := fun _ => (1 : Int))]
+    · exact wsum_one 0 ℓ
+    · intro j hj
+      rw [entry_one]
+      simp only [Nat.zero_add]
+      rw [if_neg (by omega : (2 + j) ≠ 0), if_neg (by omega : (2 + j) ≠ 1),
+          if_pos (by omega : (2 + j) - 2 < ℓ)]
+  have w2 : wsum (fun j => entry hℓ a b 1 (2 + ℓ + j)) 0 ℓ = -(ℓ : Int) := by
+    rw [wsum_congr_lt (n := ℓ) (c := 0)
+          (f := fun j => entry hℓ a b 1 (2 + ℓ + j)) (g := fun _ => (-1 : Int))]
+    · rw [wsum_const, Int.mul_neg_one]
+    · intro j hj
+      rw [entry_one]
+      simp only [Nat.zero_add]
+      rw [if_neg (by omega : (2 + ℓ + j) ≠ 0), if_neg (by omega : (2 + ℓ + j) ≠ 1),
+          if_neg (by omega : ¬ ((2 + ℓ + j) - 2 < ℓ))]
+  rw [w1, w2]
+  omega
+
+/-! ### Core-row entry values and window sums -/
+
+theorem entry_core_zero {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int) (i : Nat) :
+    entry hℓ a b (2 + i) 0 = 1 := by
+  unfold entry
+  rw [if_neg (by omega : (2 + i : Nat) ≠ 0), if_neg (by omega : (2 + i : Nat) ≠ 1)]
+  rw [if_pos (rfl : (0 : Nat) = 0)]
+
+theorem entry_core_one_lo {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int) (i : Nat)
+    (hi : i < ℓ) : entry hℓ a b (2 + i) 1 = 1 := by
+  unfold entry
+  rw [if_neg (by omega : (2 + i : Nat) ≠ 0), if_neg (by omega : (2 + i : Nat) ≠ 1)]
+  rw [if_neg (by omega : (1 : Nat) ≠ 0), if_pos rfl]
+  rw [if_pos (by omega : (2 + i) - 2 < ℓ)]
+
+theorem entry_core_one_hi {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int) (i : Nat)
+    (hi : ¬ i < ℓ) : entry hℓ a b (2 + i) 1 = -1 := by
+  unfold entry
+  rw [if_neg (by omega : (2 + i : Nat) ≠ 0), if_neg (by omega : (2 + i : Nat) ≠ 1)]
+  rw [if_neg (by omega : (1 : Nat) ≠ 0), if_pos rfl]
+  rw [if_neg (by omega : ¬ ((2 + i) - 2 < ℓ))]
+
+theorem core_first_window_lo {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int) (i : Nat)
+    (hi : i < ℓ) :
+    wsum (fun j => entry hℓ a b (2 + i) (2 + j)) 0 ℓ = seqSum hℓ a := by
+  have heq : wsum (fun j => entry hℓ a b (2 + i) (2 + j)) 0 ℓ
+      = wsum (fun j => circEntry hℓ a i j) 0 ℓ := by
+    apply wsum_congr_lt (n := ℓ) (c := 0)
+    intro j hj
+    simp only [Nat.zero_add]
+    unfold entry
+    rw [if_neg (by omega : (2 + i : Nat) ≠ 0), if_neg (by omega : (2 + i : Nat) ≠ 1),
+        if_neg (by omega : (2 + j : Nat) ≠ 0), if_neg (by omega : (2 + j : Nat) ≠ 1)]
+    dsimp only
+    rw [if_pos (by omega : (2 + i) - 2 < ℓ), if_pos (by omega : (2 + j) - 2 < ℓ)]
+    rw [show (2 + i) - 2 = i by omega, show (2 + j) - 2 = j by omega]
+  rw [heq]
+  exact sum_circA hℓ a i hi
+
+theorem core_first_window_hi {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int) (i : Nat)
+    (hi : ¬ i < ℓ) (hi2 : i < 2 * ℓ) :
+    wsum (fun j => entry hℓ a b (2 + i) (2 + j)) 0 ℓ = seqSum hℓ b := by
+  have heq : wsum (fun j => entry hℓ a b (2 + i) (2 + j)) 0 ℓ
+      = wsum (fun j => circEntry hℓ b j (i - ℓ)) 0 ℓ := by
+    apply wsum_congr_lt (n := ℓ) (c := 0)
+    intro j hj
+    simp only [Nat.zero_add]
+    unfold entry
+    rw [if_neg (by omega : (2 + i : Nat) ≠ 0), if_neg (by omega : (2 + i : Nat) ≠ 1),
+        if_neg (by omega : (2 + j : Nat) ≠ 0), if_neg (by omega : (2 + j : Nat) ≠ 1)]
+    dsimp only
+    rw [if_neg (by omega : ¬ ((2 + i) - 2 < ℓ)), if_pos (by omega : (2 + j) - 2 < ℓ)]
+    rw [show (2 + i) - 2 = i by omega, show (2 + j) - 2 = j by omega]
+  rw [heq]
+  exact sum_circBtrans hℓ b (i - ℓ)
+
+theorem core_second_window_lo {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int) (i : Nat)
+    (hi : i < ℓ) :
+    wsum (fun j => entry hℓ a b (2 + i) (2 + ℓ + j)) 0 ℓ = seqSum hℓ b := by
+  have heq : wsum (fun j => entry hℓ a b (2 + i) (2 + ℓ + j)) 0 ℓ
+      = wsum (fun j => circEntry hℓ b i j) 0 ℓ := by
+    apply wsum_congr_lt (n := ℓ) (c := 0)
+    intro j hj
+    simp only [Nat.zero_add]
+    unfold entry
+    rw [if_neg (by omega : (2 + i : Nat) ≠ 0), if_neg (by omega : (2 + i : Nat) ≠ 1),
+        if_neg (by omega : (2 + ℓ + j : Nat) ≠ 0), if_neg (by omega : (2 + ℓ + j : Nat) ≠ 1)]
+    dsimp only
+    rw [if_pos (by omega : (2 + i) - 2 < ℓ), if_neg (by omega : ¬ ((2 + ℓ + j) - 2 < ℓ))]
+    rw [show (2 + i) - 2 = i by omega, show ((2 + ℓ + j) - 2) - ℓ = j by omega]
+  rw [heq]
+  exact sum_circB hℓ b i hi
+
+theorem core_second_window_hi {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int) (i : Nat)
+    (hi : ¬ i < ℓ) (hi2 : i < 2 * ℓ) :
+    wsum (fun j => entry hℓ a b (2 + i) (2 + ℓ + j)) 0 ℓ = - seqSum hℓ a := by
+  have heq : wsum (fun j => entry hℓ a b (2 + i) (2 + ℓ + j)) 0 ℓ
+      = wsum (fun j => -circEntry hℓ a j (i - ℓ)) 0 ℓ := by
+    apply wsum_congr_lt (n := ℓ) (c := 0)
+    intro j hj
+    simp only [Nat.zero_add]
+    unfold entry
+    rw [if_neg (by omega : (2 + i : Nat) ≠ 0), if_neg (by omega : (2 + i : Nat) ≠ 1),
+        if_neg (by omega : (2 + ℓ + j : Nat) ≠ 0), if_neg (by omega : (2 + ℓ + j : Nat) ≠ 1)]
+    dsimp only
+    rw [if_neg (by omega : ¬ ((2 + i) - 2 < ℓ)), if_neg (by omega : ¬ ((2 + ℓ + j) - 2 < ℓ))]
+    rw [show (2 + i) - 2 = i by omega, show ((2 + ℓ + j) - 2) - ℓ = j by omega]
+  rw [heq, wsum_neg, sum_circAtrans hℓ a (i - ℓ)]
+
+/-! ### Row `0` is orthogonal to every row -/
+
+theorem row_zero_core_lo {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int) (i : Nat)
+    (hi : i < ℓ) (ha1 : seqSum hℓ a = 1) (hb1 : seqSum hℓ b = 1) :
+    wsum (fun c => entry hℓ a b 0 c * entry hℓ a b (2 + i) c) 0 (2 * ℓ + 2) = 0 := by
+  rw [row_zero_dot_expand hℓ a b (2 + i)]
+  rw [entry_core_zero hℓ a b i, entry_core_one_lo hℓ a b i hi]
+  rw [core_first_window_lo hℓ a b i hi, core_second_window_lo hℓ a b i hi]
+  rw [ha1, hb1]
+  omega
+
+theorem row_zero_core_hi {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int) (i : Nat)
+    (hi : ¬ i < ℓ) (hi2 : i < 2 * ℓ)
+    (ha1 : seqSum hℓ a = 1) (hb1 : seqSum hℓ b = 1) :
+    wsum (fun c => entry hℓ a b 0 c * entry hℓ a b (2 + i) c) 0 (2 * ℓ + 2) = 0 := by
+  rw [row_zero_dot_expand hℓ a b (2 + i)]
+  rw [entry_core_zero hℓ a b i, entry_core_one_hi hℓ a b i hi]
+  rw [core_first_window_hi hℓ a b i hi hi2, core_second_window_hi hℓ a b i hi hi2]
+  rw [ha1, hb1]
+  omega
+
+/-- **Orthogonality of border row `0`.**  Under the normalisation
+`Σa = Σb = 1`, row `0` has squared norm `2ℓ+2` and is orthogonal to every other
+row.  This is one complete block row of the putative Hadamard matrix. -/
+theorem row_zero_orthogonal {ℓ : Nat} (hℓ : 0 < ℓ) (a b : Fin ℓ → Int)
+    (ha1 : seqSum hℓ a = 1) (hb1 : seqSum hℓ b = 1)
+    (r : Nat) (hr : r < 2 * ℓ + 2) :
+    wsum (fun c => entry hℓ a b 0 c * entry hℓ a b r c) 0 (2 * ℓ + 2)
+      = if r = 0 then ((2 * ℓ + 2 : Nat) : Int) else 0 := by
+  by_cases hr0 : r = 0
+  · subst hr0
+    rw [if_pos rfl]
+    exact row_zero_self hℓ a b
+  · rw [if_neg hr0]
+    rcases Nat.eq_zero_or_pos r with hz | hpos
+    · exact absurd hz hr0
+    · by_cases hr1 : r = 1
+      · subst hr1
+        exact row_zero_row_one hℓ a b
+      · have hr2 : 2 ≤ r := by omega
+        have hi2 : r - 2 < 2 * ℓ := by omega
+        have hrw : r = 2 + (r - 2) := by omega
+        rw [hrw]
+        by_cases hi : r - 2 < ℓ
+        · exact row_zero_core_lo hℓ a b (r - 2) hi ha1 hb1
+        · exact row_zero_core_hi hℓ a b (r - 2) hi hi2 ha1 hb1
 
 end Legendre
 end PVNP
