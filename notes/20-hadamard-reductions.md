@@ -299,3 +299,44 @@ an unstated normalisation. The formalisation proves `row_zero_orthogonal` under 
 normalised hypothesis, along with the entry condition, the sum identity
 `Σ_s P_x(s) = (Σ_j x_j)²`, and `Σa, Σb = ±1`. The full `AAᵀ = (2ℓ+2)·I` for every row is not
 yet proved; the remaining gap is case assembly across the block types, not a missing lemma.
+
+## T(167): the pipeline is solid, the search is not the right one
+
+**Pipeline validated end to end**, exactly as SageMath implements it:
+`e₁ = GS(X₁,X₂,X₃,X₄)`, `e₂ = GS(X₂,−X₁,X₄,−X₃)`, and so on, with `H = Σ eᵢ ⊗ Wᵢ`. Verified
+in exact integers with entries `±1` and `HHᵀ = n·I` at: `T(3)→H(12)`, `T(6)→H(24)`,
+`T(3)×W(7)→H(84)`, `T(3)×W(13)→H(156)`, `T(6)×W(7)→H(168)`, `T(6)×W(13)→H(312)`. So the
+construction chain is sound, including the `w > 1` cases.
+
+**Necessary conditions at `t = 167`.** The trivial character gives `s_A²+s_B²+s_C²+s_D² = 167`
+with `sᵢ ≡ nᵢ (mod 2)`. Exactly **five** multisets survive — I verified:
+
+| multiset | `Σ s²` |
+|---|---|
+| (1, 2, 9, 9) | 167 |
+| (1, 3, 6, 11) | 167 |
+| (1, 6, 7, 9) | 167 |
+| (3, 3, 7, 10) | 167 |
+| (5, 5, 6, 9) | 167 |
+
+The largest has `Σ|sᵢ| = 25 ≤ 167`, so none is excluded by the partition. No obstruction.
+
+**Calibration ceiling: `t = 21`**, established by two independent methods (annealing and an
+exact SAT model), both producing verified T-sets at `t = 6, 13, 21`. Against a required
+`t = 167` that is **8× short**, so the failure is a coverage statement and the agent said so.
+
+**But the objective was the aperiodic one.** This search minimised
+`E = Σ_{s≠0}(Σᵢ Nᵢ(s))²`, which is the **T-sequence** condition, not the T-matrix one. So it
+was solving the strictly harder problem — the same trap the round's earlier searches fell
+into. At `t = 167` it reached `E = 244` against a random baseline of about `t²/8 ≈ 3500`: a
+strong descent, still hundreds from zero, and not measuring the object that actually closes
+the orders.
+
+**Nobody has yet searched `T(167)` with the periodic objective.** That is the concrete next
+step this round produced, and it is cheap to state: re-run the same annealer and SAT model
+against `Σ_{s≠0}(Σᵢ Pᵢ(s))²` rather than the aperiodic energy.
+
+**Context worth keeping straight.** Order 668 was resolved in August 2026 by a *bordered*
+Goethals–Seidel array over `Z₁₆₆` — four `±1` sequences of length 166 plus a width-4 border —
+not by a T-sequence of length 167. That is the same shape as the Legendre-quadruple route in
+note 19, and it is why `T(167)` remains genuinely open rather than a lookup.
