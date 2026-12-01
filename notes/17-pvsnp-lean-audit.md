@@ -224,3 +224,26 @@ polynomial results describe a real phenomenon — instances whose difficulty col
 under preprocessing. What they do not do is decide `P` versus `NP`, and a repository
 that says so in its title while proving the opposite in `Unrestricted.lean:727` is
 worth correcting rather than refuting.
+
+## Re-audit, 2026-12-02 (HEAD `b97c975`)
+
+The repository description now reads "One Guarded NP Family Verified - 75/75 SAT PASS", and the
+tree moved on 30 Nov. A re-audit at HEAD finds nothing moved in the proofs.
+
+* `git diff --stat da4f759 b97c975 -- GuardedPooling/` is empty. `c2063a6` reverted the bulky
+  Extended3 copy; `b97c975` re-added a thin importer of the root solver. Still 29 Lean files.
+* **"75/75 SAT PASS"** is
+  `Historical.all_agreed : agreed records = 75 ∧ records.length = 75 := by decide`, where `records`
+  is a hardcoded `List` of `⟨name, fresh, expectedSat, reportedSat⟩`. It proves that 75 stored
+  verdict pairs agree with themselves. The executable prints, verbatim: "Archive records checked;
+  solver cases were not replayed." The solver is never run on those instances.
+* **"One Guarded NP Family"** is `GuardedPooling/Family.lean:385` `unbounded`, a genuine theorem
+  about a recognisable grid family, not about all 3-SAT and not an NP-hardness result.
+* No `P`, `NP`, `PolyTime`, `TuringMachine` or `ComplexityClass` definition exists (grep across all
+  Lean files returns nothing). The `zeroFallback` premises remain; the unconditional general bound
+  is still `decideCNFCounted_le` at `2^{vars+1}`.
+* Tokens: 0 `axiom`, 0 `sorry`, 3 `native_decide`. `all_agreed` has no axioms; the zeroFallback
+  theorems carry the `native_decide` certificate flagged above.
+
+The verdict of the original audit stands verbatim. The overclaim lives in the repository
+description and README, not in the Lean.

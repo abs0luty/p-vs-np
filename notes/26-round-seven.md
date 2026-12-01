@@ -149,3 +149,11 @@ it says nothing about Frege, Extended Frege, or P vs NP.
 
 **Not verified.** The original Cook–Reckhow text (paywalled; relied on secondary expositions);
 Haken's literal constant; the exact `ε_d`; the "best Frege bound is quadratic" claim (secondary).
+
+## pvsnp-lean, re-audited
+
+The repository description now says "One Guarded NP Family Verified — 75/75 SAT PASS". At HEAD
+`b97c975` the proofs are unchanged: "75/75" is a `by decide` count over a hardcoded list of
+expected/reported labels, with the solver never replayed, and the repository still contains no `P`,
+`NP`, `PolyTime` or `TuringMachine` definition. The guarded-family theorem is real but
+family-restricted. Verdict unchanged; see the addendum in [notes/17](17-pvsnp-lean-audit.md).
