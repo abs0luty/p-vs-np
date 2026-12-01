@@ -453,3 +453,96 @@ and no nonexistence claim.
 whose sum identity `a²+b²+2c²+2d² = 358` has 16 mod-8-consistent profiles. That is a second,
 structurally different target for the same order, and it is the one the `t = 47` calibration
 already reaches furthest toward.
+
+## The 599 attack, and a correction to round three's baseline
+
+**The round-three "best defect 157,216" was not a valid state.** Its row sums are
+`(−31,−7,−23,−31)`, giving `Σr_i² = 2500`, but the `k = 0` Fourier condition of the block
+identity is exactly `Σr_i² = 4·599 = 2396`. I verified: `961 + 49 + 529 + 961 = 2500 ≠ 2396`.
+So that state could never have become a solution, and all of round three's "closest approach"
+framing inherited the error. The best *feasible* prior state was 158,336.
+
+**The new best is 148,800 and it is feasible.** Row sums `(17,17,27,33)` give
+`289 + 289 + 729 + 1089 = 2396` exactly. That is **6.02% below the true feasible prior** and
+5.35% below the (invalid) 157,216 figure. Independently confirmed by a second verifier.
+
+**What produced the gain.** Weight-preserving moves that swap across *two* sequences
+simultaneously (prior work moved one), plus iterated-local-search kicks and parallel tempering
+over 14 replicas with geometric temperatures. All 28 profiles were searched by a
+hill-climbing portfolio, then PT intensified the best. Trajectory: 153,664 → 149,760 →
+148,800. A second profile `(9,11,13,45)` reached 158,016, and 7-replica variants were worse,
+so the improvement comes from the tempering and the two-sequence moves, not the starting point.
+
+**Multiplier invariance is a Turyn artefact, not a generic property.** The `v = 37` solution is
+invariant under `{±1, ±6}` because `2·37 − 1 = 73` is prime, but the agent's own `v = 33`
+solution and every archived solution at `v = 11,13,19,23,29,31` have only `±1`. So
+invariant-subspace search cannot be calibrated at the generic `v = 33`, and it targets exactly
+the degenerate family that `1197 = 3²·7·19` does *not* provide at 599.
+
+**Calibration is split, and stated clearly.** The exact meet-in-the-middle solves `v = 33`
+(3.5 s) and `v = 37` (175 s, with the 148×148 matrix verified); `v = 39` exceeds the 36 GB
+cap. But the *parallel-tempering heuristic itself* does not solve 33 or 37 (best `D` 128 and
+192). So only the exact component is calibrated at 33/37, and the 599 defect should be read as
+an extrapolation of the heuristic, not a calibrated measurement. The agent said so rather than
+blurring it.
+
+**Paley cannot seed a symmetric search at all.** The Legendre sequence at 599 is skew,
+`χ(−t) = −χ(t)`, so no odd-length `±1` *symmetric* circulant row equals it. Its symmetric
+relatives `χ(t² − c²)` carry the right mean (`|λ(k)|² = 600`) but have 4-fold defects of
+1.3–5.9×10⁶ — 9 to 40× worse than a local minimum. Paley was a diagnostic, not an initialiser,
+which is consistent with the round-three finding that it is a strict local optimum.
+
+---
+
+# Round-up
+
+Twenty agents, twenty reports. **No matrix, no closed order.** But this round changed what the
+target *is*, which is more useful than another failed search.
+
+**1. The target moved from one order to a band.** `2396` is not special. The real frontier is
+a set of primes `≡ 3 (mod 4)` sitting immediately past the last constructive family —
+`167, 179, 191, 223, …` — each of which needs a Turyn, TT or base-sequence instance one step
+beyond what is known.
+
+**2. Reductions are fully mapped and small-order work cannot help.** Verified across all 79
+open orders: every `n/4` is a prime, or one large prime times a factor from
+`{2,3,5,7,9,11,13}` — and Williamson matrices are known at all of those. So no missing
+`W(w) < 167` closes anything. Leverage caps at **two orders**, attained by exactly four
+objects: `T(167)`, `T(179)`, `T(223)`, `T(419)`.
+
+**3. One real numerical improvement.** The 599 defect is now 148,800, feasible, 6.02% better
+than the true prior — and the old 157,216 baseline turned out to be weight-infeasible.
+
+**4. Three Lean modules added**, all audited, build at 26 jobs with zero `sorryAx`:
+`Williamson` (the array is Hadamard from symmetry + commutativity + the four-matrix identity,
+with `IsUnit` shown necessary by counterexample), `CooperWallis` (the reversal permutation's
+properties and the order-`4t` theorem), and `Legendre` (the sum identity and one full block row,
+with the normalisation condition proved necessary).
+
+**5. A resolved contradiction that mattered.** Two agents disagreed on whether a periodic-only
+T-set closes `H(4tw)`. Both were right about different constructions, and I settled it by
+experiment rather than argument.
+
+### Corrections this round
+
+| I or an agent asserted | Actually |
+|---|---|
+| 23 row-sum profiles at `t = 223` | 9 (ternary) or 18 (`±1` level); 23 is the count at `t = 669` |
+| `4676` already closed by `H(668) ⊗ H(7)` | `H(7)` cannot exist; `H(668)` does not give `T(167)` |
+| round three's best 599 defect was 157,216 | that state is weight-infeasible (`Σr² = 2500`); true prior was 158,336 |
+| T-sequences known for odd `n < 200` except 67 and primes > 71 | garbled; the verified range is `t ≤ 100` except possibly 97 |
+| the `6m+1` family fails at `m = 13` | it succeeds there; round three's failure was an implementation gap |
+
+The last one matters beyond bookkeeping: round three used that failure as evidence about the
+family's reach. It wasn't.
+
+### Where this actually stands
+
+The 79 open orders are not a wall to be brute-forced. They are a **uniform boundary** — every
+one sits just past a constructive family that has run out. The single most promising next step
+is not more compute at 599 but the `T(179)` method at `TT(60)`, since that calibrates to `t = 47`
+and `TT` is exactly the structure it solves. Second is re-running the `T(167)` search against
+the periodic objective, which no one has yet done.
+
+Neither is likely to succeed on one machine. Both are cheap to try, correctly posed, and
+calibrated — which is what this round was for.
