@@ -125,3 +125,7 @@ avg_sens
 
 # stray data from the cut-off pequalnp audit
 /pequalnp_audit_data/
+
+# round-ten Lean working clones
+/avoid_lean/
+/ppoly_lean/
