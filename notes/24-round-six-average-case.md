@@ -149,3 +149,95 @@ the splitting test are not constructed, so polynomial time is **not** demonstrat
 exhaustive over the `l^e` cyclic subgroups (36/24 here), not `poly(log p)`.  SIKE timings are from
 the literature, not reproduced.  The surface-splitting-to-`φ` step and Robert's dimension-8
 construction remain unverified here.
+
+## Code-based cryptography: "subexponential" is a statement about the parameters
+
+The literature calls information-set decoding (ISD) subexponential. That is right for some
+parameter families and wrong as a statement about the algorithm, and the distinction matters for
+what McEliece's security claim actually rests on.
+
+### The exponents
+
+Write the cost as `2^{c n}` and drop constants.  For fixed rate `R ∈ (0,1)` and relative error
+weight `τ = t/n > 0`:
+
+| algorithm | `R = ½, τ = .05` | `R = .780, τ = .01835` | max over rate, half-GV | max, full-GV |
+|---|---|---|---|---|
+| Prange (1962) | .0519 | .0410 | .0576 | .1208 |
+| Stern (1989) | .0503 | .0391 | .0557 | .1167 |
+| MMT (2011) | — | — | .0537 | .1116 |
+| BJMM (2012) | — | — | .0494 | .1019 |
+| May–Ozerov (2015) | — | — | .0473 | .0970 |
+
+The first two columns were recomputed here from the entropy formulas and agree with published
+maxima to ±0.0001 (e.g. Both–May give `2^{2n/21} = .0952` on the full-GV line).  The MMT/BJMM/MO
+entries are quoted, not recomputed: an attempted MMT closed form gave .0432 against the published
+.0537 and was discarded.
+
+Finite-`n` effective exponents from concrete estimates: at `R ≈ ½` (1024, 524, 50), Stern .0543,
+MMT .0535, BJMM .0517 (Hamdaoui–Sendrier, ePrint 2013/162); at `R = .780` (`n = 3488`), BJMM .0407,
+MO .0404, BM .0409 (Esser–Bellini, ePrint 2021/1243).
+
+### Proved versus heuristic
+
+Each entry is a **proved upper bound on expected work for that algorithm**.  The success probability
+of an ISD iteration is combinatorial and code-independent, so no randomness assumption about the
+code is needed.  None is a lower bound on decoding: "this is the best attack", and hence the security
+claim, is heuristic.  Finiasz–Sendrier (ASIACRYPT 2009) lower-bound only idealised ISD models, not
+decoding in general.
+
+Berlekamp–McEliece–van Tilborg (IEEE IT 24(3):384–386, 1978) prove maximum-likelihood/syndrome
+decoding **NP-complete**.  That excludes polynomial time only; it says nothing about `2^{o(n)}`, it is
+worst-case, and it therefore does not establish average-case hardness of random or Goppa codes —
+which is what McEliece actually assumes.
+
+### The terminology verdict
+
+**For fixed `R ∈ (0,1)` and `τ > 0`, ISD is `2^{Θ(n)}`**: exponential with a constant `c ∈ (0,1)`.
+No `2^{o(n)}` algorithm is known for decoding a random linear code at constant rate and constant
+relative weight.  `2^{0.05n}` has `c = 0.05 ↛ 0`, so it is not subexponential — "exponentially many
+operations with a small constant" is still exponential.
+
+**But it is subexponential for McEliece's parameter family.**  There `k = (R + o(1))n` and
+`t = (1 − R + o(1)) n / log₂ n = o(n)`, and Prange and all known variants cost
+
+```
+(1/(1−R)^{1−R} + o(1))^{n/log₂ n} = 2^{Θ(n/log n)} = 2^{o(n)}
+```
+
+(Canto Torres–Sendrier, PQCrypto 2016; Classic McEliece security guide, 2022-10-23, §3.4).  The
+`2^{0.0473n}` numbers above are at `t = Θ(n)`, a different regime.  **The word "subexponential"
+describes the scaling of `t`, not the algorithm.**
+
+### Empirical check
+
+Uniform random parity-check codes with planted errors, 800 instances, `k = n/2`, `t = n/16`:
+
+| `n` | Prange trials (exact prediction) | Stern trials | valid / match |
+|---|---|---|---|
+| 32 | 14.2 (14.31) | 7.4 | 1.00 / 0.998 |
+| 48 | 28.3 (29.59) | 15.1 | 1.00 / 1.00 |
+| 64 | 62.3 (61.18) | 29.1 | 1.00 / 1.00 |
+
+I re-ran `experiment.py` and got these numbers exactly; fitted slopes `log₂(trials)/n` are 0.06675
+(Prange) against theory 0.06551, and 0.06158 (Stern) against 0.06326 — gaps of `+0.0012` and
+`−0.0017`.  The bit-operation slopes are about `2c`, because `k³` elimination dominates at `n ≤ 64`;
+they are not the exponent.
+
+### The McEliece parameter check
+
+`mceliece348864`: `n = 3488`, `k = 2720`, `t = 64` (`R = .780`, `τ = .01835`).  NIST Category 1
+(AES-128) is `2^143` bit operations.  Esser–Bellini's log₂ costs at zero memory: Prange 173.4,
+Stern 151.4, BJMM 141.9, MO 140.8, BM 142.7; with memory `1/3`, MO 156.4; with `1/2`, MO 158.6.
+
+The best published figure (MO, free memory) is `2^140.8` — 2.2 bits *below* `2^143`, but 12.8 bits
+above the claimed 128-bit level.  Charging memory puts it 13.4–15.6 bits above `2^143`
+(CryptAttackTester: `2^150.59`).  **The 2.2-bit shortfall is a cost-model artefact, not a break.**
+Asymptotically Prange is `2^142.8` and Stern `2^136.3` at these parameters; BJMM/MO gain only about
+2 bits in `c·n`, so the concrete 32.6-bit Prange-to-MO gap is polynomial overhead — consistent with
+the security guide's statement that the improvements vanish for McEliece.
+
+**Not verified here.**  DJK (2003) and Minder–Shokrollahi (EUROCRYPT 2007) show no distinct leading
+exponent at either point and are treated as structural.  BJMM was not implemented.  The MMT/BJMM/MO
+exponents are quoted from the literature.  Disputed 2026 structural-attack preprints claiming
+`~2^114–2^127` were excluded.
