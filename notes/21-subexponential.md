@@ -214,3 +214,51 @@ at cryptographic sizes. The only constant-level result is Coppersmith's multiple
 
 The honest summary: `1.923` is a heuristic exponent that is probably slightly too optimistic,
 and nobody has improved the `1/3` in over thirty years.
+
+## ECDLP: the one place the bound is measured, not assumed
+
+Elliptic curve DLP is the cleanest case in this whole note, because the generic bound is both
+*proved optimal* and *empirically checkable* at small scale.
+
+**Pollard's rho, measured.** An agent implemented rho on `E(F_p)` with a 16-way adding walk and
+ran 200 trials per size:
+
+| `n` | 103 | 983 | 10,067 | 100,003 | 1,000,969 |
+|---|---|---|---|---|---|
+| mean iterations | 12.2 | 40.9 | 127.5 | 389.3 | 1250.2 |
+| mean / `√n` | 1.202 | 1.305 | 1.271 | 1.231 | 1.250 |
+
+I recomputed from those numbers: log-log slope **0.5008** (predicted 0.5), and mean/`√n`
+averaging 1.251 against the birthday constant `√(π/2) = 1.2533`. 999 of 1000 keys recovered,
+and the one miss was a restart-budget exhaustion, never a wrong key. So the `Θ(√n)` claim is
+verified numerically, not just cited — which is rare in this note.
+
+**Why it is optimal, and the limit of that.** Shoup (EUROCRYPT 1997), refining Nechaev (1994),
+proved that in a **generic group** — elements opaque, only group operations and equality tests
+available — DLP requires `Ω(√p)` operations where `p` is the largest prime factor of the group
+order. That matches BSGS and rho, so generic complexity is `Θ(√n)`, tight. **It proves no
+black-box algorithm beats `√n` — so any faster attack must exploit the concrete representation**
+of curve points as field elements saturating a curve equation. Corrigan-Gibbs–Henzinger–Wu
+(EUROCRYPT 2026) extend this: algorithms exploiting at most a `δ`-fraction of structure still
+need `Ω(min(√q, 1/δ))`, which covers smooth-integer index calculus and weakens as `δ → 0`.
+
+**The weak classes**, each exploiting structure the generic model discards:
+
+| class | condition | consequence |
+|---|---|---|
+| low embedding degree (MOV; Frey–Rück) | `n \| q^k − 1` for small `k` | ECDLP → DLP in `F_{q^k}`, subexponential |
+| anomalous | `#E(F_p) = p` | **polynomial**, `O((log p)³)` bit ops |
+| Weil descent | `E/F_{q^n}`, `q` small, `n` composite | `O(q^{2−2/g})` via a genus-`g` variety |
+
+Random ordinary curves have huge embedding degree whp (Balasubramanian–Koblitz 1998), which is
+why the attacks do not generalise.
+
+**The 2026 preprint wave, flagged honestly.** Several Oct–Nov 2026 preprints claim conditional
+`p^{o(1)}` or subexponential ECDLP. All of them rest on claimed ETH refutations and Boolean
+tensor contraction, are unrefereed with only parts Lean-checked, and are galactic: one needs
+`log₂log₂ p ≳ 5×10¹¹`, and Dias–Lima (arXiv:2611.00517) show the constants require `n ≳ 10³²`.
+**They threaten nothing deployed, and should be treated as unverified until refereed** — this is
+the same pattern as every other claimed breakthrough in these notes.
+
+Practical status is unchanged: rho at ~`1.25√n`, parallelisable, remains best for random
+prime-order curves. Records stand near 112–116 bits.
