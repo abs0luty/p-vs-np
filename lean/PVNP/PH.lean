@@ -38,6 +38,12 @@ def complM (M : Machine 1) : Machine 1 where
   accept q := Bool.not (M.accept q)
   step   := M.step
 
+/-- Absorption survives complementing acceptance: `complM` changes only the
+verdict, never the transition, so a halting fixed point stays fixed. -/
+theorem Absorbing.complM {M : Machine 1} (h : Absorbing M) : Absorbing (complM M) := by
+  intro q σ w hq
+  exact h q σ w hq
+
 /-- Agreement of a `complM M`-configuration with an `M`-configuration on every
 component.  The two configuration types differ (their `Machine` parameter
 differs) even though `Q` is the same, so they are not definitionally equal. -/
@@ -73,8 +79,8 @@ theorem complM_run_state (M : Machine 1) (args : Fin 1 → BinStr) (t : Nat) :
 /-- `P` is closed under complement: flip the accepting state of a decider. -/
 theorem InP_compl {L : Language} (h : InP L) : InP (fun x => ¬ L x) := by
   obtain ⟨f, hpoly, hdec⟩ := h
-  obtain ⟨M, deg, c, hb⟩ := hpoly
-  refine ⟨fun x => Bool.not (f x), ⟨complM M, deg, c, ?_⟩, ?_⟩
+  obtain ⟨M, deg, c, hAbs, hb⟩ := hpoly
+  refine ⟨fun x => Bool.not (f x), ⟨complM M, deg, c, Absorbing.complM hAbs, ?_⟩, ?_⟩
   · intro args
     obtain ⟨t, ht, hhalt, hout⟩ := hb args
     have hout' : M.accept (run M t (startCfg M args)).state = f (args 0) := hout

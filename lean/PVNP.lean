@@ -11,3 +11,5 @@ import PVNP.Tseitin
 import PVNP.CooperWallis
 import PVNP.Legendre
 import PVNP.PH
+import PVNP.KarpLipton
+import PVNP.Degeneracy

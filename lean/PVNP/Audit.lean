@@ -50,6 +50,11 @@ import PVNP
 -- left primitive; `P_subset_NP` is the basic lemma that follows.
 #print axioms PVNP.P_subset_NP
 #print axioms PVNP.evenLen_inP
+
+-- The absorption repair: an absorbing machine's verdict cannot change after it
+-- halts, so the existential halting time in `PolyTimeK` is well defined.
+#print axioms PVNP.Absorbing.run_halt_state
+#print axioms PVNP.Absorbing.accept_stable
 #print axioms PVNP.evenLen_inNP
 
 -- Cook–Levin, reachable half: witness assignment encoding, the circuit→CNF
@@ -118,3 +123,37 @@ import PVNP
 #print axioms PVNP.p_eq_np_collapses_pi_one
 #print axioms PVNP.p_eq_np_collapses
 #print axioms PVNP.p_eq_np_collapses_pi
+
+-- Karp–Lipton fragment (PVNP/KarpLipton.lean): P/poly in circuit and advice
+-- form, the Σ₂/Π₂ vocabulary, the reduction under NP ⊆ P/poly, the isolated
+-- verification step, and the fixed-horizon normal form `PolyTimeHorizon`.
+#print axioms PVNP.PPoly_compl
+#print axioms PVNP.PPoly_and
+#print axioms PVNP.PPoly_or
+#print axioms PVNP.PPoly_firstBit
+#print axioms PVNP.PPoly_allBits
+#print axioms PVNP.InP_subset_PAdvice
+#print axioms PVNP.PAdvice_compl
+#print axioms PVNP.NP_subset_PPoly_coNP
+#print axioms PVNP.InCoNP_subset_Sigma2
+#print axioms PVNP.pi2_universal_of_circuits
+#print axioms PVNP.karp_lipton_of_verification
+#print axioms PVNP.InP_subset_Sigma2
+#print axioms PVNP.InPHorizon.subset_InP
+
+-- The degenerate model, recorded (PVNP/Degeneracy.lean).  `PolyTimeWeakK` is
+-- the old `PolyTimeK`, without the `Absorbing` hypothesis.  Under it every
+-- Boolean function is polynomial time (`PolyTimeWeak_all`), hence P and NP are
+-- all languages (`InPWeak_all`, `InNPWeak_all`), and the Karp–Lipton
+-- hypothesis `NP ⊆ P/poly` says only that every language has polynomial-size
+-- circuits.  The alternating machine is exactly excluded by the repair
+-- (`loopM_not_absorbing`), and the repaired predicate implies the old one
+-- (`PolyTime_to_weak`).
+#print axioms PVNP.PolyTime_to_weak
+#print axioms PVNP.loopM_not_absorbing
+#print axioms PVNP.PolyTimeWeak_all
+#print axioms PVNP.InPWeak_all
+#print axioms PVNP.PolyTime2Weak_all
+#print axioms PVNP.InNPWeak_all
+#print axioms PVNP.InPWeak_subset_PPoly_iff_all
+#print axioms PVNP.NPWeak_subset_PPoly_iff_all

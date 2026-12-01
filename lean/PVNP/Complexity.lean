@@ -126,12 +126,63 @@ def startCfg {k : Nat} (M : Machine k) (args : Fin k → BinStr) : Config k M :=
 
 /-! ### Polynomial time -/
 
-/-- `PolyTimeK len f`: `f` on `k` inputs is decided by an explicit machine that
+/-- A machine is **absorbing** when a halting state is a fixed point of the
+transition: once the control is halting, no input symbol and no work symbol
+moves it.  This is the standard convention that a halting configuration is
+terminal, and it is exactly what makes the existential `t` inside `PolyTimeK`
+pin down a verdict.
+
+Without it the existential degenerates: a two-state machine whose two halting
+states carry opposite verdicts and which alternates between them matches *any*
+Boolean function by choosing `t = 0` or `t = 1`.  Then `P` and `NP` are both the
+class of all languages and every hypothesis stated over them is vacuous.  The
+machine-checked form of that collapse is `PVNP.Degeneracy`. -/
+def Absorbing {k : Nat} (M : Machine k) : Prop :=
+  ∀ (q : Fin M.Q) (σ : Fin k → Option Bool) (w : Bool),
+    M.isHalt q = true → (M.step q σ w).1 = q
+
+/-- An absorbing machine takes no step out of a halting state. -/
+theorem Absorbing.stepCfg_halt {k : Nat} {M : Machine k} (h : Absorbing M)
+    (c : Config k M) (hc : M.isHalt c.state = true) :
+    (stepCfg M c).state = c.state := by
+  simp only [stepCfg]
+  exact h c.state (fun i => InTape.read (c.inputs i)) c.work.cell hc
+
+/-- **The verdict of an absorbing machine is time-independent.**  Once the
+machine has halted at time `t`, the control is the same at every later time, so
+the acceptance bit read at `t + s` equals the one read at `t`.  This is what
+makes the existential `t` in `PolyTimeK` well defined. -/
+theorem Absorbing.run_halt_state {k : Nat} {M : Machine k} (h : Absorbing M) :
+    ∀ (t : Nat) (c : Config k M), M.isHalt (run M t c).state = true →
+      ∀ s : Nat, (run M (t + s) c).state = (run M t c).state := by
+  intro t c ht s
+  induction s with
+  | zero => simp
+  | succ n ih =>
+      rw [Nat.add_succ, run]
+      have hhalt : M.isHalt (run M (t + n) c).state = true := by
+        rw [ih]; exact ht
+      rw [Absorbing.stepCfg_halt h _ hhalt]
+      exact ih
+
+/-- Acceptance is stable after halting, as a corollary of the state being
+stable. -/
+theorem Absorbing.accept_stable {k : Nat} {M : Machine k} (h : Absorbing M)
+    (c : Config k M) (t : Nat) (ht : M.isHalt (run M t c).state = true) (s : Nat) :
+    M.accept (run M (t + s) c).state = M.accept (run M t c).state := by
+  rw [h.run_halt_state t c ht s]
+
+/-- `PolyTimeK len f`: `f` on `k` inputs is decided by an absorbing machine that
 halts within `c * (len args + 1) ^ deg` steps on every input tuple, outputting
-`f args`. -/
+`f args`.
+
+The `Absorbing` conjunct is not cosmetic: an absorbing machine can never change
+its verdict once it halts, so the halting time `t` (if one exists) carries the
+machine's unique answer.  Without the conjunct the machine may halt accepting at
+one time and rejecting at another, and the predicate says nothing about `f`. -/
 def PolyTimeK {k : Nat} (len : (Fin k → BinStr) → Nat)
     (f : (Fin k → BinStr) → Bool) : Prop :=
-  ∃ (M : Machine k) (deg c : Nat),
+  ∃ (M : Machine k) (deg c : Nat), Absorbing M ∧
     ∀ args : Fin k → BinStr,
       ∃ t : Nat,
         t ≤ c * (len args + 1) ^ deg ∧
@@ -177,6 +228,12 @@ def lift12 (M : Machine 1) : Machine 2 where
   step q σ w :=
     let s := M.step q (fun _ => σ 0) w
     (s.1, s.2.1, s.2.2.1, fun j => if j = 0 then s.2.2.2 0 else Dir.N)
+
+/-- Absorption survives `lift12`: the lifted machine has the same control and the
+same transition on the real input, so a halting fixed point stays fixed. -/
+theorem Absorbing.lift12 {M : Machine 1} (h : Absorbing M) : Absorbing (lift12 M) := by
+  intro q σ w hq
+  exact h q (fun _ => σ 0) w hq
 
 /-- Agreement of a lifted configuration with the underlying one-input run:
 same state, same work tape, same real input tape. -/
@@ -224,10 +281,10 @@ theorem lift12_run_state (M : Machine 1) (args : Fin 2 → BinStr) (t : Nat) :
 /-- `P ⊆ NP`. -/
 theorem P_subset_NP (L : Language) (h : InP L) : InNP L := by
   obtain ⟨f, hpoly, hdec⟩ := h
-  obtain ⟨M, deg, c, hbound⟩ := hpoly
+  obtain ⟨M, deg, c, hAbs, hbound⟩ := hpoly
   refine ⟨fun x _ => f x, ?_, 1, 1, ?_⟩
   · -- the verifier `V x w = f x` is realised by the lifted machine
-    refine ⟨lift12 M, deg, c, ?_⟩
+    refine ⟨lift12 M, deg, c, Absorbing.lift12 hAbs, ?_⟩
     intro args
     obtain ⟨t, htle, hhalt, hout⟩ := hbound (fun _ : Fin 1 => args 0)
     refine ⟨t, ?_, ?_, ?_⟩
@@ -271,6 +328,18 @@ def parityM : Machine 1 where
       | none   => ((3 : Fin 4), false, Dir.N, fun _ => Dir.N)
     else
       (q, false, Dir.N, fun _ => Dir.N)
+
+/-- The parity machine is absorbing: states `2` and `3` are the halting states,
+and the transition's catch-all branch leaves the control in place. -/
+theorem parityM_absorbing : Absorbing parityM := by
+  change ∀ (q : Fin 4) (σ : Fin 1 → Option Bool) (w : Bool),
+    parityM.isHalt q = true → (parityM.step q σ w).1 = q
+  intro q σ w hq
+  by_cases h0 : q = (0 : Fin 4)
+  · subst q; simp [parityM] at hq
+  · by_cases h1 : q = (1 : Fin 4)
+    · subst q; simp [parityM] at hq
+    · simp [parityM, h0, h1]
 
 /-- One scanning step reads a symbol (`some b`), toggles the parity state, writes
 nothing, leaves the work head in place and advances the input head. -/
@@ -366,7 +435,7 @@ def EvenLen (x : BinStr) : Prop := evenLenFn x = true
 /-- Even length is in P: the parity machine decides it in `|x| + 1` steps. -/
 theorem evenLen_inP : InP EvenLen := by
   refine ⟨evenLenFn, ?_, ?_⟩
-  · refine ⟨parityM, 1, 1, ?_⟩
+  · refine ⟨parityM, 1, 1, parityM_absorbing, ?_⟩
     intro args
     have hargs : args = (fun _ : Fin 1 => args 0) := by funext i; rw [fin1_eq i]
     rw [hargs]
