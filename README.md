@@ -1,10 +1,57 @@
-# P vs NP: definitions, barriers, and a Lean formalisation of what is settled
+# P vs NP: a machine-checked formulation, and experiments toward the question
 
-P vs NP is open. This repository does not settle it, and no part of it claims
-to. What it contains is the part that can be done properly in one sitting: a
-precise statement of the problem, a machine-checked development of the
-implication structure, and a write-up of the three barrier theorems that rule
-out the obvious lines of attack.
+This repository is a working formulation of P vs NP, built to be attacked from
+several directions. It contains an explicit deterministic machine model with the
+classes P and NP over languages, the polynomial hierarchy, a Cook–Levin fragment
+over a Tseitin encoding, and a Karp–Lipton fragment. Everything is Lean 4 with no
+`sorry` and no user axioms, and the axiom audit is part of the build.
+
+Alongside the formalisation are experiments in directions that could sharpen a
+proof of either P = NP or P ≠ NP: the barrier theorems and what escapes them,
+audits of claimed resolutions, average-case search, and subexponential attacks on
+related problems. The aim is not to announce a resolution but to make the
+question, and every proposed route to it, precise enough to check.
+
+## The formulation
+
+The development has two layers, deliberately separate.
+
+**Abstract.** `PVNP/Basic.lean` takes polynomial time as a primitive `Model`,
+which keeps the reduction theory independent of any particular machine:
+languages, `MemP`, `MemNP`, `Reduces`, NP-hard and NP-complete. The theorems
+there are about the implication structure of the problem, not about a runtime
+measure.
+
+**Explicit.** `PVNP/Complexity.lean` supplies the machine model the concrete
+results are proved in. A machine has a finite control `Fin Q`, a start state, a
+halting predicate, an accepting predicate, and a deterministic transition
+reading `k` read-only input tapes and one work tape; `stepCfg` is one macro-step
+and `run M t c` iterates it.
+
+The one modelling condition that is not optional is `Absorbing`: a halting state
+must be a fixed point of the transition. Without it, `PolyTimeK`'s existential
+halting time is degenerate — an alternating two-state machine matches every
+Boolean function — and `P` and `NP` both become the class of all languages. The
+repair is proved to make the verdict time-independent (`Absorbing.run_halt_state`,
+`Absorbing.accept_stable`), the excluded witness is explicit (`loopM`), and the
+old predicate's collapse is kept as a theorem rather than deleted
+(`PVNP/Degeneracy.lean`). This is documented in `notes/23-model-degeneracy.md`.
+
+On that model:
+
+* `InP` and `InNP` are defined over `BinStr → Prop`; `P ⊆ NP` is proved with the
+  lifted-machine construction (`lift12`).
+* `PVNP/PH.lean` defines `Sigma`/`Pi` by structural recursion (`Sigma 0 = P`,
+  `Sigma 1 = NP`) and proves the collapse from `P = NP`; the general-`k` half
+  uses the explicit simulation hypothesis `PairBridge`.
+* `PVNP/CookLevin.lean` builds a circuit-verifier interface over the Tseitin
+  encoding and proves the reduction of an `NP` language to CNF satisfiability,
+  conditional on the isolated machine→circuit obligation `MachineToCircuit`.
+* `PVNP/KarpLipton.lean` defines `PPoly` (circuit families) and `PAdvice`
+  (polynomial advice), proves their closure properties and `P ⊆ P/poly` in
+  advice form, and reduces `Π₂` to a polynomial-bounded universal quantifier
+  over a circuit family under `NP ⊆ P/poly`, isolating the remaining
+  verification step as `KLVerification`.
 
 ## Status
 
@@ -20,13 +67,14 @@ out the obvious lines of attack.
 | NP ≠ coNP ⟹ P ≠ NP | proved in Lean |
 | padded SAT ∈ P ⟹ SAT ∈ P (Ladner padding fragment) | proved in Lean, conditional on `Model` + efficient padding |
 | SAT ∉ P ⟹ padded SAT ∉ P, and padded SAT is NP-hard | proved in Lean |
+| P ⊆ NP in the explicit machine model | proved in Lean, no `Model` hypothesis |
+| even-length strings ∈ P and ∈ NP by an explicit machine | proved in Lean |
+| P closed under complement in the explicit model | proved in Lean |
+| P ⊆ Σ_k and P ⊆ Π_k | proved in Lean |
+| P = NP ⟹ Σ_k ⊆ P (collapse of the hierarchy) | proved at level 1; general `k` from `PairBridge` |
+| Cook–Levin reduction to SAT | proved conditional on `MachineToCircuit` |
+| NP ⊆ P/poly ∧ `KLVerification` ⟹ Π₂ ⊆ Σ₂ | proved in Lean |
 | P ≠ NP | **open** |
-
-The `Model` parameter is a bundle of standard facts about polynomial time.
-`PVNP/Basic.lean` takes `PT` as primitive; there is no machine model and no
-runtime measure. `notes/01-definitions.md` explains why that is the right
-split, and `notes/01-definitions.md` plus the file comments state exactly what
-is assumed.
 
 ## Build
 
@@ -45,33 +93,20 @@ cd lean
 lake env lean PVNP/Audit.lean
 ```
 
-Current output:
+Representative output (the full list is in `PVNP/Audit.lean`):
 
 ```
-'PVNP.Model.memP_subset_memNP' depends on axioms: [propext]
-'PVNP.Model.memP_of_reduces' depends on axioms: [propext]
-'PVNP.Model.memNP_of_reduces' depends on axioms: [propext, Quot.sound]
-'PVNP.Model.reduces_refl' depends on axioms: [propext, Quot.sound]
-'PVNP.Model.reduces_trans' depends on axioms: [propext, Quot.sound]
-'PVNP.Model.memNP_subset_memP_of_hard_in_P' depends on axioms: [propext]
-'PVNP.Model.eq_of_complete_in_P' depends on axioms: [propext]
-'PVNP.Model.exists_separator_of_ne' depends on axioms: [propext, Classical.choice, Quot.sound]
-'PVNP.Model.memP_congr' does not depend on any axioms
-'PVNP.Model.memP_compl' depends on axioms: [propext]
-'PVNP.Model.memP_inter' depends on axioms: [propext]
-'PVNP.Model.memP_union' depends on axioms: [propext]
-'PVNP.Model.np_eq_conp_of_P_eq_NP' depends on axioms: [propext, Classical.choice, Quot.sound]
-'PVNP.Model.ne_of_conp_ne' depends on axioms: [propext, Classical.choice, Quot.sound]
-
-'PVNP.parseAux_pad' depends on axioms: [propext]
-'PVNP.pad_injective' depends on axioms: [propext]
-'PVNP.padded_pad_iff' depends on axioms: [propext]
-'PVNP.pad_length_bound' depends on axioms: [propext, Quot.sound]
-'PVNP.reduces_to_padded' depends on axioms: [propext, Quot.sound]
-'PVNP.sat_in_P_of_padded_in_P' depends on axioms: [propext, Quot.sound]
-'PVNP.padded_not_in_P' depends on axioms: [propext, Quot.sound]
-'PVNP.padded_npHard' depends on axioms: [propext, Quot.sound]
+'PVNP.P_subset_NP' depends on axioms: [propext, Quot.sound]
+'PVNP.evenLen_inP' depends on axioms: [propext, Quot.sound]
+'PVNP.InP_compl' depends on axioms: [propext, Quot.sound]
+'PVNP.InP_subset_Sigma' depends on axioms: [propext, Quot.sound]
+'PVNP.pi2_universal_of_circuits' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PVNP.karp_lipton_of_verification' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PVNP.Absorbing.run_halt_state' depends on axioms: [propext]
+'PVNP.PolyTimeWeak_all' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
+
+No theorem depends on `sorryAx` or on a user-declared axiom.
 
 The Ladner lines are the padding fragment: a self-delimiting encoding of `x`
 inside `{0,1}`, the reduction `SAT ≤p padded SAT`, and the hardness transfer.
@@ -104,6 +139,7 @@ notes/
   21-subexponential.md   factoring, DLP, lattices, partial key exposure
   22-p-n-p-claim-audits.md  fourteen claims and three failure modes
   23-model-degeneracy.md our own P/NP model was degenerate; the repair
+  24-round-six-average-case.md  3-SAT local search, isogenies, ISD, MQ/XL
 lean/
   PVNP/Basic.lean        languages, PolyTime, MemP, MemNP, Reduces, NP-hard/complete
   PVNP/Arith.lean        the length arithmetic behind closure of NP under reduction
