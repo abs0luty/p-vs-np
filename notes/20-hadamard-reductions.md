@@ -340,3 +340,39 @@ against `Σ_{s≠0}(Σᵢ Pᵢ(s))²` rather than the aperiodic energy.
 Goethals–Seidel array over `Z₁₆₆` — four `±1` sequences of length 166 plus a width-4 border —
 not by a T-sequence of length 167. That is the same shape as the Legendre-quadruple route in
 note 19, and it is why `T(167)` remains genuinely open rather than a lookup.
+
+## Two constructions, two different requirements — and I resolved the contradiction by testing
+
+Two agents disagreed about whether a periodic-only T-set closes `H(4tw)`. Both turned out to
+be right, about different constructions. This needed a direct experiment, and I ran it.
+
+**The archive's `G(T,W)` is Turyn's sequence product, and it needs the aperiodic condition.**
+An agent reverse-engineered it from the PNGs rather than guessing: `U_j[bt+a] = Σᵢ M[j,i]·xᵢ[a]·W_{i⊕j}[b]`
+with `M = [[1,1,1,1],[−1,1,−1,1],[1,−1,−1,1],[−1,−1,1,1]]` and the Williamson index **XORed**
+with the row index, followed by the Goethals–Seidel array. It reproduced nine archive orders
+**byte-for-byte** (`t=59,w=7 → 1652`; `t=13,w=51 → 2652`; `t=5,w=121 → 2420`; and six more),
+which is strong evidence the reverse-engineering is correct. The XOR pairing is essential: the
+no-XOR variant is not a Hadamard at all.
+
+**The textbook Cooper–Wallis form needs only the periodic condition.** `H = Σᵢ eᵢ ⊗ Wᵢ` with
+the `eᵢ` the four GS-variants of the T-matrices. This is a *different matrix* from the
+archive's, but it is a valid Hadamard of order `4tw`.
+
+**I tested this on the disputed object.** `hadamard_search/m6_t37.txt` is periodic-only —
+I confirmed `pac(s) = 0` for all `s ≠ 0` but `nac(1) = nac(2) = 1` — with one non-zero per
+column. Results:
+
+| construction | order | verdict |
+|---|---|---|
+| `GS` direct on the T-matrices (`w = 1`) | 148 | **valid**, `HHᵀ = 148·I` |
+| textbook `Σ eᵢ ⊗ Wᵢ` with `W(7)` | 1036 = 4·37·7 | **valid**, `HHᵀ = 1036·I` |
+
+So a periodic-only T-set **does** close the `w > 1` order, provided the textbook form is used.
+The pipeline agent's warning is real but narrower than it sounded: it applies to the
+archive's Turyn product specifically, not to Cooper–Wallis in general.
+
+**Consequence: the round's plan is sound.** The target really is a T-*matrix* of order 167, and
+the periodic objective is the right one. Any T-set found that way closes `H(4676)` and
+`H(8684)` via `Σ eᵢ ⊗ Wᵢ`. A verifier now exists that enforces the right conditions and
+raises rather than returning an unverified matrix — which is exactly the guard this round
+needed, given how easily the two conventions get confused.
