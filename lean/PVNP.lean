@@ -7,4 +7,5 @@ import PVNP.Complexity
 import PVNP.DPLL
 import PVNP.Williamson
 import PVNP.Tseitin
+import PVNP.CooperWallis
 import PVNP.Legendre

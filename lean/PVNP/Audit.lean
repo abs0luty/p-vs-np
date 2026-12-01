@@ -75,8 +75,21 @@ import PVNP
 #print axioms Williamson.williamson_hadamard
 
 -- Legendre pairs: autocorrelation, the sum identity, and the +/-1 consequence
-#print axioms Legendre.autocorrNat_sum
-#print axioms Legendre.autocorrNat_zero
-#print axioms Legendre.sum_sq_of_legendre
-#print axioms Legendre.seqSum_sq_eq_one
-#print axioms Legendre.seqSum_eq_one_or_neg_one
+#print axioms PVNP.Legendre.autocorrNat_sum
+#print axioms PVNP.Legendre.autocorrNat_zero
+#print axioms PVNP.Legendre.sum_sq_of_legendre
+#print axioms PVNP.Legendre.seqSum_sq_eq_one
+#print axioms PVNP.Legendre.seqSum_eq_one_or_neg_one
+
+-- Bordered two-circulant array: entries are ±1 and border row 0 is orthogonal
+-- to every row (under Σa = Σb = 1).
+#print axioms PVNP.Legendre.entry_pmOne
+#print axioms PVNP.Legendre.row_zero_self
+#print axioms PVNP.Legendre.row_zero_row_one
+#print axioms PVNP.Legendre.row_zero_orthogonal
+
+-- Cooper-Wallis: the Williamson array is Hadamard given symmetry, pairwise
+-- commutativity and AA^T+BB^T+CC^T+DD^T = 4t*I. Circulant structure is not assumed.
+#print axioms PVNP.CooperWallis.tr_rev
+#print axioms PVNP.CooperWallis.rev_isSelfInverse
+#print axioms PVNP.CooperWallis.williamson_hadamard

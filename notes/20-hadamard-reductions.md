@@ -182,3 +182,50 @@ Goethals–Seidel `G(B(166,1))`, *not* by a Williamson matrix of order 167. The 
 was run and calibrated honestly: tabu solves `n ≤ 21`, fails 25 and above; the exact
 frontier from round three is 37. Against that, 167 is 4.5× beyond reach, and the observed
 energies (~9.3×10³–1.1×10⁴ against a required 0) are uninformative, as the agent said.
+
+## Correction: the target is a T-*matrix*, not a T-*sequence* — and that is easier
+
+This is the most consequential correction of the round, because it changes what is being
+searched for.
+
+**Cooper–Wallis consumes T-matrices of order `t`**, not T-sequences. The two differ:
+
+| object | condition |
+|---|---|
+| T-**sequence** | **aperiodic** autocorrelation sums to zero: `N_A(j)+N_B(j)+N_C(j)+N_D(j)=0` for `j = 1..t−1` |
+| T-**matrix** | **periodic** autocorrelation sums to zero off-peak: `Σ_i P_i(s) = 0` for `s ≠ 0` |
+
+Every T-sequence gives a T-matrix, but not conversely — the literature says this explicitly
+("T-sequences generate T-matrices but not conversely"). **So the round's targets are easier
+than they were stated.** Earlier searches in this project minimised the *aperiodic* energy,
+which is the wrong objective: they were solving a strictly harder problem than the one that
+closes the Hadamard orders.
+
+**What that implies for the reduction table.** Where this note says "T(167)" it should be
+read as "a T-matrix of order 167". A T-matrix may exist at 167 even though no T-sequence
+does, and that would suffice for `H(4676)` and `H(8684)`.
+
+**The `6m+1` family applies to exactly one of 283/347/359.** Xia–Xia–Seberry–Qin requires
+`t ≡ 1 (mod 6)` and `t = a² + 3b²`. I verified: `283 = 16² + 3·3²` with `283 ≡ 1 (mod 6)`,
+so `m = 47` is viable. But `347` and `359` are both `≡ 2 (mod 3)`, and a prime is a sum
+`a²+3b²` only when it is 3 or `≡ 1 (mod 3)` — so **the structured construction provably
+cannot reach them**. That is an exclusion, not a failed search.
+
+**Validation and search.** The pipeline was validated end to end: `T(17) + W(7) → H(476)` and
+`T(19) + W(7) → H(532)`, both with all blocks verified. The `6m+1` implementation reproduces
+the known cases `t = 13` and `t = 19` exactly. Search results:
+
+| `t` | generic best `E` | `E/(t−1)` | `6m+1` structured |
+|---|---|---|---|
+| 283 | 4998 | 17.7 | **1248** (mean defect ≈ 4.4) |
+| 347 | 6860 | 19.8 | excluded (not `a²+3b²`) |
+| 359 | 8684 | 24.3 | excluded |
+
+**And the calibration caveat is stated properly**: the generic search fails even on *known*
+T-matrix orders 101, 127 and 197 (best `E` 400–2300), so a nonzero `E` here is a search
+limitation, not evidence of nonexistence. No T-set was found; no `H(7924)`, `H(9716)` or
+`H(7180)` was built. Only the calibration matrices are claimed.
+
+**Why this matters going forward.** Every "T(t)" target in this note is a T-matrix target,
+and the correct objective is the periodic one. Any further search should be run against
+`Σ_{s≠0}(Σ_i P_i(s))²`, not the aperiodic energy.
