@@ -95,4 +95,64 @@ a theorem — and why the binary-field collapse is the existence proof that the 
 
 ---
 
-*(Further sections appended as the round's agents report.)*
+## The Anthropic lattice result (30 Nov 2026): the same phenomenon, one decade later
+
+This arrived while these notes were being written, and it is the cleanest illustration of the
+pattern above — so it belongs here rather than in a separate file.
+
+**What was published.** Four papers and a Lean 4 formalisation in
+`github.com/anthropics/formal-math/tree/main/lattices`. The results were discovered by an
+internal research Claude model; the formalisation was written by AI models. 132 main
+statements and 190 intermediate statements, checked by Lean's Comparator against an
+independent kernel (`nanoda`), resting only on `propext`, `Classical.choice` and `Quot.sound`.
+The machine model in `Challenge/Machine.lean` defines **standard `P`, `BPP`, `PSPACE` and
+`BQP`** — 63 theorems' worth — which is what makes the formalisation meaningful rather than
+self-referential.
+
+**The lead theorem, as stated in Lean.** From `PaperDefs/P01/Cases.lean`:
+
+```lean
+def ModuleLWETheorem : Prop :=
+  ∃ program : QuantumProgram, ∃ c : ℕ, ∀ rank ≥ 1,
+    ∀ᶠ n in largePowersOfTwo, ∀ noise ≥ 1, ∀ q ∈ Icc (11*rank*noise^2*n) (2^n),
+      ForAllButFraction (2^(-(n:ℝ)/(240*rank))) fun A =>
+        program.SolvesEveryInstance (moduleLWE A noise) (told := [n, rank, rank])
+          (time := 2^(c * rank^8 * n.log2^2))
+```
+
+So the running time is `2^{c·k⁸·(log n)²}` — **quasi-polynomial in the ring degree `n` for
+fixed rank `k`** — solving search Module-LWE with success probability `1 − 2^{−n/(240k)}` for
+all but a vanishing fraction of matrices. Companion results extend to Module-SIS, approximate
+SVP/SIVP/CVP within a linear factor, and rank-two NTRU key recovery.
+
+**Why it does not break anything deployed.** ML-KEM and ML-DSA **fix `n = 256` and scale
+security by raising the rank `k`** — and the exponent here is `k⁸`, so the attack explodes
+precisely where practice sits. CIRG (a 21-member review panel including Boneh, Green, Peikert
+and Vaikuntanathan) estimated that even `2^1000` quantum operations fall far short of the
+attack cost at ML-KEM-512 and ML-DSA-44, and Anthropic calls it "strictly asymptotic and
+dramatically slower than known attacks at all standardized parameter sizes."
+
+**The structural point, which is why it belongs in this note.** This is the binary-field story
+again, in a different branch of cryptography:
+
+| problem | structure | best known |
+|---|---|---|
+| DLP over `F_p` | none | `L[1/3]` |
+| DLP over `F_{2^n}` | small characteristic | **quasi-polynomial** (classical) |
+| unstructured LWE / SIS | none | no collapse; companion papers *strengthen* these |
+| **Module-LWE / Module-SIS** | **power-of-two cyclotomic rings, polylog rank** | **quasi-polynomial** (quantum) |
+
+In both cases the collapse is driven by structure — many subfields in the finite-field case,
+canonical filtrations over `Z[x]/(xⁿ+1)` in the lattice case — and in both cases the
+unstructured sibling is unaffected. The lesson generalises: **algebraic structure is what makes
+these problems fall, and its absence is what makes them hard.** That is a much sharper
+statement than "subexponential is hard", and it is now supported by two independent examples,
+one classical and one quantum.
+
+**The honest caveat about provenance.** That the results were found by an AI and formalised by
+AI is remarkable and is worth noting, but it is not evidence about correctness either way. The
+correctness evidence is the formalisation: 132 statements, independent-kernel-checked, with the
+complexity classes defined rather than assumed. That is the strongest form of evidence this
+project has encountered in any of the audited claims — and the contrast with the P vs NP
+claims in notes 17 and 18, where "Lean-verified" often meant "verified to conclude an axiom",
+is the whole point.
