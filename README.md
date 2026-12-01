@@ -96,11 +96,24 @@ notes/
   12-experimental-search.md  counterexample hunts: one falsification, the rest survived
   13-deep-audits.md      line-by-line audits of recent papers
   14-swarm-batch.md      twenty concurrent audits, updated as they report
+  15-famous-problems.md  landmark conjectures rather than recent preprints
+  16-landmark-sweep.md   the sweep of named conjectures
+  17-pvsnp-lean-audit.md the `pvsnp-lean` formalisation, audited
+  18-swarm-round2.md     second swarm batch
+  19-hadamard-frontier.md / 20-hadamard-reductions.md  the Hadamard frontier
+  21-subexponential.md   factoring, DLP, lattices, partial key exposure
+  22-p-n-p-claim-audits.md  fourteen claims and three failure modes
+  23-model-degeneracy.md our own P/NP model was degenerate; the repair
 lean/
   PVNP/Basic.lean        languages, PolyTime, MemP, MemNP, Reduces, NP-hard/complete
   PVNP/Arith.lean        the length arithmetic behind closure of NP under reduction
   PVNP/Results.lean      the theorems
   PVNP/Ladner.lean       padding fragment: padded SAT ∈ P ⟹ SAT ∈ P; NP-hardness transfer
+  PVNP/Complexity.lean   explicit machine model, absorbing halts, P and NP
+  PVNP/PH.lean           Σ/Π hierarchy and the P = NP collapse
+  PVNP/CookLevin.lean    Cook–Levin fragment over the Tseitin encoding
+  PVNP/KarpLipton.lean   P/poly, the KL reduction, the isolated verification step
+  PVNP/Degeneracy.lean   the old model's collapse, machine-checked
   PVNP/Audit.lean        axiom audit
 ```
 
