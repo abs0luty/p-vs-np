@@ -229,3 +229,73 @@ limitation, not evidence of nonexistence. No T-set was found; no `H(7924)`, `H(9
 **Why this matters going forward.** Every "T(t)" target in this note is a T-matrix target,
 and the correct objective is the periodic one. Any further search should be run against
 `Σ_{s≠0}(Σ_i P_i(s))²`, not the aperiodic energy.
+
+## Counting profiles: two levels, and a number of mine corrected
+
+For T-matrices the row sums are **not** forced odd, because `{0,±1}` entries mean a row sum
+can have any parity. That splits the profile count into two levels, and I had conflated them.
+
+| level | condition | `t = 223` | `t = 669` |
+|---|---|---|---|
+| ternary (`{0,±1}` rows) | `Σ r_i² = t` | **9** | **23** |
+| `±1` rows | `Σ r_i² = 4t` | 18 | 43 |
+
+I verified all four counts by enumeration. **My earlier statement of "23 solutions" for
+`t = 223` was wrong** — 23 is the ternary count at `t = 669`, not at 223. The correct figure
+at 223 is 9, which an agent caught and I confirmed. Note 19's "43" is the `±1`-level count
+for order 2676, which is right.
+
+The nine ternary profiles at `t = 223` are `(1,1,5,14)`, `(1,1,10,11)`, `(1,2,7,13)`,
+`(2,5,5,13)`, `(2,7,7,11)`, `(3,3,3,14)`, `(3,3,6,13)`, `(5,6,9,9)`, `(5,7,7,10)`.
+
+## Cooper–Wallis composition: the transform-first variant fails
+
+An agent verified the composition order matters. The correct form is
+
+    Y_i = Σ_j T_j ⊗ W_{ij},  then the Goethals–Seidel array on the Y_i,
+
+giving `H(4tw)`. A "transform-first" variant — applying the Hadamard transform to the T-set
+before tensoring — produces a matrix that **fails** `HHᵀ = n·I`. This was checked
+numerically, so it is a convention fact, not an opinion.
+
+Verified exactly at the target shape: `T(37)·W(3) → H(444)`, `T(47)·W(3) → H(564)`,
+`T(107)·W(3) → H(1284)`, `T(209)·W(3) → H(2508)`, `T(107)·W(5) → H(2140)`, and
+`GS(T(t)) → H(4t)` for **83 of 83** archive T-sets with `t ≤ 300`. The pipeline is sound.
+
+**`T(223)` and the `6m+1` family.** The Xia–Xia–Seberry–Qin construction is now implemented
+and verified on **every prime case the paper tabulates**: `t = 7, 13, 19, 31, 37, 43, 61, 67,
+73, 79`, all satisfying `ΣQ_iQ_i⁻¹ = t` and giving exact `H(4t)`. That **beats the round-three
+attempt**, which failed at `m = 13` — so that failure was an implementation gap, not a
+construction limit, and the round-three note should not be read as evidence about the family.
+
+At `m = 37` (`t = 223`, with `223 = 14²+3·3²`), the count conditions are integral
+(`r = 35`, `|Y| = 39`, `λ = 15`, `μ = 21`) and **no arithmetic obstruction exists**. But the
+paper's explicit tables stop at `m ≤ 13` and the prime-power case is stated as a
+**conjecture**, so `m = 37` is neither reachable nor refutable from the published work — and
+a proof of impossibility would refute the paper's own conjecture.
+
+## The Legendre array needs a normalised pair — a convention subtlety, proved in Lean
+
+Formalising the Legendre route surfaced something the informal treatments gloss over. The
+Fletcher–Gysin–Seberry bordered array is Hadamard **only for a normalised pair**
+`Σa = Σb = 1`.
+
+The check: row 0 against the first core block gives `−2 + Σa + Σb`. I computed it —
+
+| `Σa` | `Σb` | value |
+|---|---|---|
+| +1 | +1 | **0** ✓ |
+| +1 | −1 | −2 |
+| −1 | +1 | −2 |
+| −1 | −1 | −4 |
+
+— so only the `(+1, +1)` case gives orthogonality. But the Legendre hypothesis only forces
+`Σa, Σb = ±1`, not `= +1`. The fix is to build the array from `(Σa)·a` and `(Σb)·b`: a
+global sign is invisible to the autocorrelation `P_x` and to the `±1` condition, and
+corresponds to negating rows and columns of `H`, which preserves Hadamardness.
+
+This is the precise sense in which a naive implementation "fails to verify" — not a bug, but
+an unstated normalisation. The formalisation proves `row_zero_orthogonal` under the
+normalised hypothesis, along with the entry condition, the sum identity
+`Σ_s P_x(s) = (Σ_j x_j)²`, and `Σa, Σb = ±1`. The full `AAᵀ = (2ℓ+2)·I` for every row is not
+yet proved; the remaining gap is case assembly across the block types, not a missing lemma.
