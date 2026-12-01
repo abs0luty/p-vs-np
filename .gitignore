@@ -122,3 +122,6 @@ avg_sens
 /mcsp_experiment/
 /ra_audit/
 /meta_audit/
+
+# stray data from the cut-off pequalnp audit
+/pequalnp_audit_data/
