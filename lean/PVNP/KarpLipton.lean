@@ -1,5 +1,7 @@
 /-
-A formal fragment of Karp–Lipton: `NP ⊆ P/poly ⟹ PH = Σ₂`.
+A formal fragment of Karp–Lipton.  The circuit-form hypothesis here is
+`NP ⊆ P/formula`, which implies `NP ⊆ P/poly`; the advice form below uses
+`P/poly` directly.
 
 The full theorem is out of reach of this machine model, because its proof needs
 three Turing-machine constructions that this development does not contain:
@@ -13,11 +15,14 @@ three Turing-machine constructions that this development does not contain:
 
 What this file *does* prove, with no `sorry` and no new `axiom`:
 
-1. `P/poly`, in the circuit-family form, over the `Circuit` syntax of
-   `PVNP.Tseitin` (`PPoly`).  Closure under complement, conjunction and
-   disjunction is proved unconditionally (`PPoly_compl`, `PPoly_and`,
-   `PPoly_or`), and the definition is instantiated by two explicit families
-   (`PPoly_firstBit`, `PPoly_allBits`), so it is not vacuous.
+1. Polynomial-size boolean **formulas**, over the fanout-free `Circuit` syntax
+   of `PVNP.Tseitin` (`PFormula`).  The syntax is a tree, so this is the
+   formula class, not P/poly: `PFormula ⊆ P/poly`, and the circuit-form
+   hypothesis below is the stronger `NP ⊆ P/formula`.  Closure under
+   complement, conjunction and disjunction is proved unconditionally
+   (`PFormula_compl`, `PFormula_and`, `PFormula_or`), and the definition is
+   instantiated by two explicit families (`PFormula_firstBit`,
+   `PFormula_allBits`), so it is not vacuous.
 
 2. `P/poly` in the advice form (`PAdvice`): a deterministic machine that reads
    the input on tape `0` and an advice string depending only on the input
@@ -25,19 +30,19 @@ What this file *does* prove, with no `sorry` and no new `axiom`:
    (`InP_subset_PAdvice`), and `PAdvice` is closed under complement
    (`PAdvice_compl`).
 
-3. The exact *definitional gap* that makes `NP ⊆ P/poly` hard to use
-   (`NP_subset_PPoly` vs `PH_eq_Sigma2` below):
-   * `NP ⊆ P/poly` gives `coNP ⊆ P/poly` (`NP_subset_PPoly_coNP`) by circuit
-     complement;
+3. The exact *definitional gap* that makes `NP ⊆ P/formula` hard to use
+   (`NP_subset_PFormula` vs `PH_eq_Sigma2` below):
+   * `NP ⊆ P/formula` gives `coNP ⊆ P/formula` (`NP_subset_PFormula_coNP`) by
+     formula complement;
    * `coNP ⊆ Σ₂` is unconditional in the hierarchy of `PVNP.PH`
      (`InCoNP_subset_Sigma2`);
-   * under `NP ⊆ P/poly`, every `Π₂` language acquires the intermediate form
+   * under `NP ⊆ P/formula`, every `Π₂` language acquires the intermediate form
      "a polynomial-bounded universal quantifier over a fixed polynomial-size
-     circuit family" (`pi2_universal_of_circuits`).  This is the reduction
+     formula family" (`pi2_universal_of_circuits`).  This is the reduction
      step KL's proof actually performs;
    * the only remaining step is the *verification* of a guessed family inside
      `Σ₂`; it is isolated as the hypothesis `KLVerification`, and the assembly
-     `NP ⊆ P/poly ∧ KLVerification ⟹ PH = Σ₂` is proved
+     `NP ⊆ P/formula ∧ KLVerification ⟹ PH = Σ₂` is proved
      (`karp_lipton_of_verification`).  That hypothesis is not an axiom: nothing
      is proved from it except through the explicit argument.
 
@@ -65,30 +70,39 @@ namespace PVNP
 
 open Tseitin
 
-/-! ## P/poly: polynomial-size circuit families -/
+/-! ## Polynomial-size formulas -/
 
-/-- `PPoly L`: `L` is decided, on inputs of each length `n`, by a circuit with at
-most `a * (n + 1) ^ d` gates that reads only input variables below `n + 1`.
+/-- `PFormula L`: `L` is decided, on inputs of each length `n`, by a `Circuit`
+with at most `a * (n + 1) ^ d` gates that reads only input variables below
+`n + 1`.
 
-A single circuit is fixed per length, and its gate count is bounded by one
+**This is the formula class, not P/poly.**  The `Circuit` syntax of
+`PVNP.Tseitin` is fanout-free: `and`/`or`/`not` take sub-*trees*, so a shared
+sub-circuit is duplicated in `numGates`.  Hence `PFormula L` says that `L` has
+polynomial-size formulas, and `PFormula ⊆ P/poly`.  The Karp–Lipton hypothesis
+stated with this predicate is therefore the stronger `NP ⊆ P/formula`; the
+implication to `PH = Σ₂` survives because `P/formula ⊆ P/poly`.  A faithful
+`P/poly` would need a DAG syntax with a fanout construction.
+
+A single `Circuit` is fixed per length, and its gate count is bounded by one
 polynomial in the length.  The input variable `n` is allowed because a circuit
 over an `n`-bit input may use the constant-false variable `n`. -/
-def PPoly (L : Language) : Prop :=
+def PFormula (L : Language) : Prop :=
   ∃ (a d : Nat), ∀ n : Nat, ∃ C : Circuit,
     C.numGates ≤ a * (n + 1) ^ d ∧
     (∀ i, Circuit.InpMember i C → i < n + 1) ∧
     ∀ x : BinStr, x.length = n → (L x ↔ Circuit.eval (bitOf x) C = true)
 
-/-- `P/poly` respects logical equivalence of languages. -/
-theorem PPoly_congr {L L' : Language} (h : ∀ x : BinStr, L x ↔ L' x) (hP : PPoly L) :
-    PPoly L' := by
+/-- `PFormula` respects logical equivalence of languages. -/
+theorem PFormula_congr {L L' : Language} (h : ∀ x : BinStr, L x ↔ L' x) (hP : PFormula L) :
+    PFormula L' := by
   obtain ⟨a, d, hF⟩ := hP
   refine ⟨a, d, fun n => ?_⟩
   obtain ⟨C, hg, hr, hc⟩ := hF n
   exact ⟨C, hg, hr, fun x hx => (h x).symm.trans (hc x hx)⟩
 
-/-- `P/poly` is closed under complement: add one NOT gate. -/
-theorem PPoly_compl {L : Language} (h : PPoly L) : PPoly (fun x => ¬ L x) := by
+/-- `PFormula` is closed under complement: add one NOT gate. -/
+theorem PFormula_compl {L : Language} (h : PFormula L) : PFormula (fun x => ¬ L x) := by
   obtain ⟨a, d, hF⟩ := h
   refine ⟨a + 1, d, fun n => ?_⟩
   obtain ⟨C, hg, hr, hc⟩ := hF n
@@ -123,9 +137,9 @@ theorem PPoly_compl {L : Language} (h : PPoly L) : PPoly (fun x => ¬ L x) := by
           rw [hv] at h'
           exact Bool.false_ne_true h'
 
-/-- `P/poly` is closed under conjunction: one AND gate over the two families. -/
-theorem PPoly_and {L₁ L₂ : Language} (h₁ : PPoly L₁) (h₂ : PPoly L₂) :
-    PPoly (fun x => L₁ x ∧ L₂ x) := by
+/-- `PFormula` is closed under conjunction: one AND gate over the two families. -/
+theorem PFormula_and {L₁ L₂ : Language} (h₁ : PFormula L₁) (h₂ : PFormula L₂) :
+    PFormula (fun x => L₁ x ∧ L₂ x) := by
   obtain ⟨a₁, d₁, hF₁⟩ := h₁
   obtain ⟨a₂, d₂, hF₂⟩ := h₂
   refine ⟨a₁ + a₂ + 1, d₁ + d₂, fun n => ?_⟩
@@ -178,9 +192,9 @@ theorem PPoly_and {L₁ L₂ : Language} (h₁ : PPoly L₁) (h₂ : PPoly L₂)
       rw [Bool.and_eq_true_iff] at hboth
       exact ⟨h1.mpr hboth.1, h2.mpr hboth.2⟩
 
-/-- `P/poly` is closed under disjunction: one OR gate over the two families. -/
-theorem PPoly_or {L₁ L₂ : Language} (h₁ : PPoly L₁) (h₂ : PPoly L₂) :
-    PPoly (fun x => L₁ x ∨ L₂ x) := by
+/-- `PFormula` is closed under disjunction: one OR gate over the two families. -/
+theorem PFormula_or {L₁ L₂ : Language} (h₁ : PFormula L₁) (h₂ : PFormula L₂) :
+    PFormula (fun x => L₁ x ∨ L₂ x) := by
   obtain ⟨a₁, d₁, hF₁⟩ := h₁
   obtain ⟨a₂, d₂, hF₂⟩ := h₂
   refine ⟨a₁ + a₂ + 1, d₁ + d₂, fun n => ?_⟩
@@ -241,7 +255,7 @@ theorem PPoly_or {L₁ L₂ : Language} (h₁ : PPoly L₁) (h₂ : PPoly L₂) 
 def FirstBit (x : BinStr) : Prop := bitOf x 0 = true
 
 /-- One input gate decides `FirstBit` at every length. -/
-theorem PPoly_firstBit : PPoly FirstBit := by
+theorem PFormula_firstBit : PFormula FirstBit := by
   refine ⟨1, 0, fun n => ?_⟩
   refine ⟨.inp 0, ?_, ?_, ?_⟩
   · simp [Circuit.numGates]
@@ -306,8 +320,8 @@ theorem andAll_eval_true (x : BinStr) (n : Nat) :
 /-- "Every bit of the input is `true`." -/
 def AllBits (x : BinStr) : Prop := ∀ i, i < x.length → bitOf x i = true
 
-/-- `AllBits` is in `P/poly`, by the `n + 2`-gate family `andAll n`. -/
-theorem PPoly_allBits : PPoly AllBits := by
+/-- `AllBits` is in `PFormula`, by the `n + 2`-gate family `andAll n`. -/
+theorem PFormula_allBits : PFormula AllBits := by
   refine ⟨2, 1, fun n => ?_⟩
   refine ⟨andAll n, ?_, ?_, ?_⟩
   · rw [andAll_numGates, Nat.pow_one]
@@ -423,18 +437,19 @@ theorem PAdvice_compl {L : Language} (h : PAdvice L) : PAdvice (fun x => ¬ L x)
 
 /-! ## Karp–Lipton: hypothesis, conclusion, and the isolation of the gap -/
 
-/-- Karp–Lipton's hypothesis: every language in `NP` has polynomial-size
-circuits. -/
-def NP_subset_PPoly : Prop := ∀ L : Language, InNP L → PPoly L
+/-- Karp–Lipton's hypothesis in formula form: every language in `NP` has
+polynomial-size formulas.  This implies `NP ⊆ P/poly`, so the implication below
+is a specialization of Karp–Lipton, not a weakening of its conclusion. -/
+def NP_subset_PFormula : Prop := ∀ L : Language, InNP L → PFormula L
 
 /-- Karp–Lipton's conclusion: the second level collapses, `Π₂ ⊆ Σ₂`. -/
 def PH_eq_Sigma2 : Prop := ∀ L : Language, Pi 2 L → Sigma 2 L
 
 /-- Under `NP ⊆ P/poly`, `coNP ⊆ P/poly`: complement the circuit family. -/
-theorem NP_subset_PPoly_coNP (h : NP_subset_PPoly) {L : Language} (hL : InCoNP L) :
-    PPoly L :=
-  PPoly_congr (fun _ => ⟨fun hnn => Classical.byContradiction hnn, fun hL hnn => hnn hL⟩)
-    (PPoly_compl (h (fun x => ¬ L x) hL))
+theorem NP_subset_PFormula_coNP (h : NP_subset_PFormula) {L : Language} (hL : InCoNP L) :
+    PFormula L :=
+  PFormula_congr (fun _ => ⟨fun hnn => Classical.byContradiction hnn, fun hL hnn => hnn hL⟩)
+    (PFormula_compl (h (fun x => ¬ L x) hL))
 
 /-- `coNP ⊆ Σ₂`, unconditionally: `Π₁ = coNP` sits in `Σ₂` with the existential
 witness empty. -/
@@ -461,7 +476,7 @@ polynomial-size circuit family: for `|w|` up to the `Π₂` bound, the answer on
 
 This is fully proved.  What remains for `Π₂ ⊆ Σ₂` is to *guess and verify* the
 family inside `Σ₂` (`KLVerification` below). -/
-theorem pi2_universal_of_circuits (h : NP_subset_PPoly) {L : Language} (hL : Pi 2 L) :
+theorem pi2_universal_of_circuits (h : NP_subset_PFormula) {L : Language} (hL : Pi 2 L) :
     ∃ (a d c D : Nat) (Cfam : Nat → Circuit),
       (∀ m, (Cfam m).numGates ≤ a * (m + 1) ^ d ∧
         ∀ i, Circuit.InpMember i (Cfam m) → i < m + 1) ∧
@@ -523,7 +538,7 @@ def KLVerification : Prop :=
 
 /-- **Karp–Lipton, assembled.**  `NP ⊆ P/poly` together with the isolated
 verification step yields `PH = Σ₂` (`Π₂ ⊆ Σ₂`). -/
-theorem karp_lipton_of_verification (hV : KLVerification) (h : NP_subset_PPoly) :
+theorem karp_lipton_of_verification (hV : KLVerification) (h : NP_subset_PFormula) :
     PH_eq_Sigma2 :=
   fun L hL => hV L (pi2_universal_of_circuits h hL)
 
@@ -574,14 +589,14 @@ theorem InPHorizon.subset_InP {L : Language} (h : InPHorizon L) : InP L := by
 
 /-! ## Axiom footprints -/
 
-#print axioms PPoly_compl
-#print axioms PPoly_and
-#print axioms PPoly_or
-#print axioms PPoly_firstBit
-#print axioms PPoly_allBits
+#print axioms PFormula_compl
+#print axioms PFormula_and
+#print axioms PFormula_or
+#print axioms PFormula_firstBit
+#print axioms PFormula_allBits
 #print axioms InP_subset_PAdvice
 #print axioms PAdvice_compl
-#print axioms NP_subset_PPoly_coNP
+#print axioms NP_subset_PFormula_coNP
 #print axioms InCoNP_subset_Sigma2
 #print axioms pi2_universal_of_circuits
 #print axioms karp_lipton_of_verification

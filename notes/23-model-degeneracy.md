@@ -53,8 +53,8 @@ answer is `true` and `t = 1` when it is `false`, both within the constant bound
 | `InPWeak_all` | `∀ L : Language, InPWeak L` |
 | `PolyTime2Weak_all` | `∀ V, PolyTime2Weak V` |
 | `InNPWeak_all` | `∀ L : Language, InNPWeak L` |
-| `InPWeak_subset_PPoly_iff_all` | `(∀ L, InPWeak L → PPoly L) ↔ ∀ L, PPoly L` |
-| `NPWeak_subset_PPoly_iff_all` | `(∀ L, InNPWeak L → PPoly L) ↔ ∀ L, PPoly L` |
+| `InPWeak_subset_PFormula_iff_all` | `(∀ L, InPWeak L → PFormula L) ↔ ∀ L, PFormula L` |
+| `NPWeak_subset_PFormula_iff_all` | `(∀ L, InNPWeak L → PFormula L) ↔ ∀ L, PFormula L` |
 
 `PolyTimeWeakK` is the original predicate verbatim, retained for the record.
 

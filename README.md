@@ -47,7 +47,8 @@ On that model:
 * `PVNP/CookLevin.lean` builds a circuit-verifier interface over the Tseitin
   encoding and proves the reduction of an `NP` language to CNF satisfiability,
   conditional on the isolated machine→circuit obligation `MachineToCircuit`.
-* `PVNP/KarpLipton.lean` defines `PPoly` (circuit families) and `PAdvice`
+* `PVNP/KarpLipton.lean` defines `PFormula` (polynomial-size formulas over the
+  fanout-free `Circuit` syntax — a subset of P/poly) and `PAdvice`
   (polynomial advice), proves their closure properties and `P ⊆ P/poly` in
   advice form, and reduces `Π₂` to a polynomial-bounded universal quantifier
   over a circuit family under `NP ⊆ P/poly`, isolating the remaining
@@ -150,6 +151,7 @@ lean/
   PVNP/Complexity.lean   explicit machine model, absorbing halts, P and NP
   PVNP/PH.lean           Σ/Π hierarchy and the P = NP collapse
   PVNP/CookLevin.lean    Cook–Levin fragment over the Tseitin encoding
+  PVNP/MCSP.lean         Minimum Circuit Size Problem: definition and basic bounds
   PVNP/KarpLipton.lean   P/poly, the KL reduction, the isolated verification step
   PVNP/Degeneracy.lean   the old model's collapse, machine-checked
   PVNP/Tableau.lean      the Cook–Levin tableau: full satisfiability/acceptance equivalence

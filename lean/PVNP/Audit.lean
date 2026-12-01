@@ -127,14 +127,14 @@ import PVNP
 -- Karp–Lipton fragment (PVNP/KarpLipton.lean): P/poly in circuit and advice
 -- form, the Σ₂/Π₂ vocabulary, the reduction under NP ⊆ P/poly, the isolated
 -- verification step, and the fixed-horizon normal form `PolyTimeHorizon`.
-#print axioms PVNP.PPoly_compl
-#print axioms PVNP.PPoly_and
-#print axioms PVNP.PPoly_or
-#print axioms PVNP.PPoly_firstBit
-#print axioms PVNP.PPoly_allBits
+#print axioms PVNP.PFormula_compl
+#print axioms PVNP.PFormula_and
+#print axioms PVNP.PFormula_or
+#print axioms PVNP.PFormula_firstBit
+#print axioms PVNP.PFormula_allBits
 #print axioms PVNP.InP_subset_PAdvice
 #print axioms PVNP.PAdvice_compl
-#print axioms PVNP.NP_subset_PPoly_coNP
+#print axioms PVNP.NP_subset_PFormula_coNP
 #print axioms PVNP.InCoNP_subset_Sigma2
 #print axioms PVNP.pi2_universal_of_circuits
 #print axioms PVNP.karp_lipton_of_verification
@@ -155,5 +155,5 @@ import PVNP
 #print axioms PVNP.InPWeak_all
 #print axioms PVNP.PolyTime2Weak_all
 #print axioms PVNP.InNPWeak_all
-#print axioms PVNP.InPWeak_subset_PPoly_iff_all
-#print axioms PVNP.NPWeak_subset_PPoly_iff_all
+#print axioms PVNP.InPWeak_subset_PFormula_iff_all
+#print axioms PVNP.NPWeak_subset_PFormula_iff_all

@@ -258,3 +258,99 @@ arXiv cs.CC recent (89 entries over the window; 2 Dec not yet announced at 23:09
 searches for "P = NP", "P versus NP", "P vs NP"; the Zenodo API and each record's PDF/Lean files;
 Hexagon; viXra `all` and `dsalg`; GitHub repository search; `pequalnp.com` feed, papers and board.
 The Islam Lean files were read, not kernel-checked.
+
+## Range avoidance and the 2026 lower-bound technique
+
+**Ren–Williams** (ECCC TR26-118; arXiv:2607.09963, 10 Jul 2026). Theorem 1.1: there is
+`f ∈ E^{prMA}/1` requiring circuits of size `Ω(2ⁿ/n)`; the same for `smart-E^{prMA}/1`. `prMA` is a
+promise-MA oracle (non-interactive, polynomial witness and randomness, perfect completeness,
+soundness 1/2), `/1` is one advice bit. Theorem 1.2 is the algorithmic form: for every `d` there is
+a deterministic polynomial-time `A` with a `prMA` oracle and one advice bit that, for infinitely many
+`n`, given any size-`n^d` circuit `C`, outputs `y ∉ Range(C)` and is smart. The lower bound is
+existential and the algorithm is infinitely-often; the paper does not spell out whether Theorem 1.1
+is almost-everywhere.
+
+This is **not a new size bound**: Chen–Hirahara–Ren (STOC 2024) already had `Σ₂E` and `S₂E/1` at
+`2ⁿ/n` infinitely often; Li (STOC 2024) removed the advice for `S₂E` almost everywhere; Chen–Li–Liang
+got `AMEXP/2^{n^ε}`. Ren–Williams moves the class to Merlin–Arthur with a promise-MA oracle and one
+advice bit, using smart queries.
+
+**Jeřábek–Korten is an attribution, not a joint paper.** Jeřábek (APAL 129 (2004) 1–37) proved the
+reduction in bounded arithmetic; Korten (FOCS 2021) translated it. Exact form:
+`Avoid ∈ FP^NP iff E^NP ⊄ i.o.-SIZE[2^{o(n)}]`. For a class `C` containing `AC⁰` (Huang–Li–Zhong,
+ITCS 2026): for every `ε > 0`, `C-Avoid[n, n^{1+ε}] ∈ FP^NP` iff `E^NP ⊄ i.o.-C-SIZE[2^{o(n)}]`.
+Mechanism: a GGM tree composes `C`; outputs have low `C`-complexity; an NP oracle extracts a
+non-output. Hypotheses: `C ⊇ AC⁰`, stretch `n → n+1`, lower bound is infinitely-often and for
+`E^NP`.
+
+**Ghentiyala–Li–Stephens-Davidowitz** (ECCC TR25-210, STOC 2026). Every decision problem efficiently
+reducible to `Avoid` lies in `AM ∩ coAM`; formally `prBPP^Avoid ⊆ prAM ∩ prcoAM`, even for promise
+problems and randomized adaptive reductions (v2 replaced an incorrect proof). Hence if `Avoid` were
+NP-hard, `NP ⊆ AM ∩ coAM` and PH collapses. It does not unconditionally prove `Avoid ∉ NP`; `Avoid`
+is a search problem, so the shorthand needs care. It also gives a randomized reduction from `Avoid`
+to TFNP succeeding with probability `1 − 1/poly`.
+
+**PCP.** Ren–Williams use the PCP theorem so that the raw witness is encoded as a prefix of the PCP;
+reconstruction is prefix-by-prefix, lands in `FP^{prMA}`, and makes only smart queries. That is what
+lets the oracle be `prMA` rather than something stronger.
+
+**Formalisation scoping.** Our `Circuit` syntax is fanout-free — a formula — so `SIZE[2ⁿ/n]` in the
+published results (general fanout circuits) is not faithfully expressible without a DAG constructor.
+`Avoid` itself is definable: add `evalFin`, `CircuitVec := Fin m → Circuit`, `Range`, `AvoidSol`, and
+the counting lemma (`m > n` forces some `y` outside the range). The missing infrastructure is oracle
+machines, `E`/`E^NP`/`FP^NP`, advice, `AM`/`prMA`, and `i.o.`/`a.e.`. Ordered landings: (1) the
+finite `Avoid` definitions and the counting lemma; (2) `HasCircuitSize`, `InSIZE`, `Eventually`,
+`InfinitelyOften`, `RequiresSize`; (3) abstract `InE`, `InENP`, `AvoidInFPNP`, `InAM`, `InCoAM`,
+`InEprMA1` and the statements `JKStatement`, `RWStatement` (statable, unproved); (4) the GGM tree and
+the Jeřábek–Korten reduction lemma; (5) oracle/advice/prMA infrastructure; (6) proofs. For merely
+stating the theorems, only (5) is missing. The real obstruction for Ren–Williams is the PCP theorem;
+the JK reduction is the most tractable piece.
+
+## Correction: our circuit class is formulas, not P/poly
+
+The same audit found that `PVNP/Tseitin.lean`'s `Circuit` is fanout-free: `and`/`or`/`not` take
+sub-*trees*, so shared sub-circuits are duplicated in `numGates`. The predicate formerly called
+`PPoly` was therefore polynomial-size **formulas**, not P/poly.
+
+This has been fixed: the predicate and its theorems are renamed `PFormula`, the docstrings state that
+`PFormula ⊆ P/poly`, and the Karp–Lipton hypothesis in that module is now labelled as the stronger
+`NP ⊆ P/formula`. The implication to `PH = Σ₂` survives because `P/formula ⊆ P/poly`. A faithful
+`P/poly` needs a DAG syntax with a fanout construction, which the development does not yet have.
+
+## MCSP in Lean: the definitional core
+
+`PVNP/MCSP.lean` (184 lines) defines the Minimum Circuit Size Problem over the fanout-free syntax:
+
+```
+def MCSP (n s : Nat) (tt : BinStr) : Prop :=
+  ∃ C : Circuit, C.numGates ≤ s ∧
+    (∀ i, Circuit.InpMember i C → i < n) ∧
+    ∀ σ : Nat → Bool, Circuit.eval σ C = bitOf tt (numOf n σ)
+```
+
+with `numOf` lemmas, monotonicity in `s` (`mcsp_mono`), the zero-input fact (`mcsp_zero_false`), and
+the lookup upper bound `MCSP n (6 * 2^n) tt` for `n > 0` (`mcsp_lookup_upper`). Build green, no
+`sorry`, no `axiom`.
+
+Not in the file: a circuit codec, the witness form, and a proof that `MCSP ∈ NP`. The last needs an
+explicit `Machine 2` circuit evaluator — the same obligation as `MachineToCircuit` in the Cook–Levin
+file. The agent that started this module was cut off mid-work; the header was trimmed to what
+compiles rather than left aspirational.
+
+## Meta-complexity claims: all conditional
+
+| claim | assumptions | conclusion | status |
+|---|---|---|---|
+| Goldberg–Juvekar–Kabanets, ECCC TR26-091 (Jun 2026) | subexp-secure iO; no infinitely-often subexp-optimal proof system | subexp-gap implicit MCSP and Total-Learn are NP-hard under randomized poly-time *half-Levin* reductions; poly-gap versions provably not NP-hard under subexp-time Levin reductions | conditional, non-constructive |
+| Hirahara–Ilango, FOCS 2025 | subexp-secure NIWI for SAT; coNP needs subexp-size nondeterministic circuits a.e.; `P^{NP/poly}` needs `Ω(2ⁿ/n)`-size circuits a.e. | constant-gap MCSP NP-hard under deterministic quasipoly-time nonadaptive Turing reductions | conditional |
+| Ilango, SICOMP 55(3) 2026 | random-oracle model | whp `P/poly` many-one reduction SAT → `MCSP^O`; hash instantiation gives candidate unrelativized reductions | model-relative, candidates only |
+| Austrin–Risse, arXiv:2311.12994 | none | SoS degree `Ω(s^{1−ε})` to certify "no size-`s` circuit"; no low-degree SoS proof of `NP ⊄ P/poly` | unconditional, SoS-specific |
+
+**Status of MCSP.** Under standard definitions, `MCSP ∈ NP` (the circuit is the witness), base
+NP-hardness is open, it is `SZK`-hard under `≤BPP_T`, and restricted variants (DNF-MCSP/MCSP*) are
+unconditionally NP-hard. No standard assumption is known under which base MCSP is NP-complete.
+
+The failure-mode check: GJK26's assumptions jointly imply `NP ⊄ io-SIZE[2^{n^{o(1)}}]` and PKE;
+HI25's assumptions are near-maximum circuit lower bounds of the kind at issue. So the
+"conclusion-as-hypothesis" reading is not a defect of the papers — they say they are conditional —
+but it does mean none of them is a step toward an unconditional separation.

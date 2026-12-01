@@ -166,15 +166,15 @@ theorem InNPWeak_all (L : Language) : InNPWeak L := by
   · rintro ⟨w, hw, hV⟩
     simpa using hV
 
-/-- Under the weak predicate, the literal inclusion `P ⊆ P/poly` says only that
-every language has polynomial-size circuits. -/
-theorem InPWeak_subset_PPoly_iff_all :
-    (∀ L : Language, InPWeak L → PPoly L) ↔ ∀ L : Language, PPoly L :=
+/-- Under the weak predicate, the literal inclusion `P ⊆ P/formula` says only that
+every language has polynomial-size formulas. -/
+theorem InPWeak_subset_PFormula_iff_all :
+    (∀ L : Language, InPWeak L → PFormula L) ↔ ∀ L : Language, PFormula L :=
   ⟨fun h L => h L (InPWeak_all L), fun h L _ => h L⟩
 
 /-- The weak form of Karp–Lipton's hypothesis degenerates to the same statement. -/
-theorem NPWeak_subset_PPoly_iff_all :
-    (∀ L : Language, InNPWeak L → PPoly L) ↔ ∀ L : Language, PPoly L :=
+theorem NPWeak_subset_PFormula_iff_all :
+    (∀ L : Language, InNPWeak L → PFormula L) ↔ ∀ L : Language, PFormula L :=
   ⟨fun h L => h L (InNPWeak_all L), fun h L _ => h L⟩
 
 /-! ## Axiom footprints -/
@@ -185,7 +185,7 @@ theorem NPWeak_subset_PPoly_iff_all :
 #print axioms InPWeak_all
 #print axioms PolyTime2Weak_all
 #print axioms InNPWeak_all
-#print axioms InPWeak_subset_PPoly_iff_all
-#print axioms NPWeak_subset_PPoly_iff_all
+#print axioms InPWeak_subset_PFormula_iff_all
+#print axioms NPWeak_subset_PFormula_iff_all
 
 end PVNP
