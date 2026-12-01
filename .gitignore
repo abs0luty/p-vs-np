@@ -116,3 +116,9 @@ avg_sens
 /pequalnp_audit/
 /pvsnp_lean_audit2/
 /conj_audit/
+
+# round-nine agent working directories (MCSP, range avoidance, meta-complexity)
+/mcsp_lean/
+/mcsp_experiment/
+/ra_audit/
+/meta_audit/
