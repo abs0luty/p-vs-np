@@ -367,3 +367,54 @@ the two models requires `p ≈ 2×10^22` for DL and `n ≈ 10^59` for QS.
 confirm the algorithms work and are vastly better than brute force; they cannot distinguish
 `L[1/2]` from `L[1/3]` at reachable sizes. That is a much more useful statement than a fitted
 line presented as confirmation, and it is the standard the rest of this note should be held to.
+
+---
+
+## A defect found in a published paper: Discrete log lifting
+
+Six 2023–2026 papers were checked. Five compose or are independently corroborated. One contains
+two claim-level defects, and the first has an explicit counterexample.
+
+### Viglietta–Kachi, *Efficient Lifting of Discrete Logarithms Modulo Prime Powers* (arXiv:2505.07434v2)
+
+**Defect 1: the abstract claims something false.** It says the algorithm "efficiently lifts
+[solutions] to a solution modulo `p^k` … for any fixed `k ≥ 1`" — unconditionally. But Theorem 4
+promises only "`x ≥ 0` such that `a^x ≡ b (mod p^k)` **or `None` if no such `x` exists**."
+
+A lift need not exist. **Explicit counterexample, verified here:**
+
+> `p = 3`, `a = 8`, `b = 2`, `k = 2`, `x = 1`.
+> `8^1 ≡ 2 (mod 3)` ✓ — the hypothesis holds.
+> But `8^x mod 9 ∈ {1, 8}` for every `x`: the powers cycle `8, 1, 8, 1, …` and **never equal 2**.
+
+So the algorithm correctly returns `None`, and the abstract's unconditional "lifts it" is false.
+**The theorem is fine; the abstract omits the failure case.** That is the mildest possible defect
+and still a real one — a reader taking the abstract at face value would believe a false statement.
+
+**Defect 2: an invalid inference for the "factor of 8" claim.** §4 derives the ratio
+`4M(2k−1)/M(k)` and then argues: "Since `M(n)` is super-linear … Bach's algorithm should take at
+least 8 times longer." But super-linearity gives `M(2k) > 2M(k)`, **not** `M(2k−1) ≥ 2M(k)`.
+
+I checked: at `k = 1` the ratio is exactly `4M(1)/M(1) = 4`, and the abstract's "for any fixed
+`k ≥ 1`" therefore fails at `k = 1` **by the paper's own formula**. For `M(n) = n^{1+ε}` and
+`k = 2` the ratio is `4·1.5^{1+ε} < 8` whenever `ε < 0.71`. The `≥ 8` conclusion does hold for
+`k ≥ 2` with `M = n log n`, but not from the stated hypothesis.
+
+### The five that check out
+
+| paper | claim | verdict |
+|---|---|---|
+| Umans–Wang (arXiv:2511.10851) | conditional exponent `1/5 → 1/6` | composes: `α≥1−2β` with `α=β=1/3` gives `1/6` |
+| Lido (arXiv:2206.10327v2) | quasi-poly DLP small characteristic | composes: `q^{O(log n')} ≤ (log #K)^{O(log log #K)}` |
+| Robinson (arXiv:2212.04999v3) | 512-bit `F_{p⁴}` record | corroborated by Guillevic's survey and Al Aswad–Pierrot–Thomé |
+| Januszewski–Heinrichs (arXiv:2610.07126) | RSA-155 by GPU SIQS, QS record | 150→155 digits gives 2.31×, matching `L[1/2]`'s predicted 2.39× |
+| Hittmeir (arXiv:2611.06427) | square-root speedup, small `q−p` | composes: `C² < C` gives at least a square-root gain |
+
+Two could not be checked: a CRYPTO 2026 ePrint was blocked by Cloudflare, and a
+*Designs, Codes and Cryptography* paper is paywalled. No defect is claimed for either.
+
+**The value of this section is the base rate it establishes.** Six papers, one with a real
+(if mild) defect and precise counterexample, five clean. That is roughly the hit rate these notes
+have found throughout — and it is higher than for the P vs NP claims, which is what you would
+expect, since these are technical papers by working cryptographers rather than resolutions of
+famous open problems.
