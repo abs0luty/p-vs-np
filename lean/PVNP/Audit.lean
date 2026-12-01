@@ -66,3 +66,17 @@ import PVNP
 #print axioms PVNP.not_isAbelianSquare_of_countA_one
 #print axioms PVNP.countA_bab
 #print axioms PVNP.isAbelianSquare_factor_of_bab_is_all_b
+
+-- Williamson array: symmetry + pairwise commutativity + AAᵀ+BBᵀ+CCᵀ+DDᵀ = 4m·I
+-- give a Hadamard matrix of order 4m. Circulant structure is not used.
+#print axioms Williamson.mul_tr_eq_of_symm_comm
+#print axioms Williamson.block_hadamard
+#print axioms Williamson.Hblk_isUnit
+#print axioms Williamson.williamson_hadamard
+
+-- Legendre pairs: autocorrelation, the sum identity, and the +/-1 consequence
+#print axioms Legendre.autocorrNat_sum
+#print axioms Legendre.autocorrNat_zero
+#print axioms Legendre.sum_sq_of_legendre
+#print axioms Legendre.seqSum_sq_eq_one
+#print axioms Legendre.seqSum_eq_one_or_neg_one

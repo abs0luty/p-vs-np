@@ -48,4 +48,94 @@ are built entirely on top of it.
 
 ---
 
-*(Further sections appended as the round's agents report.)*
+## The reduction table is complete — and one agent's shortcut is wrong
+
+**Correction first, because it matters.** One agent reported that the round's premise was
+out of date, claiming `4676` and the rest were "already closed by `H(4t) ⊗ H(7/11/13)`",
+since `H(668)`, `H(716)`, `H(892)` are known. **That is wrong twice over**, and I tested it:
+
+- `H(7)` cannot exist. Hadamard orders are `1`, `2`, or `≡ 0 (mod 4)`; 7 is none of these.
+  So the Kronecker product is not merely unknown, it is undefined.
+- Knowing `H(668)` does **not** give `T(167)`. The implication runs one way: a T-sequence of
+  length 167 *would* construct `H(668)`. The converse fails, and `T(167)` is a strictly
+  stronger object.
+
+I also tested whether block inflation `M[(i,a),(j,b)] = H[i][j]·X_{i mod 4}[a][b]` could
+rescue it, using `H(8)` and a verified `W(3)` to predict `H(24)`. Result: the diagonal of
+`MMᵀ` is exactly 24 as required, but the off-diagonal blocks do not vanish — the
+construction fails. The obstruction is that the failure-free version would need
+`X_i X_iᵀ = w·I` for each block, i.e. each `X_i` a Hadamard matrix of order `w`, which for
+`w = 7` is impossible.
+
+So the round's premise stands: `4676` needs `T(167)`, and `T(167)` is not known.
+
+**The complete table.** An agent extracted all 102 Williamson quadruples from the archive's
+*data* (not its prose), verified every one, and redid the reduction for all 79 orders. The
+result: **no archive `W(w)` greater than 13 divides any open `n/4`**, so the full table adds
+nothing beyond the `w ≤ 34` analysis. The reduction is:
+
+| `t` | closes | `w` |
+|---|---|---|
+| **167** | 4676, 8684 | 7, 13 |
+| **179** | 7876, 9308 | 11, 13 |
+| **191** | 6876 | 9 |
+| **223** | 2676, 4460 | 3, 5 |
+| **419** | 5028, 8380 | 3, 5 |
+| **443** | 8860 | 5 |
+| **479** | 5748 | 3 |
+| **491** | 5892 | 3 |
+| **571** | 6852 | 3 |
+| **643** | 7716 | 3 |
+| **719** | 2876, 5752 | 1, 2 |
+| 283, 347, 359 | 7924, 9716, 7180 | 7, 7, 5 |
+
+**Five objects each close two orders** — `T(167)`, `T(179)`, `T(223)`, `T(419)`, `T(719)`,
+and none closes three. The remaining **61 orders have `n/4` prime** and admit no reduction
+at all: no construction in this family reaches them, and each needs a direct object at
+scale `m = n/4`.
+
+## T(167), T(179), T(191), T(223) are all genuinely unknown
+
+**And the folklore I was repeating is wrong.** I have been stating that T-sequences are
+known "for all odd `n < 200` except 67 and primes above 71." Two agents independently flag
+this as a garbled rendering. The actual record:
+
+- Koukouvinos–Seberry (1991) settled `{odd t ≤ 59} ∪ {composite 63 ≤ s ≤ 199, s ≠ 183}` —
+  excluding **all** primes from 63 to 199, not just those above 71.
+- Đoković (2010, arXiv:1008.2043) then built further lengths, and the verified range is now
+  **all `t ≤ 100` except possibly `t = 97`**.
+- Beyond 100, only the listed families are established.
+
+So `167, 179, 191, 223` are all primes above 100, outside every verified construction.
+The T-sequence conjecture would imply them, but implication by an open conjecture is not
+knowledge. Structured routes were checked individually and all fail: Golay needs
+`g = 2^a10^b26^c` and 83, 89, 95, 111 are not; base sequences are known only to `n ≤ 43`
+(need 83, 89, 95, 111); Turyn-type is known only for even `n ≤ 46` (need 56, 60, 64); and
+the `6m+1` family of Xia–Xia–Seberry–Qin has explicit sequences only to `m ≤ 13`.
+
+## The Paley near-miss is a dead end, and now provably so
+
+Round three noted that the Paley set at 599 is off by exactly 4. An agent determined *why*,
+and the answer closes the route.
+
+**The defect of 4 is the row-sum deficit, not a separate phenomenon.** Parseval gives
+`Σ_t |λ_i|² = p²`, so "`Σ|λ_i|² = 4p` at every non-trivial character" is *equivalent* to
+`Σ r_i² = 4p`. The mean excess over the 598 characters is `(4p − Σr_i²)/(p−1)`, which is
+`4` exactly when `Σr_i² = 4`. So the uniform 4 and the row-sum shortfall cannot be fixed
+independently — fixing one fixes the other.
+
+**Paley is a strict local optimum.** For a pair flip `{j, −j}` the exact defect change is
+
+    Σ_{t≠0} Δ_t² = 32p(p−1) = 11,462,464,
+
+**independent of `j`**. So every one of the 299 possible pair flips raises the defect by the
+same amount; there is no improving single move. The `a₀` flip is an exact flat direction.
+
+Consequently simulated annealing from Paley cannot descend: it returns `D` unchanged, while
+annealing from random bottoms out at `D ≈ 2.2–2.5×10⁷` — still 4× worse than Paley's
+`5.73×10⁶`. **Paley is the best point in the basin, and it is not on a path to a solution.**
+
+One further sharpening: the Paley sequence is **antisymmetric** (`a_{−j} = −a_j`), not
+symmetric, so it is not even the right shape for a Williamson row — symmetrising it destroys
+the property entirely (`|λ|²` spreads over 0.02–3247). The near-miss was an artefact of
+comparing the right number in the wrong symmetry class.
