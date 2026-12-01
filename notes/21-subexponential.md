@@ -520,3 +520,117 @@ auxiliary and constant-dimensional — its subexponential work is relation colle
 reduction. Gao et al. (2025/2026) sharpen deterministic balanced-semiprime factoring to
 `O(N^{1/5} log^{13/5} N / (log log N)^{3/5})` via a rank-3 Coppersmith lattice — **still
 exponential, far above NFS**. And SVP stays exponential: `2^{1.669n+o(n)}` classical.
+
+## Quasi-polynomial DLP in small characteristic: implemented down to a working descent
+
+The BGJT/Joux algorithm is the one place where a *sub-polynomial-in-`L(ε)`* algorithm exists for a
+problem this note tracks, so it is worth separating what is proved from what is assumed.
+
+**The algorithm.** Write `K = F_{p^n} = F_{q^k}[x]/(I)` with `q = p^η` and `k ≈ q`, where `I` is an
+irreducible factor of `h₁(x^q)x − h₀(x^q)` with `deg h₀, h₁ ≤ 2`.  Then `x^q ≡ h₀(x)/h₁(x)` is a
+low-degree Frobenius (Kummer case `x^q = cx`, or `μ^a x^b`).  The factor base is `h₁` together with
+all linears `x + θ`, `θ ∈ F_{q^k}`.
+
+From `∏_{ν∈F_q}(X − ν) = X^q − X` and a Möbius change `X ↦ (αX+β)/(γX+δ)`,
+
+```
+(γX+δ) ∏_{ν∈F_q} ((αX+β) − ν(γX+δ))  =  (αX+β)^q (γX+δ) − (αX+β)(γX+δ)^q .
+```
+
+With `X = x` and `x^q = h₀/h₁`, the left side is `q+1` linear factors and the right side has degree
+`≤ 2`.  If the right side splits over `F_{q^k}`, logs mod `p^n − 1` give one sparse linear equation
+in the factor-base logs; `~q` relations plus `log_g(g) = 1` determine the system.  Descent
+substitutes `X ↦ h` for a target of degree `D`: the factors `h + τ` are the unknowns, each Möbius
+matrix gives a sparse equation, and `log h` is written in terms of logs of lower-degree elements,
+halving `D` per level.
+
+**Small characteristic is essential.**  One needs `q = p^η` with `q ≈ n` and `x^q` of degree `≤ 2`,
+i.e. `p^η ≡ O(1) mod n`.  Since `q ≥ p`, large `p` forces `q` large and the cost
+`(max(q,k))^{O(log k)} = exp(O(log q log n))` blows up.  Mechanically, `x^p` has degree `~p`, so
+the right side above has degree `~p` and splitting collapses to ordinary smoothness.  Fixing `p`
+gives quasi-polynomial time; `p = L(α)` gives only `L(α + o(1))`.
+
+**The complexity, honestly.**  BGJT (Barbulescu–Gaudry–Joux–Thomé, EUROCRYPT 2014; eprint
+2013/400 — Kleinjung is in GKZ, not BGJT) prove heuristically `(max(q,k))^{O(log k)}` for `k ≤ q+δ`
+*with a trap-free low-degree representation*.  For fixed `p = L(0)` this is
+`exp(O((log log p^n)²))`, i.e. `n^{O(log n)}` in the bit size — below every `L(ε)`.  Assumed: such a
+representation exists, the right-side splitting and smoothness heuristics, and full rank of the
+linear system.  Joux (2013) had reached `L(1/4 + o(1))`.
+
+**Implemented and re-run here.**  Exact arithmetic in `F_{2^{3m}} = F_{2^m}[x]/(x³ − μ)`, Joux
+relations, CRT linear algebra mod `2^{3m} − 1`, degree-2 elimination.  I re-ran the two small cases
+and got the agent's numbers:
+
+| field | `q` | factor-base logs | targets vs brute force |
+|---|---|---|---|
+| `F_{2^12}` (4095) | 2 | 0/16 errors | 8/8 |
+| `F_{2^18}` (262143) | 8 | 0 errors | 8/8 |
+
+The agent additionally reports `F_{2^24}` (16.7M) with 0/256 factor-base errors and 2/2 targets
+against an independent BSGS table, in 18 s.  Full rank required mixed Frobenius orbits plus
+degree-1 Frobenius relations (a `p`-torsion deficiency otherwise); `F_{2^12}` needed `q = 2`, the
+canonical `q = 4` being rank-deficient.
+
+**The honest limit.**  `n = 3`.  The descent exercised is the decisive `2 → 1` step; the multi-level
+`D → D/2` recursion — the source of the asymptotic gain — was not.  The next valid cubic-Kummer
+field `F_{2^30}` needs `~10³` unknowns and `~10¹⁰` modular operations per prime.
+
+**Since 2014.**  Rigorous: Kleinjung–Wesolowski (J. AMS 35 (2022) 581–624; eprint 2019/751) give
+expected `(pn)^{2 log₂ n + O(1)}`, replacing the representation heuristic by elliptic models;
+Lido (arXiv:2206.10327; Finite Fields Appl. 111 (2026) 102753) proves
+`(log #K)^{O(log log #K)}` via elliptic presentations, for `p < n`.  GKZ (2014/2018) gave an
+alternative.  Cheng–Wan–Zhuang, *"Traps to the BGJT algorithm"* (LMS J. Comput. Math. 17 (2014)
+218–229) found non-Kummer heuristic failures and fixes.  **No large-characteristic extension**: the
+quasi-polynomial regime remains `p = (log #K)^{O(1)}`; large and medium characteristic still
+`L(1/3)` (NFS) or `L(α)`.
+
+## Partial key exposure: what the lattice attacks consume
+
+Four attacks were re-derived and run; all are conditional on leaked structure, and none is a
+generic factoring algorithm.  That is the point worth recording.
+
+**Coppersmith (1996/1997; Howgrave-Graham 1997).**  Let `f` be monic of degree `δ`, `N` an integer
+with divisor `b ≥ N^β`, and `f(x₀) ≡ 0 mod b`.  If `|x₀| ≤ X = N^{β²/δ − ε}`, then `x₀` is found in
+time `poly(log N, 2^{1/ε})` (heuristic).  Construction: shifts `x^j N^{m−i} f^i` (`0 ≤ i < m`,
+`0 ≤ j < δ`) and `x^j f^m` (`0 ≤ j < t`), scale `x ↦ xX`, LLL; a short vector `h` satisfies
+`|h(x₀)| < b^m`, hence `h(x₀) = 0` over `Z`.  For `b = p ~ N^{1/2}`, `δ = 1`, `X ~ N^{1/4}`.
+
+*Re-run here:* `N` of 128 bits, `p = 17485029721327973713`, top 32 of its 64 bits known,
+`X = 2^31 < N^{1/4} = 2^31.94`; `m = 14` (dimension 28) recovered `x₀ = 1390851409` and
+`gcd(N, p_high + x₀) = p`.  (Top 34 bits already suffice at `m = 8`.)
+
+**Boneh–Durfee (1999/2000; Herrmann–May 2010).**  If `d < N^δ` with `δ < 1 − 1/√2 = 0.2929`, then
+`d` is recoverable (heuristic, `e ~ N`).  From `ed − kφ = 1` and `φ = N + 1 − (p+q)`,
+`f(x,y) = 1 + x(A + y) mod e` with `A = (N+1)/2` has root `(2k, −(p+q)/2)`.  Shifts
+`x^i f^k e^{m−k}` and `y^j f^k e^{m−k}`, LLL and resultants; Herrmann–May linearise `u = 1 + xy` to
+shrink the lattice.
+
+*Re-run here:* 128-bit `N`, `δ = 0.25`, `d = 1707665183`; `d` and both factors recovered exactly.
+At `δ = 0.27` the toy lattices (`m ≤ 10`) did not reach the frontier — the `0.292` bound is
+asymptotic, and the best 1024-bit record is `0.285` (Li–Zheng–Qi, DCC 2023).
+
+**Heninger–Shacham (CRYPTO 2009).**  Theorem 1: given a `δ = 0.27` fraction of the bits of `p`,
+`q`, `d`, `d mod (p−1)`, `d mod (q−1)`, with small `e`, branch-and-prune recovers the key in expected
+`O(n²)` time with probability `1 − 1/n²`.  It grows candidates from the LSB: `p_i + q_i mod 2` is
+determined by `N = pq`, so four bit-pair choices reduce to two, and known bits prune.  For `p, q`
+alone, random bits need `α = β ~ 2 − √2 = 0.585` under the standard `γ ~ 1/2` branching heuristic
+(Maitra–Sarkar–Sen Gupta 2010); the paper's rigorous polynomial case is `1/4` of the total bits with
+complementary coverage.  So "30% of `p` and `q`" is below the asymptotic threshold; it still works
+at toy size — the agent recovered both primes for 64-, 80- and 96-bit `N` (peak 2,704 / 31,232 /
+1,311,680 states), and the tree exploded at 112 and 128 bits.
+
+**The structural lesson.**  Each attack needs three things at once: a hidden integer confined to an
+interval far smaller than its generic range; a polynomial congruence modulo a large divisor of `N`
+or `e`; and a lattice bound turning the congruence into an equality over `Z`.  `N` alone leaves `p`
+in `[1, √N]`, an interval of size `N^{1/2}`, and no writable polynomial has `p` as a small root —
+the relation `x − p ≡ 0 mod p` requires `p` itself.  Boneh–Durfee needs `d` exceptionally short;
+Heninger–Shacham needs leaked bits.  **These consume a non-generic information channel.**  Side
+channels — cold-boot remanence (Halderman et al. 2009), timing (Kocher 1996), power and cache
+leakage — supply exactly that channel; the countermeasure is to remove the leakage, not to change
+the algebra.
+
+**2020–2026.**  Suzuki–Takayasu–Kunihiro (TCS 2020) extend partial-key exposure to nearly full-size
+`d`.  May–Nowakowski–Sarkar (EUROCRYPT 2022) factor CRT-RSA from `1/3` of `d_p, d_q` when
+`e ~ N^{1/12}`; Zhou–van de Pol–Yu–Standaert (ASIACRYPT 2022) extend this to additive exponent
+blinding.  Feng–Nitaj–Pan (IACR CiC 2024) use small `e` to save `log₂(e)` leaked MSBs of `d` over
+Boneh–Durfee–Frankel.  The `0.292` barrier is unbroken.

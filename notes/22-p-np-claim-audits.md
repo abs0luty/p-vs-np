@@ -241,10 +241,24 @@ cannot read the witness cannot find it, regardless of time.
 own `Spec.md:175` says "`P_sym0 ≠ NP_sym0` does not imply classical `P ≠ NP`". (ii) The barrier
 variant is vacuous: `languageWithOracle L _O := L` and
 `natural_proof_barrier_bypassed : True := trivial`. (iii) "0 axioms" is true only as "no
-user-declared axioms" — there are **764 `native_decide` occurrences**, so the trust base
-includes `Lean.ofReduceBool` and the compiler, plus the model field `h_branch_rule`. The agent
-got `lake build` to 8,669/8,722 jobs with no errors but could not capture the literal
-`#print axioms` before its cutoff.
+user-declared `axiom` declarations". **Measured, after the build finished**: `lake build` is
+8,722 jobs with 0 errors (Lean 4.32.2 / mathlib v4.32.2), and
+
+```
+#print axioms Mp.P_F_neq_NP_F
+```
+
+reports `propext`, `Classical.choice`, `Quot.sound`, plus **334** per-call constants named
+`Mp.<lemma>._native.native_decide.ax_*` — **337 axioms in total**, not zero. The same 334 appear in
+every headline theorem (`P_sym0_neq_NP_sym0`, `P_A_neq_NP_A`, `P_atm_neq_NP_atm`,
+`subsetSum_in_NP_F`, `P_neq_NP_with_barriers`). The separation itself is clean:
+`#print axioms Mp.subsetSum_not_in_P_F` is exactly `[propext, Classical.choice, Quot.sound]` — all
+334 certificates enter through the NP-side witness `subsetSum_in_NP_F`. (My earlier guess that the
+trust base was `Lean.ofReduceBool` was wrong; it is these per-call certificate constants.
+`VERIFY.md`'s disclosure is accurate.) A `#eval` of
+`SymToF4.encodeInstanceF4 {elements := [1], target := 1}` prints 24 `F4` symbols with exactly one
+`im = true`, machine-confirming that the witness encoding contains a mark — which is the decisive
+point below.
 
 **The README concedes nearly all of it.** Line 5: "a proof of P ≠ NP **within the CBTM/IVM
 framework** (a custom machine model — the separation is framework-internal…)". Line 73: "this
