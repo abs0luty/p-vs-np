@@ -105,4 +105,56 @@ what is axiomatised.** A machine-checked proof of an axiom is machine-checked an
 
 ---
 
-*(Further sections appended as the round's agents report.)*
+## arXiv:2508.13166 (Lee): the correct kind of defect, and a correction to our own screen
+
+**Verdict: invalid at a specific, quotable step — not "the bound is asserted".** Our earlier
+screen said "polynomial bound asserted, not derived." That was **imprecise**, and the deeper
+audit corrects it.
+
+**Main theorem, verbatim** (§2.6, p.14):
+
+> "Theorem 1 (Main Result: P = NP). For every language L in the complexity class NP, there
+> exists a deterministic algorithm that decides L in polynomial time. Consequently, P=NP."
+
+**The bound is genuinely derived.** Lemma 7 (§5.2, p.33) gives `|V| = O(p(n)²)`,
+`|E| = O(p(n)³)` by an explicit counting argument — at fixed tape index and tier there are at
+most `(|Q||Γ|)²` local configurations, and out-degree is bounded by `h`. That is a real
+derivation, not an assertion.
+
+**But it bounds the wrong object.** The counting is over the union of *local configuration
+tuples* — a quotient — not over the certificate-consistent walks the theorem needs.
+
+**The defect, precisely located.** The certificate `Y` is a string of length `m`, so there are
+`|Σ|^m` of them. `GetFloorNextEdges` (§8.2) enumerates, at each certificate cell, "all
+`s' ∈ Σ`" independently, and Sublemma 4 (p.69) says each edge is consistent with "some
+certificate string of length `m`" — quantified **per edge**. Lemma 27's soundness proof
+(p.69–70) then infers:
+
+> "Since IsAcceptedOnFootmarks() only explores edges ... consistent with the verifier's
+> transition rules, this leads to a contradiction."
+
+and concludes the walk is "realizable by a valid certificate `Y`" (p.70). **Simultaneous
+satisfiability — one shared assignment to all `m` cells, the `|Σ|^m` object — is never shown.**
+`∃Y` per edge is not one `Y` for the walk.
+
+The brute-force version makes the missing object explicit: Lemma 30 (App. B.2) copies, per
+branch, "a copy of S with the element S'[i'] set…" — `2^m` surfaces. The polynomial algorithm
+**deletes the surface and keeps the merged graph**, and its verifier (Lemma 21) is proved only
+to decide *graph reachability*, never certificate consistency.
+
+**The paper concedes it.** Remark 20 (p.45): survival "provides a necessary but insufficient
+condition for feasibility." Corollary 1 (§2.5) is explicitly conditional: "If the
+FeasibleGraphTrim() procedure correctly removes all inconsistent edges … then …" — the premise
+is the unproven part.
+
+**What does check out.** The complexity arithmetic composes: `T_f = O(p⁷ log p)`,
+`T_v = O(w²h⁴ T_f)`, total `O(w⁴h⁸ T_f) = O(p¹⁹ log p) ⊂ O(p²⁰)`. A minor slack in §2.1.6
+(`O(p¹⁸ t(n))` with only `t(n) < O(p³)` gives `p²¹`, not `p²⁰`) still leaves it polynomial. And
+no barrier is contradicted: Theorems 1 and 4 are upper bounds, so the lower-bound barriers don't
+apply, and non-relativisation is expected of any genuine argument, not evidence for one.
+
+**Status: unproven at Lemma 27, not demonstrably false.** No explicit input was constructed on
+which the algorithm errs, so "unsound as written at that step" is the precise claim. That is the
+honest ceiling of a static audit.
+
+## The contrast worth drawing

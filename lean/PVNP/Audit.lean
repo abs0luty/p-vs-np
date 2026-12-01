@@ -52,6 +52,17 @@ import PVNP
 #print axioms PVNP.evenLen_inP
 #print axioms PVNP.evenLen_inNP
 
+-- Cook–Levin, reachable half: witness assignment encoding, the circuit→CNF
+-- composition, and the polynomial clause bound. The machine→circuit step
+-- (tableau / P ⊆ P/poly) is isolated in the `CircVerifier` hypothesis; it is
+-- NOT derived from `Complexity.Machine` here.
+#print axioms PVNP.witness_sat_iff
+#print axioms PVNP.CircVerifier.sat_iff
+#print axioms PVNP.CircVerifier.cnf_length_poly
+#print axioms PVNP.reduces_to_sat_of_circuit_verifier
+#print axioms PVNP.sat_iff_of_machine_to_circuit
+#print axioms PVNP.inNP_to_sat_of_machine_to_circuit
+
 -- DPLL: correctness and the node-count bound. The bound is an UPPER bound of
 -- 2^(k+1)-1; it does not by itself show the algorithm is not polynomial.
 #print axioms DPLL.sat_restrict

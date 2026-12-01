@@ -156,3 +156,61 @@ complexity classes defined rather than assumed. That is the strongest form of ev
 project has encountered in any of the audited claims — and the contrast with the P vs NP
 claims in notes 17 and 18, where "Lean-verified" often meant "verified to conclude an axiom",
 is the whole point.
+
+---
+
+## Deriving the NFS exponent, and checking where it is fragile
+
+The `1.923` is usually quoted, rarely derived. An agent derived it and identified exactly which
+step a sloppy analysis could hide an extra factor in.
+
+**The derivation.** Take degree `d`, `m = ⌊n^{1/d}⌋`, and `f ∈ Z[x]` of degree `d` with
+`f(m) ≡ 0 (mod n)` and coefficients bounded by `m`. Sieving `|a|,|b| ≤ A` gives norms
+
+    log Q ≈ log A + (log n)/d,      log F ≈ d log A + (log n)/d.
+
+With `A`, `y` both of the form `L[1/3, ·]`, the Dickman estimate `log ρ(u) ≈ −u log u` trades
+off the two sides, and balancing against the factor-base size gives
+
+    α = (3β² + 2/δ) / (6β − δ),
+
+minimised at `δ³ = 3`, `β = α = 2/3^{2/3}`, hence
+
+    **2α = 4/3^{2/3} = (64/9)^{1/3} ≈ 1.9230.**
+
+For SNFS the coefficients are `O(1)` rather than `n^{1/d}`, so the `2/δ` becomes `1/δ`, and the
+same optimisation gives `δ³ = 3/2`, `2α = (32/9)^{1/3} ≈ 1.5263`. I verified every constant:
+`(64/9)^{1/3} = 1.9229994`, `(32/9)^{1/3} = 1.5262857`, ratio exactly `2^{1/3} = 1.2599`.
+
+**The linear-algebra check, which is where analyses can cheat.** Columns are the factor base,
+`N = L[1/3, β]` with `β = c/2` at the optimum; rows are relations, also `≈ N`; each row has
+`W = N^{o(1)}` non-zeros. Wiedemann / block Lanczos costs `O(NW) = N^{1+o(1)} = L[1/3, β]`,
+which is co-dominant and does not raise the exponent.
+
+But **dense Gaussian elimination would cost `N³ = L[1/3, 3β] = L[1/3, 1.5c] ≈ L[1/3, 2.885]`,
+which breaks `1.923` outright.** So the claim is contingent on using a sparse method. Treating
+the sieved pairs rather than the factor-base columns as rows, and then applying dense methods,
+hides an exponent up to `3c`. This is the specific place a careless analysis goes wrong, and
+it is worth checking in any claimed improvement.
+
+**What is heuristic, precisely.** (a) The random-integer model: norms treated as equidistributed
+like random integers, with rational and algebraic smoothness independent. Unproved — Dickman
+asymptotics are theorems for random integers, not for polynomial values, and the needed range
+is far outside any proved smoothness result for polynomial sequences. (b) Polynomial selection:
+that typical norms are no smaller than the bound, and that no algorithm systematically reduces
+coefficient size. (c) Rank and kernel behaviour, splitting probability, large-prime effects.
+
+**What is proved.** Lee–Venkatesan (arXiv:1805.08873) give an unconditional expected-time
+`L[1/3, (64/9)^{1/3} + o(1)]` algorithm for a *randomised* NFS variant — but only to produce
+`x² ≡ y² (mod n)`; recovering a factor is conditional on a character conjecture.
+
+**The most interesting correction.** There is no 2020–2026 improvement to the exponent. The
+substantive 2020 result is the refined second-order analysis (Le Gluher–Spaenlehauer–Thomé,
+ePrint 2020/829), which exhibits a positive correction term `ξ(N) ~ 4 log log log N / (3 log log N)`,
+so **the true cost sits slightly *above* 1.923, and the asymptotic only starts converging for
+`N > exp(exp(25))`.** That is not an improvement — it is evidence that `1.923` is *optimistic*
+at cryptographic sizes. The only constant-level result is Coppersmith's multiple NFS at
+`((92 + 26√13)/27)^{1/3} ≈ 1.9019` (I verified 1.90188), generally judged impractical.
+
+The honest summary: `1.923` is a heuristic exponent that is probably slightly too optimistic,
+and nobody has improved the `1/3` in over thirty years.
