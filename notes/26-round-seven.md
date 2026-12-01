@@ -1,0 +1,64 @@
+# 26 — Round seven: circuit bounds, proof complexity, and claims
+
+## Circuit lower bounds: the 2026 status, and a correction to our own notes
+
+Nothing refereed separates NP from P/poly, or P from NP. Every strong bound is for a restricted
+model or for a class above NP.
+
+| model | exact statement | status |
+|---|---|---|
+| AC⁰ | PARITY requires depth-`d` size `2^{Ω(n^{1/(d−1)})}`; tight | proved (Ajtai 1983; Furst–Saxe–Sipser 1984; Håstad 1986/87) |
+| AC⁰[p] | for distinct primes `p ≠ q`, MOD_q requires depth-`d` size `2^{Ω(n^{1/(2d)})}` | proved (Razborov 1987; Smolensky 1987); fails for composite moduli |
+| ACC⁰ | `NEXP ⊄ ACC⁰` (poly and quasi-poly); `NEXP ⊄ ACC⁰∘THR` quasi-poly; `NQP ⊄ ACC⁰∘THR` | proved (Williams 2011/2014; Murray–Williams 2018) |
+| depth-2 THR | some `f ∈ E^NP` needs `THR∘THR` and `SYM∘THR` size `n^{2.5−ε}` | proved (Chen–Tal–Wang, STOC 2026); depth 2 only |
+| monotone | `CLIQUE(n,k)` needs monotone size `n^{Ω(√k)}`, `3 ≤ k ≤ n^{1/4}` | proved (Alon–Boppana 1987, improving Razborov 1985); does not transfer — CLIQUE ∈ P |
+| formulas | Andreev's function needs De Morgan size `n^{3−o(1)}` | proved (Håstad 1998); full basis record only `n^{2−o(1)}` (Nechiporuk 1966) |
+| branching programs | deterministic `Ω(n²/log² n)`, nondeterministic `Ω(n^{3/2}/log n)` | proved (Nechiporuk 1966), unimproved ~60 years |
+| general circuits | `3.1n − o(n)` over B₂, explicit `f ∈ P` | proved (Li–Yang, STOC 2022) — **refereed record** |
+| general circuits | `4n − O(log n)`, same setting | preprint (Mishra–Santhanam, ECCC TR26-260, Oct 2026); unrefereed, proof not checked here |
+| TC⁰ | no superpolynomial bound for any explicit function; even `NEXP ⊄ TC⁰` open | open (Tell 2017: a modest derandomisation improvement would give it) |
+| NC¹ | no explicit function outside NC¹; `NC¹ ⊊ P` open | open |
+| P/poly | `NP ⊄ P/poly` open; `MA_EXP ⊄ P/poly` unconditional; `NEXP ⊄ P/poly` open | open |
+
+### Correction to notes 03 and 11
+
+Both notes previously said `NEXP ⊄ P/poly` was proved by Buhrman–Fortnow–Thierauf (1998). **That
+is wrong.** BFT proved `MA_EXP ⊄ P/poly`, and the corollary does not transfer: `MA_EXP` is not known
+to be inside `NEXP`, since derandomising an exponential-time MA protocol would require enumerating
+`2^{2^{poly n}}` random strings. `NEXP ⊄ P/poly` remains open.
+
+The consistency check is decisive: if `NEXP ⊄ P/poly` were known, then Williams' `NEXP ⊄ ACC⁰`
+would follow trivially from `ACC⁰ ⊆ P/poly`, and it would not have been a breakthrough. Both notes
+have been corrected.
+
+### What a P ≠ NP proof needs, and where the barriers bite
+
+A sufficient route is `NP ⊄ P/poly`: a superpolynomial worst-case circuit bound for one explicit NP
+function. (Strictly, `P ≠ NP` needs only a uniform separation; the circuit route is stronger, and
+`NP ⊆ P/poly` is consistent with `P ≠ NP`, though by Karp–Lipton it collapses PH to Σ₂.)
+
+* **Relativisation** (Baker–Gill–Solovay 1975) kills every argument valid under all oracles.
+* **Natural proofs** (Razborov–Rudich 1997) bite the "most functions are hard" route, so a natural
+  proof would also give average-case hardness. They do not bite AC⁰, monotone bounds, or Williams'
+  method.
+* **Algebrisation** (Aaronson–Wigderson 2008) kills algebraic extensions; Razborov–Smolensky
+  algebrises, which is why the ACC⁰ technique stops at P/poly. Williams' method is neither
+  relativising nor algebrising, but its hypothesis is implied by `P = NP`, so it cannot distinguish
+  the worlds.
+
+`P ≠ NP` is worst-case and does not require average-case hardness; cryptography needs
+`DistNP ⊄ AvgP`, which is strictly stronger. Every row above except the general-circuit linear bound
+is a restricted model, and that gap is the problem.
+
+### 2024–2026
+
+Refereed: `S₂E/1 ⊄ SIZE[2ⁿ/n]` (Chen–Hirahara–Ren, STOC 2024); advice-free `S₂E ⊄ i.o.SIZE[2ⁿ/n]`
+(Li, STOC 2024; JACM 2026); `(AMEXP ∩ coAMEXP)/2^{n^ε} ⊄ SIZE[2ⁿ/n]` (Chen–Li–Liang, STOC 2025);
+the depth-2 THR bound above (Chen–Tal–Wang, STOC 2026).
+
+Unrefereed but named: `E^{prMA}` at `2ⁿ/n` (Ren–Williams, arXiv:2607.09963); a
+Kabanets–Impagliazzo-style dichotomy (Chukhin–Gajulapalli–Golovnev–Mihajlin, arXiv:2611.07972);
+Mishra–Santhanam above. Excluded: the claimed Oct 2026 ETH refutation, Arthanari's Lean P = NP, the
+CBTM framework result, and Zenodo/viXra claims.
+
+**No refereed 2024–2026 result changes P vs NP or breaches a barrier.**

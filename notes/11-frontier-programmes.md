@@ -203,9 +203,11 @@ representation; MAJORITY's approximate degree is linear.
 
 **The method's hypothesis is implied by P = NP.** If P = NP then CircuitSAT is in
 polynomial time, hence certainly in 2ⁿ/n^ω(1), and the theorem applies — yielding
-NEXP ⊄ P/poly, which is true unconditionally anyway. So the method is consistent
-with both worlds and cannot be the thing that distinguishes them. It is
-*downstream* of P = NP rather than a route to it.
+NEXP ⊄ P/poly. That conclusion is not known unconditionally: Buhrman–Fortnow–
+Thierauf prove only `MA_EXP ⊄ P/poly`, and `NEXP ⊄ P/poly` is open (see the
+correction in notes/03). The structural point stands regardless: the method's
+hypothesis is a consequence of P = NP, so the method cannot be the thing that
+separates the two worlds. It is *downstream* of P = NP rather than a route to it.
 
 Put concretely: even a full 2ⁿ/n^ω(1) CircuitSAT algorithm yields only
 NEXP ⊄ P/poly — one exponential above NP. Getting NP ⊄ P/poly from this template

@@ -25,14 +25,24 @@ and it is the one nobody can prove.
 | PARITY ∉ AC⁰ | proved (Ajtai 1983; Furst–Saxe–Sipser 1984) |
 | CLIQUE ∉ monotone P/poly | proved, exponential (Razborov 1985; Alon–Boppana 1987) |
 | NEXP ⊄ ACC⁰ | proved (Williams 2011) |
-| NEXP ⊄ P/poly | proved, non-constructively (Buhrman–Fortnow–Thierauf 1998) |
+| MA_EXP ⊄ P/poly | proved, non-constructively (Buhrman–Fortnow–Thierauf 1998) |
+| NEXP ⊄ P/poly | **open** |
 | NP ⊄ P/poly | **open** |
 | an explicit function in NP with ω(n) gate lower bound against general circuits | **open** |
 
-The best explicit general-circuit lower bound is linear up to a small constant
-(around 3n gates, Find–Golovnev–Hirsch–Kulikov 2016). Everything above linear
-is open. That gap — linear to superpolynomial — is the entire distance to
-P ≠ NP.
+The best explicit general-circuit lower bound is linear up to a small constant:
+`3.1n − o(n)` over the full binary basis (Li–Yang, STOC 2022), the refereed
+record. A `4n − O(log n)` preprint (Mishra–Santhanam, ECCC TR26-260, Oct 2026)
+is unrefereed and unverified here. Everything above linear is open. That gap —
+linear to superpolynomial — is the entire distance to P ≠ NP.
+
+**Correction (2026-12-02).** An earlier revision of this table said "NEXP ⊄
+P/poly, proved by Buhrman–Fortnow–Thierauf 1998". That is wrong: BFT proved
+`MA_EXP ⊄ P/poly`, and the corollary does not transfer. `MA_EXP` is not known
+to sit inside `NEXP` — derandomising it would require enumerating `2^{2^{poly n}}`
+random strings, beyond `NEXP` — so `NEXP ⊄ P/poly` remains open. It must remain
+open: if it were known, Williams' `NEXP ⊄ ACC⁰` would follow trivially from
+`ACC⁰ ⊆ P/poly`, and it did not exist as a triviality.
 
 ## What would count
 
@@ -119,6 +129,29 @@ Verification, from that folder:
     lake env lean scripts/PrintAxioms.lean
 
 with no axiom expected other than `propext`, `Classical.choice`, `Quot.sound`.
+
+### Audit, 2026-12-02
+
+A source audit was run. The artifact exists as described: commit `918c8e2`
+(2026-11-23), 324 Lean files in `vp-vnp`, no `axiom`, `sorry`, `native_decide`,
+`admit`, `opaque` or `constant` declarations outside the trusted
+`Challenge.lean`. The definitions are the standard Valiant ones: `Computes` is
+an arithmetic-circuit gate list, `VP`/`VNP` are the usual circuit classes, and
+`MainTheorem` quantifies over every field via `CharP` with a concrete constant
+`c = 1/1600²`. CI reports 9032 build jobs, with the comparator and the
+independent `nanoda` kernel both accepting. I did not rebuild locally (73k lines
+plus Mathlib).
+
+None of the four failure modes in notes 22–23 is present: no axiom laundering,
+no conclusion-as-hypothesis, no partial formalisation of the headline, no
+degenerate model. The residual uncertainty is the one the source names: no human
+has checked the prose-to-formal bridge, and Remark N.6 (a Mulmuley–Sohoni
+consequence) is explicitly not formalised.
+
+The strongest honest statement: **if Lean 4.33.1 + Mathlib + nanoda are
+consistent, `VP ⊊ VNP` and `VNP ⊄ VPBar` over every field are proved in the
+standard arithmetic-circuit model. What is not established is that the formal
+statement is the theorem the paper intends.**
 
 ### What it does not do
 
