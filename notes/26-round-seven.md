@@ -62,3 +62,25 @@ Mishra–Santhanam above. Excluded: the claimed Oct 2026 ETH refutation, Arthana
 CBTM framework result, and Zenodo/viXra claims.
 
 **No refereed 2024–2026 result changes P vs NP or breaches a barrier.**
+
+## VP ≠ VNP: the artifact audit
+
+The claimed Anthropic result was audited at source. It is a genuine formalisation of Valiant
+`VP ≠ VNP`, not a claim about P vs NP, and the artifact says so explicitly.
+
+* `github.com/anthropics/formal-math`, `vp-vnp`, commit `918c8e2` (2026-11-23), 324 Lean files,
+  about 72.9k lines excluding the trusted `Challenge.lean`.
+* `MainTheorem`: there is `c > 0` such that over **every field** (quantified via `CharP`), for all
+  large `m`, every arithmetic circuit for the Hamiltonian-cycle polynomial — and for the permanent
+  when `p ≠ 2` — has more than `m^{c·(log₂ m)^{1/3}}` gates. Concrete `c = 1/1600²`.
+* Checked directly: no `axiom`, `sorry`, `native_decide`, `admit`, `opaque` or `constant`
+  declarations outside `Challenge.lean`. CI reports 9032 jobs, with the comparator and the
+  independent `nanoda` kernel accepting. I did not rebuild locally (73k lines plus Mathlib).
+
+None of the four failure modes in notes 22–23 is present. The residual gap is **statement
+fidelity**, not proof: no human has checked the prose-to-formal bridge, and Remark N.6 (a
+Mulmuley–Sohoni consequence) is explicitly not formalised. Full detail in
+[notes/03](03-state-of-play.md).
+
+This is the contrast case to the round-five audits: a large, axiom-clean development whose README
+and paper state their own scope honestly. The failure it avoids is not deception but overreach.
