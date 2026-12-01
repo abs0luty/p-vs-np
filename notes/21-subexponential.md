@@ -418,3 +418,53 @@ Two could not be checked: a CRYPTO 2026 ePrint was blocked by Cloudflare, and a
 have found throughout — and it is higher than for the P vs NP claims, which is what you would
 expect, since these are technical papers by working cryptographers rather than resolutions of
 famous open problems.
+
+---
+
+## Binary-field DLP, and an error of mine about which parameter is bigger
+
+**Correction first.** My brief for this task said prime-field parameters must be *larger* than
+binary-field parameters of the same security level. **That is backwards**, and the agent caught
+it. If binary-field DLP is *easier*, then binary fields need **larger** parameters for equal
+security, not smaller.
+
+**Why binary fields are easier.** Elements of `F_{2^n}` are polynomials of degree below `n` over
+`F_2`, so size is degree and smoothness is *polynomial factorization*. There are about `2^d/d`
+irreducibles of degree `d`, so the factor base is dense and cheap. Frobenius `x ↦ x²` and the
+subfields `F_{2^d}` for `d | n` then allow a recursive descent — represent `F_{2^n}` as a
+low-degree extension of `F_{2^η}` with `η ≈ √n`, and descend.
+
+**For general `p` that descent vanishes**: `X^p − X = ∏_{a∈F_p}(X−a)` has `p` factors, so there
+are no small subfields to descend through. That is the structural reason the quasi-polynomial
+result does not transfer, and it is the same "structure enables the collapse" pattern as
+everywhere else in this note.
+
+**The measured crossover, which is honest about not finding one.** A pure-Python implementation
+(one-sided FFS smooth-polynomial stage, not the full Joux–Lercier) verified 4,378 factor-base logs
+and 48 targets across 24 runs, all against brute force or exact BSGS. Largest `n = 30`.
+
+| bits | 16 | 20 | 24 | 28 | 30 |
+|---|---|---|---|---|---|
+| `F_{2^n}` (s) | 0.044 | 0.225 | 4.53 | 156 | 129 |
+| `F_p` (s) | 0.008 | 0.020 | 1.33 | 66.6 | 96.4 |
+| ratio | 5.7 | 11 | 3.4 | 2.35 | 1.34 |
+
+**At equal bit size, `F_p` won at every measured `n`** — the asymptotic advantage is not visible
+below 30 bits, and the agent said so rather than extrapolating. The advantage appears at
+cryptographic size instead: a 795-bit prime-field DLP cost about 3,100–3,200 core-years (Boudot
+et al. 2020), while a **30,750-bit** binary-field DLP cost about 2,900 core-years (Granger et al.
+2021). Ratio: **38.7×**. I verified the arithmetic.
+
+**So the security consequence runs the other way from my brief:** equal security needs a *much
+larger* binary field. NIST's 128-bit security level is 3,072-bit RSA/DH; the naive continuation
+puts 128-bit binary DLP near `1.2×10⁵` bits.
+
+**And the conflation that causes the error.** Binary *elliptic curves* are different: `283`-bit
+binary curves do give 128-bit security, because **ECDLP has no index calculus** — the generic
+`√n` bound applies and the field representation buys nothing. Mixing up "binary-field DLP" with
+"binary-curve ECDLP" is precisely how one arrives at the inverted conclusion, which is what
+happened in my own brief.
+
+**2020–2026 status.** Nothing extends quasi-polynomial DLP to large characteristic.
+Kleinjung–Wesolowski (2022) and Lido (2026) prove it only for fixed characteristic or
+characteristic logarithmic in the field order. Large `p` still uses TNFS at `L[1/3]`.
