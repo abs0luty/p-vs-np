@@ -106,3 +106,8 @@ avg_sens
 /isogeny/
 /codes_isd/
 /mq_groebner/
+
+# round-seven agent working directories
+/vp_audit/
+/proof_complexity/
+/hadamard_round6/
