@@ -104,3 +104,17 @@ import PVNP
 #print axioms PVNP.CooperWallis.tr_rev
 #print axioms PVNP.CooperWallis.rev_isSelfInverse
 #print axioms PVNP.CooperWallis.williamson_hadamard
+
+-- Polynomial hierarchy: coNP, the Sigma/Pi levels, and the collapse.
+-- `P ⊆ Sigma k` is unconditional; `Sigma k ⊆ P` from `P = NP` is unconditional
+-- at k = 1 and uses `PairBridge` (input pairing on two tapes) for general k.
+#print axioms PVNP.InP_compl
+#print axioms PVNP.InP_not_not
+#print axioms PVNP.InNP_iff_Sigma_one
+#print axioms PVNP.InCoNP_iff_Pi_one
+#print axioms PVNP.InP_subset_Sigma
+#print axioms PVNP.InP_subset_Pi
+#print axioms PVNP.p_eq_np_collapses_one
+#print axioms PVNP.p_eq_np_collapses_pi_one
+#print axioms PVNP.p_eq_np_collapses
+#print axioms PVNP.p_eq_np_collapses_pi
