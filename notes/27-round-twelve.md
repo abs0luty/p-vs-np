@@ -351,8 +351,13 @@ The Cook–Levin verifier case needs a compute-circuit for `M : Machine 2`. `PVN
 
 Footprints are `[propext, Quot.sound]`.
 
-What remains is the circuit and size duplication of the one-tape construction: an `enc2` with
-`regCount2 Q T = Q + 2*(T+1) + 2*(2*T+1) = Q + 6T + 4`, two input-head blocks, a transition mux over
-input-symbol pairs, the eval and layer theorems, the weight bounds (projected by analogy as
-`stepAt2 ≤ ~22000*K2³`, `layerWeight2 ≤ ~200000*K2⁴`, `numGates2 ≤ ~22,000,000*K2⁶`, with
-`K2 = Q+6T+4` — a projection, not proved), and the `PolyTime2` capstone. 
+The encoder is done: `regCount2 Q T = Q + 2*(T+1) + 2*(2*T+1) = Q + 6T + 4`, `enc2At`/`enc2`, and
+the decode roundtrips for the state, both input heads, the work cell and the work head
+(`enc2_stateBit`, `enc2_inBit1`, `enc2_inBit2`, `enc2_cellBit`, `enc2_wheadBit`), all
+`[propext, Quot.sound]`.
+
+What remains: the duplicated input-read gadgets and `transMux2` over the 9 input-symbol pairs; the
+step expressions `stepAt2Expr`/`stepVec2Expr` with both head updates; the layer composition and
+`tapeNetlist2_eval_startCfg`; then the weight bounds (projected by analogy as `stepAt2 ≤ ~22000*K2³`,
+`layerWeight2 ≤ ~200000*K2⁴`, `numGates2 ≤ ~22,000,000*K2⁶`, with `K2 = Q+6T+4` — a projection, not
+proved); and the `PolyTime2` capstone. 

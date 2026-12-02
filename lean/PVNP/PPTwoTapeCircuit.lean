@@ -319,6 +319,115 @@ theorem toConfig2_absRun {M : Machine 2} (T : Nat) (x w : BinStr) :
             = stepCfg M (run M n (paddedStart2 M T x w)) from rfl]
       rw [ih hn']
 
+/-! ## Stage 2(a): register layout for two input tapes
+
+Layout, in order:
+  state         `[0, Q)`
+  input head 1  `[Q, Q+(T+1))`
+  input head 2  `[Q+(T+1), Q+2(T+1))`
+  work cells    `[Q+2(T+1), Q+2(T+1)+(2T+1))`
+  work head     `[Q+2(T+1)+(2T+1), Q+2(T+1)+2(2T+1))`
+-/
+
+def regCount2 (Q T : Nat) : Nat :=
+  Q + (T + 1) + (T + 1) + (2 * T + 1) + (2 * T + 1)
+
+def enc2At {M : Machine 2} (T : Nat) (A : AbsCfg2 M) (j : Nat) : Bool :=
+  if j < M.Q then decide (A.st.val = j)
+  else if j < M.Q + (T + 1) then decide (A.ipos1 = (j - M.Q))
+  else if j < M.Q + (T + 1) + (T + 1) then
+    decide (A.ipos2 = (j - (M.Q + (T + 1))))
+  else if j < M.Q + (T + 1) + (T + 1) + (2 * T + 1) then
+    A.cells (j - (M.Q + (T + 1) + (T + 1)))
+  else if j < M.Q + (T + 1) + (T + 1) + (2 * T + 1) + (2 * T + 1) then
+    decide (A.wh = (j - (M.Q + (T + 1) + (T + 1) + (2 * T + 1))))
+  else false
+
+def enc2 {M : Machine 2} (T : Nat) (A : AbsCfg2 M) : List Bool :=
+  (List.range (regCount2 M.Q T)).map (enc2At T A)
+
+theorem enc2_getD {M : Machine 2} (T : Nat) (A : AbsCfg2 M) (j : Nat)
+    (hj : j < regCount2 M.Q T) : (enc2 T A).getD j false = enc2At T A j := by
+  unfold enc2
+  rw [range_map_getD]
+  simp [hj]
+
+/-! Register-index expressions. -/
+
+def stateBit2 (M : Machine 2) (q : Nat) : PPTapeCircuit.Expr := PVNP.PPTapeCircuit.Expr.reg q
+
+def inBit1 (M : Machine 2) (T p : Nat) : PPTapeCircuit.Expr := PVNP.PPTapeCircuit.Expr.reg (M.Q + p)
+
+def inBit2 (M : Machine 2) (T p : Nat) : PPTapeCircuit.Expr := PVNP.PPTapeCircuit.Expr.reg (M.Q + (T + 1) + p)
+
+def cellBit2 (M : Machine 2) (T p : Nat) : PPTapeCircuit.Expr :=
+  PVNP.PPTapeCircuit.Expr.reg (M.Q + (T + 1) + (T + 1) + p)
+
+def wheadBit2 (M : Machine 2) (T p : Nat) : PPTapeCircuit.Expr :=
+  PVNP.PPTapeCircuit.Expr.reg (M.Q + (T + 1) + (T + 1) + (2 * T + 1) + p)
+
+theorem enc2_stateBit (M : Machine 2) (T : Nat) (A : AbsCfg2 M) (σ : Nat → Bool)
+    (i : Nat) (hi : i < M.Q) :
+    (stateBit2 M i).evalV σ (enc2 T A) = decide (i = A.st.val) := by
+  show (enc2 T A).getD i false = decide (i = A.st.val)
+  rw [enc2_getD T A i (by unfold regCount2; omega)]
+  unfold enc2At
+  rw [if_pos hi]
+  exact decide_eq_comm _ _
+
+theorem enc2_inBit1 (M : Machine 2) (T : Nat) (A : AbsCfg2 M) (σ : Nat → Bool)
+    (p : Nat) (hp : p < T + 1) :
+    (inBit1 M T p).evalV σ (enc2 T A) = decide (p = A.ipos1) := by
+  show (enc2 T A).getD (M.Q + p) false = decide (p = A.ipos1)
+  rw [enc2_getD T A (M.Q + p) (by unfold regCount2; omega)]
+  unfold enc2At
+  rw [if_neg (by omega), if_pos (by omega)]
+  have hidx : M.Q + p - M.Q = p := by omega
+  rw [hidx]
+  exact decide_eq_comm _ _
+
+theorem enc2_inBit2 (M : Machine 2) (T : Nat) (A : AbsCfg2 M) (σ : Nat → Bool)
+    (p : Nat) (hp : p < T + 1) :
+    (inBit2 M T p).evalV σ (enc2 T A) = decide (p = A.ipos2) := by
+  show (enc2 T A).getD (M.Q + (T + 1) + p) false = decide (p = A.ipos2)
+  rw [enc2_getD T A (M.Q + (T + 1) + p) (by unfold regCount2; omega)]
+  unfold enc2At
+  rw [if_neg (by omega), if_neg (by omega), if_pos (by omega)]
+  have hidx : M.Q + (T + 1) + p - (M.Q + (T + 1)) = p := by omega
+  rw [hidx]
+  exact decide_eq_comm _ _
+
+theorem enc2_cellBit (M : Machine 2) (T : Nat) (A : AbsCfg2 M) (σ : Nat → Bool)
+    (p : Nat) (hp : p < 2 * T + 1) :
+    (cellBit2 M T p).evalV σ (enc2 T A) = A.cells p := by
+  show (enc2 T A).getD (M.Q + (T + 1) + (T + 1) + p) false = A.cells p
+  rw [enc2_getD T A (M.Q + (T + 1) + (T + 1) + p) (by unfold regCount2; omega)]
+  unfold enc2At
+  rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos (by omega)]
+  congr 1
+  omega
+
+theorem enc2_wheadBit (M : Machine 2) (T : Nat) (A : AbsCfg2 M) (σ : Nat → Bool)
+    (p : Nat) (hp : p < 2 * T + 1) :
+    (wheadBit2 M T p).evalV σ (enc2 T A) = decide (p = A.wh) := by
+  show (enc2 T A).getD (M.Q + (T + 1) + (T + 1) + (2 * T + 1) + p) false
+      = decide (p = A.wh)
+  rw [enc2_getD T A (M.Q + (T + 1) + (T + 1) + (2 * T + 1) + p)
+        (by unfold regCount2; omega)]
+  unfold enc2At
+  rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega),
+      if_pos (by omega)]
+  have hidx : M.Q + (T + 1) + (T + 1) + (2 * T + 1) + p
+        - (M.Q + (T + 1) + (T + 1) + (2 * T + 1)) = p := by omega
+  rw [hidx]
+  exact decide_eq_comm _ _
+
+#print axioms enc2_getD
+#print axioms enc2_inBit1
+#print axioms enc2_inBit2
+#print axioms enc2_cellBit
+#print axioms enc2_wheadBit
+
 #print axioms absRun2_ipos1_le
 #print axioms absRun2_wh_le
 #print axioms absRun2_wh_ge
