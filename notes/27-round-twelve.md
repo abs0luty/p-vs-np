@@ -60,9 +60,14 @@ separation with its own algebraic barriers. The dichotomy shifts rather than rem
 2. Abstract `Dichotomy (NEhard VP0ne : Prop) := NEhard ∨ VP0ne`; prove the classical equivalence
    `(VP0eq → NEhard) ↔ Dichotomy NEhard VP0ne`. This captures the logical content without arithmetic
    semantics.
-3. **The sharp finite Avoid: `n < m → Avoid f`.** Our `avoid_of_two_pow_lt` requires `2ⁿ < m`, but
-   the paper's `C_t` has `n = L−1`, `m = L` with `2ⁿ ≫ m`. This is a real gap; it needs list
-   cardinality rather than the one-coordinate-per-domain-element diagonal.
+3. **The sharp finite Avoid: `n < m → Avoid f`.** Now proved in `PVNP/Avoid.lean`:
+   `avoid_of_lt` and the paper's instance `avoid_of_lt_pred` for
+   `C : (Fin (L−1) → Bool) → (Fin L → Bool)`. The proof is the counting argument: `allAssign m` is
+   nodup of length `2^m`, a surjection's image would contain it, and a list of length `2^n` cannot;
+   the counting lemma `nodup_length_le_of_subset` is proved by induction on the nodup list. It
+   replaces the earlier `avoid_of_two_pow_lt`, which needed `2ⁿ < m` and did not apply to the
+   paper's `C_t`. Footprint `[propext, Classical.choice, Quot.sound]`; only the witness extraction
+   is classical.
 4. `ArithCircuit` (add, mul, leaves `1/−1`, variables), `formalDegree`, coefficient semantics;
    `VP0` and `VNP0`. Feasible, substantial, no PIT needed for the definitions.
 5. `PIT_ℤ`/`dPIT_𝔽` predicates; the KI schema stated abstractly, like `JKStatement`.

@@ -23,10 +23,15 @@ Main definitions
 Main results (all proved)
 -------------------------
 * `allAssign_length`, `allAssign_complete` — the enumeration is correct.
+* `allAssign_nodup` — the enumeration has no repetitions.
+* `nodup_length_le_of_subset` — a nodup sublist is no longer than its container
+  (finite counting lemma).
 * `diagAssign_not_mem` — a list of fewer than `m` assignments misses one
   (constructive pigeonhole).
 * `avoid_of_two_pow_lt` — if `m > 2^n` then `Avoid f` for every `f`, by the
   finite counting argument.
+* `avoid_of_lt` — the sharp threshold: if `n < m` then `Avoid f` for every `f`.
+* `avoid_of_lt_pred` — the PIT paper's instance `C : {0,1}^{L-1} → {0,1}^L`.
 * `avoidSol_iff_not_range`.
 * `avoid_mono` — `Avoid` is monotone when the output length is increased.
 * `not_avoid_of_le` — if `m ≤ n` the projection is surjective, so `Avoid` fails;
@@ -128,6 +133,15 @@ theorem snocAssign_eta {n : Nat} (y : Fin (n + 1) → Bool) :
   · obtain ⟨j, rfl⟩ := Fin.exists_castSucc_eq.mpr h
     simp
 
+/-- The extension maps `x ↦ snocAssign x b` are injective: the prefix is
+recovered by restricting to `j.castSucc`. -/
+theorem snocAssign_injective {n : Nat} (b : Bool) :
+    Function.Injective (fun x : Fin n → Bool => snocAssign x b) := by
+  intro x y h
+  funext j
+  have := congrFun h j.castSucc
+  simpa using this
+
 /-- An explicit list of all `2^n` assignments `Fin n → Bool`. -/
 def allAssign : (n : Nat) → List (Fin n → Bool)
   | 0 => [Fin.elim0]
@@ -157,6 +171,60 @@ theorem allAssign_complete : ∀ (n : Nat) (x : Fin n → Bool), x ∈ allAssign
       cases hb : x (Fin.last n)
       · exact List.mem_append.mpr (Or.inl (List.mem_map.mpr ⟨_, hx, rfl⟩))
       · exact List.mem_append.mpr (Or.inr (List.mem_map.mpr ⟨_, hx, rfl⟩))
+
+/-- Mapping an injective function over a nodup list preserves nodupness. -/
+theorem nodup_map {α β : Type} {f : α → β} {l : List α}
+    (hinj : ∀ a b, f a = f b → a = b) (h : l.Nodup) : (l.map f).Nodup :=
+  List.Pairwise.map f (fun _ _ hne heq => hne (hinj _ _ heq)) h
+
+/-- **`allAssign` has no repetitions.**  The `succ` case concatenates the
+`snoc … false` and `snoc … true` images; each is nodup by injectivity of `snoc`,
+and the two are disjoint because they differ in the last coordinate. -/
+theorem allAssign_nodup : (n : Nat) → (allAssign n).Nodup
+  | 0 => by simp [allAssign]
+  | n + 1 => by
+      rw [allAssign, List.nodup_append]
+      refine ⟨?_, ?_, ?_⟩
+      · exact nodup_map (snocAssign_injective false) (allAssign_nodup n)
+      · exact nodup_map (snocAssign_injective true) (allAssign_nodup n)
+      · intro u hu v hv heq
+        obtain ⟨x, -, rfl⟩ := List.mem_map.mp hu
+        obtain ⟨y, -, rfl⟩ := List.mem_map.mp hv
+        have hlast := congrFun heq (Fin.last n)
+        simp only [snocAssign_last] at hlast
+        cases hlast
+
+/-- **Counting lemma.**  A nodup list all of whose elements occur in `xs` is no
+longer than `xs`.  Induction on `ys`: if the head `b` occurs in `xs`, split `xs`
+at an occurrence of `b` and apply the hypothesis to the tail of `ys`, which lives
+in the concatenation of the two surrounding pieces (the head `b` is excluded by
+nodupness). -/
+theorem nodup_length_le_of_subset {α : Type} {xs ys : List α}
+    (hnod : ys.Nodup) (hsub : ∀ y ∈ ys, y ∈ xs) : ys.length ≤ xs.length := by
+  induction ys generalizing xs with
+  | nil => simp
+  | cons b rest ih =>
+      obtain ⟨hnb, hnrest⟩ := List.nodup_cons.mp hnod
+      obtain ⟨s, t, hsplit⟩ := List.append_of_mem (hsub b List.mem_cons_self)
+      have hrest_sub : ∀ y ∈ rest, y ∈ s ++ t := by
+        intro y hy
+        have hyxs : y ∈ s ++ b :: t := by
+          rw [← hsplit]
+          exact hsub y (List.mem_cons_of_mem b hy)
+        have hyne : y ≠ b := fun h => hnb (h ▸ hy)
+        rcases List.mem_append.mp hyxs with hys | hybt
+        · exact List.mem_append_left t hys
+        · rcases List.mem_cons.mp hybt with hyb | hyt
+          · exact absurd hyb hyne
+          · exact List.mem_append_right s hyt
+      have ih' := ih hnrest hrest_sub
+      have hlen : (s ++ t).length + 1 = xs.length := by
+        rw [hsplit]
+        simp [List.length_append, List.length_cons]
+        omega
+      calc (b :: rest).length = rest.length + 1 := by simp
+        _ ≤ (s ++ t).length + 1 := Nat.add_le_add_right ih' 1
+        _ = xs.length := hlen
 
 /-! ## The finite counting lemma -/
 
@@ -198,6 +266,33 @@ theorem avoid_of_two_pow_lt {n m : Nat} (hm : 2 ^ n < m)
   have hmem : f x ∈ ys :=
     List.mem_map.mpr ⟨x, allAssign_complete n x, rfl⟩
   exact (diagAssign_not_mem ys hlt) (hx ▸ hmem)
+
+/-- **Sharp finite Range Avoidance.**  If `n < m` then every map
+`f : (Fin n → Bool) → (Fin m → Bool)` misses some value.  The image of the
+domain is enumerated by `(allAssign n).map f`, hence has at most `2^n` elements;
+the nodup codomain enumeration `allAssign m` has `2^m` elements, and `2^n < 2^m`.
+If `f` were surjective, all `2^m` codomain points would lie in the image, giving
+`2^m ≤ 2^n`, a contradiction. -/
+theorem avoid_of_lt {n m : Nat} (h : n < m)
+    (f : (Fin n → Bool) → (Fin m → Bool)) : Avoid f := by
+  apply Classical.byContradiction
+  intro hcon
+  have hsurj : ∀ y : Fin m → Bool, y ∈ (allAssign n).map f := by
+    intro y
+    apply Classical.byContradiction
+    intro hymem
+    exact hcon ⟨y, fun x hx => hymem (hx ▸ List.mem_map.mpr ⟨x, allAssign_complete n x, rfl⟩)⟩
+  have hle := nodup_length_le_of_subset (allAssign_nodup m) (fun y _ => hsurj y)
+  simp only [allAssign_length, List.length_map] at hle
+  have hlt : 2 ^ n < 2 ^ m := Nat.pow_lt_pow_right (by decide) h
+  omega
+
+/-- **The PIT paper's instance.**  A map `C : {0,1}^{L-1} → {0,1}^L` — domain
+one bit shorter than the codomain — always has a value outside its range.
+This is `avoid_of_lt` with `n = L - 1` and `m = L`. -/
+theorem avoid_of_lt_pred {L : Nat} (hL : 0 < L)
+    (C : (Fin (L - 1) → Bool) → (Fin L → Bool)) : Avoid C :=
+  avoid_of_lt (Nat.sub_one_lt (Nat.ne_of_gt hL)) C
 
 /-! ## Small consequences -/
 
