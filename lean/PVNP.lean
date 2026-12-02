@@ -14,6 +14,7 @@ import PVNP.Avoid
 import PVNP.DPLL
 import PVNP.Williamson
 import PVNP.Tseitin
+import PVNP.TseitinNet
 import PVNP.CooperWallis
 import PVNP.Legendre
 import PVNP.PH

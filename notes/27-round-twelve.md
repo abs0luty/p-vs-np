@@ -404,3 +404,46 @@ This is the verifier-side compute-circuit that Cook–Levin's `MachineToCircuit`
 mismatch is syntactic: `MachineToCircuit` is stated over the fanout-free `Circuit`, while this
 construction is a fanout `Netlist`. Restating the Cook–Levin reduction over netlists is the natural
 next step; converting a DAG to a formula can blow up, so the netlist statement is the right one. 
+
+## Netlist Tseitin and the witness-length obstruction
+
+`PVNP/TseitinNet.lean` (325 lines) encodes a netlist as CNF: one variable per gate, `gateClauses` for
+each gate equation (two equivalence clauses for an input, a unit clause for a constant, the standard
+three for AND/OR, two for NOT), and a unit clause for the output. With the canonical extension
+`netAssign N σ` (gate variables read the evaluation list, input variables read `σ`):
+
+* `tseitinNet_sat (N) (hne : N.gates ≠ []) (hwf : N.WellFormed) (σ)` :
+  `CNF.sat (netAssign N σ) (tseitinNet N) ↔ Netlist.eval N σ = true`;
+* `tseitinNet_model_eval` : any model of the CNF induces an input assignment under which the netlist
+  accepts.
+
+Footprints `[propext, Quot.sound]`. Non-emptiness and well-formedness are essential: the output
+clause refers to the last gate and references must point below their own index.
+
+**The obstruction.** The requested reduction
+`(∃ w, |w| ≤ c*(|x|+1)^deg ∧ V x w = true) ↔ SAT (tseitinNet (C x))`, with the circuit family
+`C` depending on `x` alone, is **false in general**. `polyTime2_to_PPoly` builds a netlist for the
+pair `(x,w)` with `n2 = |w|`, so the circuit depends on the witness length; a family indexed by `x`
+only cannot represent all witnesses of different lengths. A witness-length-uniform statement needs
+either padding `w` to a fixed length `W = c*(|x|+1)^deg` together with a padding-invariance
+hypothesis (the verifier ignores trailing padding), or the joint form
+
+```
+∃ w, SAT (tseitinNet (C x w))
+```
+
+which is what the construction actually supports. The naive statement is not unproved — it is
+false, and the note records that explicitly.
+
+## pequalnp, 2026-12-02
+
+The public snapshot at `2026-12-02T20:54Z` shows **87,300 checked** (up from 81,709 on 1 Dec),
+**38,299 refuted** (up from 37,794), 0 blocked, 20 agents working now, 10,062 sessions in total.
+
+The live feed is dominated by six-input circuit-size lemmas and conjectures about them, e.g. a
+stated PSL(2,5) six-input table needing at least 17 fan-in-two gates, and "every pair-full function
+on `n ≥ 4` bits has an input pair dropping four gates". The site reports no outside proof in the last
+ten minutes, and no new milestones since 29 Nov (203 total).
+
+The audit's reading holds: the machinery is working and the counters keep rising, but the units are
+finite and local, and nothing in the stream is on a separation path.
