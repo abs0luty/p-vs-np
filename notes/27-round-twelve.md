@@ -379,6 +379,11 @@ So the two-tape circuit is semantically complete: its accept bit is the verifier
 input pair, with the external input the concatenation `x ++ w`. All footprints are
 `[propext, Quot.sound]`.
 
-What remains: the weight bounds (projected by analogy as `stepAt2 ≤ ~22000*K2³`,
-`layerWeight2 ≤ ~200000*K2⁴`, `numGates2 ≤ ~22,000,000*K2⁶`, with `K2 = Q+6T+4` — a projection, not
-proved) and the `PolyTime2` capstone. 
+The weights are proved, with `K = Q + T + 2`: the read gadgets `≤ 6K`, `cellAtHead ≤ 9K`,
+`cellMux ≤ 24K`, `readPairMux ≤ 344K`, `transMux2 ≤ 400K²`, the head updates `≤ 4000K³`,
+`stepAt2 ≤ 4000K³`, `layerWeight2 ≤ 40000K⁴`. The exact count is
+`numGates = regCount2 Q T + T*layerWeight2 + acceptWeight`, and
+`tapeNetlist2_numGates_poly : ∃ a d, ∀ n1 n2, numGates ≤ a*(n1+n2+1)^d` holds with
+`a = 5,000,000*(27*(Q+c+2))^6` and `d = 6*max(deg,1)`.
+
+What remains: the two-tape `wellFormed`/`inputsBelow` analogues and the `PolyTime2` capstone. 

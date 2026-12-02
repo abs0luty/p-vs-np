@@ -18,6 +18,8 @@ Still to do for the full two-tape compute circuit: the `enc2` register block
 -/
 import PVNP.PPTapeCircuit
 
+set_option maxRecDepth 10000
+
 namespace PVNP
 namespace PPTwoTape
 
@@ -1799,6 +1801,72 @@ theorem tapeNetlist2_eval_startCfg (M : Machine 2) (T n1 n2 : Nat)
     exact h
   rw [h1, run_padded_state_eq2]
 
+/-! ## Stage 3, item 1: layer weight and gate counts -/
+
+def layerWeight2 (M : Machine 2) (T n1 n2 : Nat) : Nat :=
+  sumNat ((stepVec2Expr M T n1 n2).map PPTapeCircuit.Expr.weight)
+
+theorem initGates2_numGates (M : Machine 2) (T : Nat) :
+    sumNat ((initGates2 M T).map Gate.numGates) = regCount2 M.Q T := by
+  unfold initGates2
+  have h : ∀ l : List Nat,
+      sumNat ((l.map (fun j => Gate.const (enc2At T (startAbs2 M [] [] T) j))).map Gate.numGates)
+        = l.length := by
+    intro l
+    induction l with
+    | nil => rfl
+    | cons a l ih =>
+        simp only [List.map_cons, Gate.numGates, sumNat]
+        rw [ih]; simp only [List.length_cons]; omega
+  simpa using h (List.range (regCount2 M.Q T))
+
+theorem buildLayers2_numGates (M : Machine 2) (T n1 n2 : Nat) :
+    ∀ (fuel k : Nat) (env : List Nat),
+      sumNat ((buildLayers2 M T n1 n2 fuel k env).1.map Gate.numGates)
+        = fuel * layerWeight2 M T n1 n2 := by
+  intro fuel
+  induction fuel with
+  | zero => intro k env; simp [buildLayers2, sumNat]
+  | succ fuel ih =>
+      intro k env
+      dsimp only [buildLayers2]
+      rw [List.map_append, sumNat_append]
+      rw [emitAll_numGates (stepVec2Expr M T n1 n2) env k]
+      rw [ih (k + (emitAll (stepVec2Expr M T n1 n2) env k).1.length)
+            (emitAll (stepVec2Expr M T n1 n2) env k).2]
+      unfold layerWeight2
+      rw [Nat.succ_mul, Nat.add_comm]
+
+theorem buildAll2_numGates (M : Machine 2) (T n1 n2 : Nat) :
+    sumNat ((buildAll2 M T n1 n2).1.map Gate.numGates)
+      = T * layerWeight2 M T n1 n2 := by
+  unfold buildAll2
+  exact buildLayers2_numGates M T n1 n2 T (regCount2 M.Q T) (initOuts2 M T)
+
+theorem acceptGates2_numGates (M : Machine 2) (T n1 n2 : Nat) :
+    sumNat ((acceptGates2 M T n1 n2).map Gate.numGates) = (acceptExpr2 M T).weight := by
+  unfold acceptGates2
+  exact emitEnv_numGates (acceptExpr2 M T) (buildAll2 M T n1 n2).2
+    (regCount2 M.Q T + (buildAll2 M T n1 n2).1.length)
+
+theorem tapeNetlist2_numGates (M : Machine 2) (T n1 n2 : Nat) :
+    (tapeNetlist2 M T n1 n2).numGates
+      = regCount2 M.Q T + T * layerWeight2 M T n1 n2 + (acceptExpr2 M T).weight := by
+  unfold tapeNetlist2 Netlist.numGates
+  rw [show initGates2 M T ++ (buildAll2 M T n1 n2).1 ++ acceptGates2 M T n1 n2
+        = initGates2 M T ++ ((buildAll2 M T n1 n2).1 ++ acceptGates2 M T n1 n2) from
+      (List.append_assoc _ _ _)]
+  rw [List.map_append, List.map_append, sumNat_append, sumNat_append]
+  rw [initGates2_numGates M T, buildAll2_numGates M T n1 n2,
+      acceptGates2_numGates M T n1 n2]
+  omega
+
+#print axioms initGates2_numGates
+#print axioms buildLayers2_numGates
+#print axioms buildAll2_numGates
+#print axioms acceptGates2_numGates
+#print axioms tapeNetlist2_numGates
+
 #print axioms buildAll2_correct
 #print axioms tapeNetlist2_eval
 #print axioms tapeNetlist2_eval_startCfg
@@ -1847,6 +1915,596 @@ theorem tapeNetlist2_eval_startCfg (M : Machine 2) (T n1 n2 : Nat)
 #print axioms toConfig2_absStep
 #print axioms toConfig2_startAbs
 #print axioms toConfig2_absRun
+
+/-! ## Stage 3, item 2: weight bounds for the new gadgets
+
+All bounds use `K = M.Q + T + 2`, the same normalising atom as the one-tape
+file.  `readTrue2` adds one `inp (off+p)` leaf (weight 1, unchanged), while
+`transMux2` nests two reads, hence the larger constants. -/
+
+theorem readNone1_weight_le (M : Machine 2) (T n : Nat) :
+    (readNone1Expr M T n).weight ≤ 6 * (M.Q + T + 2) := by
+  unfold readNone1Expr
+  have h := selExpr_weight_le (T + 1) (inBit1 M T)
+    (fun p => PPTapeCircuit.Expr.cf (decide (n ≤ p))) 0 1
+    (fun i hi => by unfold inBit1; rw [weight_reg]; omega)
+    (fun i hi => by rw [weight_cf]; omega)
+  simp only [Nat.mul_zero, Nat.zero_add] at h
+  omega
+
+theorem readTrue1_weight_le (M : Machine 2) (T n : Nat) :
+    (readTrue1Expr M T n).weight ≤ 6 * (M.Q + T + 2) := by
+  unfold readTrue1Expr
+  have hv : ∀ i, i < T + 1 →
+      (if i < n then PPTapeCircuit.Expr.inp i else PPTapeCircuit.Expr.cf false).weight ≤ 1 := by
+    intro i hi
+    by_cases h : i < n
+    · rw [if_pos h, weight_inp]; omega
+    · rw [if_neg h, weight_cf]; omega
+  have h := selExpr_weight_le (T + 1) (inBit1 M T)
+    (fun p => if p < n then PPTapeCircuit.Expr.inp p else PPTapeCircuit.Expr.cf false) 0 1
+    (fun i hi => by unfold inBit1; rw [weight_reg]; omega) hv
+  simp only [Nat.mul_zero, Nat.zero_add] at h
+  omega
+
+theorem readNone2_weight_le (M : Machine 2) (T n : Nat) :
+    (readNone2Expr M T n).weight ≤ 6 * (M.Q + T + 2) := by
+  unfold readNone2Expr
+  have h := selExpr_weight_le (T + 1) (inBit2 M T)
+    (fun p => PPTapeCircuit.Expr.cf (decide (n ≤ p))) 0 1
+    (fun i hi => by unfold inBit2; rw [weight_reg]; omega)
+    (fun i hi => by rw [weight_cf]; omega)
+  simp only [Nat.mul_zero, Nat.zero_add] at h
+  omega
+
+theorem readTrue2_weight_le (M : Machine 2) (T off n : Nat) :
+    (readTrue2Expr M T off n).weight ≤ 6 * (M.Q + T + 2) := by
+  unfold readTrue2Expr
+  have hv : ∀ i, i < T + 1 →
+      (if i < n then PPTapeCircuit.Expr.inp (off + i) else PPTapeCircuit.Expr.cf false).weight ≤ 1 := by
+    intro i hi
+    by_cases h : i < n
+    · rw [if_pos h, weight_inp]; omega
+    · rw [if_neg h, weight_cf]; omega
+  have h := selExpr_weight_le (T + 1) (inBit2 M T)
+    (fun p => if p < n then PPTapeCircuit.Expr.inp (off + p) else PPTapeCircuit.Expr.cf false) 0 1
+    (fun i hi => by unfold inBit2; rw [weight_reg]; omega) hv
+  simp only [Nat.mul_zero, Nat.zero_add] at h
+  omega
+
+theorem cellAtHead2_weight_le (M : Machine 2) (T : Nat) :
+    (cellAtHead2Expr M T).weight ≤ 9 * (M.Q + T + 2) := by
+  unfold cellAtHead2Expr
+  have h := selExpr_weight_le (2 * T + 1) (wheadBit2 M T) (cellBit2 M T) 0 0
+    (fun i hi => by unfold wheadBit2; rw [weight_reg]; omega)
+    (fun i hi => by unfold cellBit2; rw [weight_reg]; omega)
+  simp only [Nat.mul_zero, Nat.zero_add] at h
+  omega
+
+theorem cellMux2_cf_weight_le (M : Machine 2) (T : Nat) (g : Bool → Bool) :
+    (cellMux2 M T (fun w => PPTapeCircuit.Expr.cf (g w))).weight ≤ 24 * (M.Q + T + 2) := by
+  unfold cellMux2
+  rw [weight_muxE]
+  have hc := cellAtHead2_weight_le M T
+  have hc' : 2 * (cellAtHead2Expr M T).weight ≤ 18 * (M.Q + T + 2) := by
+    have := Nat.mul_le_mul_left 2 hc
+    omega
+  have h1 : (PPTapeCircuit.Expr.cf (g true)).weight ≤ 1 := by rw [weight_cf]; omega
+  have h2 : (PPTapeCircuit.Expr.cf (g false)).weight ≤ 1 := by rw [weight_cf]; omega
+  have hK : 1 ≤ M.Q + T + 2 := by omega
+  have hsum : 2 * (cellAtHead2Expr M T).weight + (PPTapeCircuit.Expr.cf (g true)).weight
+      + (PPTapeCircuit.Expr.cf (g false)).weight + 4
+      ≤ 18 * (M.Q + T + 2) + 1 + 1 + 4 :=
+    Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hc' h1) h2) (Nat.le_refl 4)
+  have hval : 18 * (M.Q + T + 2) + 1 + 1 + 4 ≤ 24 * (M.Q + T + 2) := by omega
+  exact Nat.le_trans hsum hval
+
+theorem readMux1_weight_le (M : Machine 2) (T n : Nat)
+    (f : Option Bool → PPTapeCircuit.Expr) (B : Nat)
+    (hf : ∀ x, (f x).weight ≤ B) :
+    (readMux1Expr M T n f).weight ≤ 24 * (M.Q + T + 2) + 3 * B + 8 := by
+  unfold readMux1Expr
+  rw [weight_muxE, weight_muxE]
+  have hN := readNone1_weight_le M T n
+  have hT := readTrue1_weight_le M T n
+  have h0 := hf none
+  have h1 := hf (some true)
+  have h2 := hf (some false)
+  omega
+
+theorem readMux2_weight_le (M : Machine 2) (T off n : Nat)
+    (f : Option Bool → PPTapeCircuit.Expr) (B : Nat)
+    (hf : ∀ x, (f x).weight ≤ B) :
+    (readMux2Expr M T off n f).weight ≤ 24 * (M.Q + T + 2) + 3 * B + 8 := by
+  unfold readMux2Expr
+  rw [weight_muxE, weight_muxE]
+  have hN := readNone2_weight_le M T n
+  have hT := readTrue2_weight_le M T off n
+  have h0 := hf none
+  have h1 := hf (some true)
+  have h2 := hf (some false)
+  omega
+
+theorem readPairMux_cf_weight_le (M : Machine 2) (T n1 n2 : Nat)
+    (b : Option Bool → Option Bool → Bool → Bool) :
+    (readPairMux M T n1 n2
+      (fun r1 r2 => cellMux2 M T (fun w => PPTapeCircuit.Expr.cf (b r1 r2 w)))).weight
+      ≤ 344 * (M.Q + T + 2) := by
+  unfold readPairMux
+  dsimp only []
+  have h2 : ∀ r1,
+      (readMux2Expr M T n1 n2
+        (fun r2 => cellMux2 M T (fun w => PPTapeCircuit.Expr.cf (b r1 r2 w)))).weight
+        ≤ 96 * (M.Q + T + 2) + 8 := by
+    intro r1
+    have := readMux2_weight_le M T n1 n2
+      (fun r2 => cellMux2 M T (fun w => PPTapeCircuit.Expr.cf (b r1 r2 w)))
+      (24 * (M.Q + T + 2)) (fun r2 => cellMux2_cf_weight_le M T (fun w => b r1 r2 w))
+    omega
+  have := readMux1_weight_le M T n1
+    (fun r1 => readMux2Expr M T n1 n2
+      (fun r2 => cellMux2 M T (fun w => PPTapeCircuit.Expr.cf (b r1 r2 w))))
+    (96 * (M.Q + T + 2) + 8) h2
+  have hK : 1 ≤ M.Q + T + 2 := by omega
+  omega
+
+theorem transMux2_cf_weight_le (M : Machine 2) (T n1 n2 : Nat)
+    (b : Fin M.Q → Option Bool → Option Bool → Bool → Bool) :
+    (transMux2 M T n1 n2 (fun q r1 r2 w => PPTapeCircuit.Expr.cf (b q r1 r2 w))).weight
+      ≤ 400 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+  unfold transMux2
+  have hb : ∀ i, i < M.Q → (stateBit2 M i).weight ≤ 0 := by
+    intro i hi; unfold stateBit2; rw [weight_reg]; omega
+  have hv : ∀ i, i < M.Q →
+      (if hq : i < M.Q then
+        readPairMux M T n1 n2
+          (fun r1 r2 => cellMux2 M T (fun w => PPTapeCircuit.Expr.cf (b ⟨i, hq⟩ r1 r2 w)))
+       else PPTapeCircuit.Expr.cf false).weight ≤ 344 * (M.Q + T + 2) := by
+    intro i hi
+    rw [dif_pos hi]
+    exact readPairMux_cf_weight_le M T n1 n2 (fun r1 r2 w => b ⟨i, hi⟩ r1 r2 w)
+  have hsel := selExpr_weight_le M.Q (stateBit2 M)
+    (fun q => if hq : q < M.Q then
+        readPairMux M T n1 n2
+          (fun r1 r2 => cellMux2 M T (fun w => PPTapeCircuit.Expr.cf (b ⟨q, hq⟩ r1 r2 w)))
+      else PPTapeCircuit.Expr.cf false) 0 (344 * (M.Q + T + 2)) hb hv
+  simp only [Nat.mul_zero, Nat.zero_add] at hsel
+  have hQK : M.Q ≤ M.Q + T + 2 := by omega
+  have hmul : M.Q * (344 * (M.Q + T + 2) + 4)
+      ≤ (M.Q + T + 2) * (348 * (M.Q + T + 2)) :=
+    Nat.mul_le_mul hQK (by omega)
+  have heq : (M.Q + T + 2) * (348 * (M.Q + T + 2))
+      = 348 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+    rw [Nat.mul_comm (M.Q + T + 2) (348 * (M.Q + T + 2)), Nat.mul_assoc]
+  generalize hX : (M.Q + T + 2) * (M.Q + T + 2) = X
+  have hNX : M.Q * (344 * (M.Q + T + 2) + 4) ≤ 348 * X := by
+    rw [← hX]; exact heq ▸ hmul
+  have hXpos : 1 ≤ X := by
+    rw [← hX]
+    have h1 : 1 ≤ M.Q + T + 2 := by omega
+    have := Nat.mul_le_mul h1 h1
+    simpa using this
+  have hselX : (transMux2 M T n1 n2
+      (fun q r1 r2 w => PPTapeCircuit.Expr.cf (b q r1 r2 w))).weight
+      ≤ 1 + M.Q * (344 * (M.Q + T + 2) + 4) := hsel
+  have hfin : 1 + 348 * X ≤ 400 * X := by omega
+  exact Nat.le_trans (Nat.le_trans hselX (Nat.add_le_add_left hNX 1)) hfin
+
+theorem nextState2_weight_le (M : Machine 2) (T n1 n2 : Nat) (q' : Fin M.Q) :
+    (nextStateExpr2 M T n1 n2 q').weight
+      ≤ 400 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+  unfold nextStateExpr2
+  exact transMux2_cf_weight_le M T n1 n2
+    (fun q r1 r2 w => decide ((M.step q (fun i => if i = 0 then r1 else r2) w).1 = q'))
+
+theorem write2_weight_le (M : Machine 2) (T n1 n2 : Nat) :
+    (writeExpr2 M T n1 n2).weight ≤ 400 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+  unfold writeExpr2
+  exact transMux2_cf_weight_le M T n1 n2
+    (fun q r1 r2 w => (M.step q (fun i => if i = 0 then r1 else r2) w).2.1)
+
+theorem workDir2_weight_le (M : Machine 2) (T n1 n2 : Nat) (d : Dir) :
+    (workDirExpr2 M T n1 n2 d).weight ≤ 400 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+  unfold workDirExpr2
+  exact transMux2_cf_weight_le M T n1 n2
+    (fun q r1 r2 w => decide ((M.step q (fun i => if i = 0 then r1 else r2) w).2.2.1 = d))
+
+theorem inputDir1_weight_le (M : Machine 2) (T n1 n2 : Nat) (d : Dir) :
+    (inputDir1Expr M T n1 n2 d).weight ≤ 400 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+  unfold inputDir1Expr
+  exact transMux2_cf_weight_le M T n1 n2
+    (fun q r1 r2 w => decide ((M.step q (fun i => if i = 0 then r1 else r2) w).2.2.2 0 = d))
+
+theorem inputDir2_weight_le (M : Machine 2) (T n1 n2 : Nat) (d : Dir) :
+    (inputDir2Expr M T n1 n2 d).weight ≤ 400 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+  unfold inputDir2Expr
+  exact transMux2_cf_weight_le M T n1 n2
+    (fun q r1 r2 w => decide ((M.step q (fun i => if i = 0 then r1 else r2) w).2.2.2 1 = d))
+
+theorem nextCell2_weight_le (M : Machine 2) (T n1 n2 p : Nat) :
+    (nextCellExpr2 M T n1 n2 p).weight ≤ 404 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+  unfold nextCellExpr2
+  rw [weight_muxE]
+  have hw := write2_weight_le M T n1 n2
+  have hb : (wheadBit2 M T p).weight ≤ 0 := by unfold wheadBit2; rw [weight_reg]; omega
+  have hc : (cellBit2 M T p).weight ≤ 0 := by unfold cellBit2; rw [weight_reg]; omega
+  generalize hX : (M.Q + T + 2) * (M.Q + T + 2) = X
+  have hXpos : 1 ≤ X := by
+    rw [← hX]
+    have h1 : 1 ≤ M.Q + T + 2 := by omega
+    have := Nat.mul_le_mul h1 h1
+    simpa using this
+  have hwX : (writeExpr2 M T n1 n2).weight ≤ 400 * X := by rw [← hX]; exact hw
+  omega
+
+theorem nextInHead1_weight_le (M : Machine 2) (T n1 n2 p' : Nat) :
+    (nextInHead1Expr M T n1 n2 p').weight
+      ≤ 4000 * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2))) := by
+  unfold nextInHead1Expr
+  have hb : ∀ i, i < T + 1 → (inBit1 M T i).weight ≤ 0 := by
+    intro i hi; unfold inBit1; rw [weight_reg]; omega
+  have hv : ∀ i, i < T + 1 →
+      (targetExpr (inputDir1Expr M T n1 n2) p' i).weight
+        ≤ 1300 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+    intro i hi
+    have ht := targetExpr_weight_le (inputDir1Expr M T n1 n2) p' i
+      (400 * ((M.Q + T + 2) * (M.Q + T + 2)))
+      (fun d => inputDir1_weight_le M T n1 n2 d)
+    generalize hX : (M.Q + T + 2) * (M.Q + T + 2) = X
+    have hXpos : 1 ≤ X := by
+      rw [← hX]
+      have h1 : 1 ≤ M.Q + T + 2 := by omega
+      have := Nat.mul_le_mul h1 h1
+      simpa using this
+    omega
+  have hsel := selExpr_weight_le (T + 1) (inBit1 M T)
+    (fun i => targetExpr (inputDir1Expr M T n1 n2) p' i) 0
+    (1300 * ((M.Q + T + 2) * (M.Q + T + 2))) hb hv
+  simp only [Nat.mul_zero, Nat.zero_add] at hsel
+  have hT1 : T + 1 ≤ 3 * (M.Q + T + 2) := by omega
+  generalize hX : (M.Q + T + 2) * (M.Q + T + 2) = X
+  generalize hY : (M.Q + T + 2) * X = Y
+  have hXpos : 1 ≤ X := by
+    rw [← hX]
+    have h1 : 1 ≤ M.Q + T + 2 := by omega
+    have := Nat.mul_le_mul h1 h1
+    simpa using this
+  have hKpos : 1 ≤ M.Q + T + 2 := by omega
+  have hYpos : 1 ≤ Y := by
+    rw [← hY]
+    exact Nat.le_trans hKpos (Nat.le_mul_of_pos_right _ (by omega))
+  have hle : 1300 * X + 4 ≤ 1304 * X := by omega
+  have hmul : (T + 1) * (1300 * X + 4) ≤ (3 * (M.Q + T + 2)) * (1304 * X) :=
+    Nat.mul_le_mul hT1 hle
+  have heq : (3 * (M.Q + T + 2)) * (1304 * X) = 3912 * Y := by
+    rw [← hY]
+    simp only [Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm]
+  have hN : (T + 1) * (1300 * X + 4) ≤ 3912 * Y := heq ▸ hmul
+  have hselY : (nextInHead1Expr M T n1 n2 p').weight ≤ 1 + (T + 1) * (1300 * X + 4) := by
+    rw [← hX]; exact hsel
+  have hfin : 1 + 3912 * Y ≤ 4000 * Y := by omega
+  exact Nat.le_trans (Nat.le_trans hselY (Nat.add_le_add_left hN 1)) hfin
+
+theorem nextInHead2_weight_le (M : Machine 2) (T n1 n2 p' : Nat) :
+    (nextInHead2Expr M T n1 n2 p').weight
+      ≤ 4000 * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2))) := by
+  unfold nextInHead2Expr
+  have hb : ∀ i, i < T + 1 → (inBit2 M T i).weight ≤ 0 := by
+    intro i hi; unfold inBit2; rw [weight_reg]; omega
+  have hv : ∀ i, i < T + 1 →
+      (targetExpr (inputDir2Expr M T n1 n2) p' i).weight
+        ≤ 1300 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+    intro i hi
+    have ht := targetExpr_weight_le (inputDir2Expr M T n1 n2) p' i
+      (400 * ((M.Q + T + 2) * (M.Q + T + 2)))
+      (fun d => inputDir2_weight_le M T n1 n2 d)
+    generalize hX : (M.Q + T + 2) * (M.Q + T + 2) = X
+    have hXpos : 1 ≤ X := by
+      rw [← hX]
+      have h1 : 1 ≤ M.Q + T + 2 := by omega
+      have := Nat.mul_le_mul h1 h1
+      simpa using this
+    omega
+  have hsel := selExpr_weight_le (T + 1) (inBit2 M T)
+    (fun i => targetExpr (inputDir2Expr M T n1 n2) p' i) 0
+    (1300 * ((M.Q + T + 2) * (M.Q + T + 2))) hb hv
+  simp only [Nat.mul_zero, Nat.zero_add] at hsel
+  have hT1 : T + 1 ≤ 3 * (M.Q + T + 2) := by omega
+  generalize hX : (M.Q + T + 2) * (M.Q + T + 2) = X
+  generalize hY : (M.Q + T + 2) * X = Y
+  have hXpos : 1 ≤ X := by
+    rw [← hX]
+    have h1 : 1 ≤ M.Q + T + 2 := by omega
+    have := Nat.mul_le_mul h1 h1
+    simpa using this
+  have hKpos : 1 ≤ M.Q + T + 2 := by omega
+  have hYpos : 1 ≤ Y := by
+    rw [← hY]
+    exact Nat.le_trans hKpos (Nat.le_mul_of_pos_right _ (by omega))
+  have hle : 1300 * X + 4 ≤ 1304 * X := by omega
+  have hmul : (T + 1) * (1300 * X + 4) ≤ (3 * (M.Q + T + 2)) * (1304 * X) :=
+    Nat.mul_le_mul hT1 hle
+  have heq : (3 * (M.Q + T + 2)) * (1304 * X) = 3912 * Y := by
+    rw [← hY]
+    simp only [Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm]
+  have hN : (T + 1) * (1300 * X + 4) ≤ 3912 * Y := heq ▸ hmul
+  have hselY : (nextInHead2Expr M T n1 n2 p').weight ≤ 1 + (T + 1) * (1300 * X + 4) := by
+    rw [← hX]; exact hsel
+  have hfin : 1 + 3912 * Y ≤ 4000 * Y := by omega
+  exact Nat.le_trans (Nat.le_trans hselY (Nat.add_le_add_left hN 1)) hfin
+
+theorem nextWHead2_weight_le (M : Machine 2) (T n1 n2 p' : Nat) :
+    (nextWHeadExpr2 M T n1 n2 p').weight
+      ≤ 4000 * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2))) := by
+  unfold nextWHeadExpr2
+  have hb : ∀ i, i < 2 * T + 1 → (wheadBit2 M T i).weight ≤ 0 := by
+    intro i hi; unfold wheadBit2; rw [weight_reg]; omega
+  have hv : ∀ i, i < 2 * T + 1 →
+      (targetExpr (workDirExpr2 M T n1 n2) p' i).weight
+        ≤ 1300 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+    intro i hi
+    have ht := targetExpr_weight_le (workDirExpr2 M T n1 n2) p' i
+      (400 * ((M.Q + T + 2) * (M.Q + T + 2)))
+      (fun d => workDir2_weight_le M T n1 n2 d)
+    generalize hX : (M.Q + T + 2) * (M.Q + T + 2) = X
+    have hXpos : 1 ≤ X := by
+      rw [← hX]
+      have h1 : 1 ≤ M.Q + T + 2 := by omega
+      have := Nat.mul_le_mul h1 h1
+      simpa using this
+    omega
+  have hsel := selExpr_weight_le (2 * T + 1) (wheadBit2 M T)
+    (fun i => targetExpr (workDirExpr2 M T n1 n2) p' i) 0
+    (1300 * ((M.Q + T + 2) * (M.Q + T + 2))) hb hv
+  simp only [Nat.mul_zero, Nat.zero_add] at hsel
+  have hT1 : 2 * T + 1 ≤ 3 * (M.Q + T + 2) := by omega
+  generalize hX : (M.Q + T + 2) * (M.Q + T + 2) = X
+  generalize hY : (M.Q + T + 2) * X = Y
+  have hXpos : 1 ≤ X := by
+    rw [← hX]
+    have h1 : 1 ≤ M.Q + T + 2 := by omega
+    have := Nat.mul_le_mul h1 h1
+    simpa using this
+  have hKpos : 1 ≤ M.Q + T + 2 := by omega
+  have hYpos : 1 ≤ Y := by
+    rw [← hY]
+    exact Nat.le_trans hKpos (Nat.le_mul_of_pos_right _ (by omega))
+  have hle : 1300 * X + 4 ≤ 1304 * X := by omega
+  have hmul : (2 * T + 1) * (1300 * X + 4) ≤ (3 * (M.Q + T + 2)) * (1304 * X) :=
+    Nat.mul_le_mul hT1 hle
+  have heq : (3 * (M.Q + T + 2)) * (1304 * X) = 3912 * Y := by
+    rw [← hY]
+    simp only [Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm]
+  have hN : (2 * T + 1) * (1300 * X + 4) ≤ 3912 * Y := heq ▸ hmul
+  have hselY : (nextWHeadExpr2 M T n1 n2 p').weight ≤ 1 + (2 * T + 1) * (1300 * X + 4) := by
+    rw [← hX]; exact hsel
+  have hfin : 1 + 3912 * Y ≤ 4000 * Y := by omega
+  exact Nat.le_trans (Nat.le_trans hselY (Nat.add_le_add_left hN 1)) hfin
+
+theorem stepAt2_weight_le (M : Machine 2) (T n1 n2 j : Nat) :
+    (stepAt2Expr M T n1 n2 j).weight
+      ≤ 4000 * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2))) := by
+  unfold stepAt2Expr
+  have hK : 1 ≤ M.Q + T + 2 := by omega
+  have hsq : ∀ (c : Nat), c ≤ 4000 → c * ((M.Q + T + 2) * (M.Q + T + 2))
+      ≤ 4000 * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2))) := by
+    intro c hc
+    exact Nat.le_trans (Nat.mul_le_mul_right ((M.Q + T + 2) * (M.Q + T + 2)) hc)
+      (Nat.mul_le_mul_left 4000 (kk_le_k3 (M.Q + T + 2) hK))
+  by_cases h1 : j < M.Q
+  · rw [dif_pos h1]
+    exact Nat.le_trans (nextState2_weight_le M T n1 n2 ⟨j, h1⟩) (hsq 400 (by omega))
+  · rw [dif_neg h1]
+    by_cases h2 : j < M.Q + (T + 1)
+    · rw [if_pos h2]
+      exact nextInHead1_weight_le M T n1 n2 (j - M.Q)
+    · rw [if_neg h2]
+      by_cases h3 : j < M.Q + (T + 1) + (T + 1)
+      · rw [if_pos h3]
+        exact nextInHead2_weight_le M T n1 n2 (j - (M.Q + (T + 1)))
+      · rw [if_neg h3]
+        by_cases h4 : j < M.Q + (T + 1) + (T + 1) + (2 * T + 1)
+        · rw [if_pos h4]
+          exact Nat.le_trans (nextCell2_weight_le M T n1 n2 _) (hsq 404 (by omega))
+        · rw [if_neg h4]
+          by_cases h5 : j < M.Q + (T + 1) + (T + 1) + (2 * T + 1) + (2 * T + 1)
+          · rw [if_pos h5]
+            exact nextWHead2_weight_le M T n1 n2 _
+          · rw [if_neg h5]
+            show (PPTapeCircuit.Expr.cf false).weight
+              ≤ 4000 * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2)))
+            rw [weight_cf]
+            have h3pos := one_le_k3 (M.Q + T + 2) hK
+            have hbig : 1 ≤ 4000 * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2))) :=
+              Nat.le_trans h3pos (Nat.le_mul_of_pos_left _ (by omega : 0 < 4000))
+            omega
+
+theorem layerWeight2_le (M : Machine 2) (T n1 n2 : Nat) :
+    layerWeight2 M T n1 n2
+      ≤ 40000 * ((M.Q + T + 2) * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2)))) := by
+  unfold layerWeight2 stepVec2Expr
+  rw [List.map_map]
+  have h := sumNat_map_le (List.range (regCount2 M.Q T))
+    (fun j => (stepAt2Expr M T n1 n2 j).weight)
+    (4000 * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2))))
+    (fun j hj => stepAt2_weight_le M T n1 n2 j)
+  have hlen : (List.range (regCount2 M.Q T)).length = regCount2 M.Q T := by simp
+  rw [hlen] at h
+  have hR : regCount2 M.Q T ≤ 9 * (M.Q + T + 2) := by unfold regCount2; omega
+  have hmul : regCount2 M.Q T
+        * (4000 * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2))))
+      ≤ (9 * (M.Q + T + 2))
+        * (4000 * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2)))) :=
+    Nat.mul_le_mul_right _ hR
+  generalize hK : M.Q + T + 2 = K
+  generalize hX : K * (K * K) = X
+  generalize hY : K * X = Y
+  have hKpos : 1 ≤ K := by omega
+  have hXpos : 1 ≤ X := by
+    rw [← hX]; exact one_le_k3 K hKpos
+  have hYpos : 1 ≤ Y := by
+    rw [← hY]; exact Nat.le_trans hKpos (Nat.le_mul_of_pos_right _ (by omega))
+  have heq : (9 * K) * (4000 * X) = 36000 * Y := by
+    rw [← hY]
+    simp only [Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm]
+  have hmulX : regCount2 M.Q T * (4000 * X) ≤ (9 * K) * (4000 * X) := by
+    rw [← hX]; rw [← hK]; exact hmul
+  have hN : regCount2 M.Q T * (4000 * X) ≤ 36000 * Y := heq ▸ hmulX
+  have hXh : sumNat ((List.range (regCount2 M.Q T)).map
+        (fun j => (stepAt2Expr M T n1 n2 j).weight))
+      ≤ regCount2 M.Q T * (4000 * X) := by
+    rw [← hX]; rw [← hK]; exact h
+  have hfin : 36000 * Y ≤ 40000 * Y := Nat.mul_le_mul_right Y (by omega)
+  exact Nat.le_trans (Nat.le_trans hXh hN) hfin
+
+theorem acceptExpr2_weight_le (M : Machine 2) (T : Nat) :
+    (acceptExpr2 M T).weight ≤ 6 * (M.Q + T + 2) := by
+  unfold acceptExpr2
+  have hb : ∀ i, i < M.Q → (stateBit2 M i).weight ≤ 0 := by
+    intro i hi; unfold stateBit2; rw [weight_reg]; omega
+  have hv : ∀ i, i < M.Q →
+      (if hq : i < M.Q then PPTapeCircuit.Expr.cf (M.accept ⟨i, hq⟩)
+       else PPTapeCircuit.Expr.cf false).weight ≤ 1 := by
+    intro i hi; rw [dif_pos hi, weight_cf]; omega
+  have h := selExpr_weight_le M.Q (stateBit2 M)
+    (fun q => if hq : q < M.Q then PPTapeCircuit.Expr.cf (M.accept ⟨q, hq⟩)
+              else PPTapeCircuit.Expr.cf false) 0 1 hb hv
+  simp only [Nat.mul_zero, Nat.zero_add] at h
+  omega
+
+/-! ## Stage 3, item 3: polynomial gate bound -/
+
+theorem tapeNetlist2_numGates_le (M : Machine 2) (T n1 n2 : Nat) :
+    (tapeNetlist2 M T n1 n2).numGates
+      ≤ 3 * ((regCount2 M.Q T + T + (acceptExpr2 M T).weight + 1)
+              * (layerWeight2 M T n1 n2 + 1) * (T + 1)) := by
+  rw [tapeNetlist2_numGates M T n1 n2]
+  exact size_bound_helper (regCount2 M.Q T) T (layerWeight2 M T n1 n2)
+    ((acceptExpr2 M T).weight)
+
+theorem tapeNetlist2_numGates_k6 (M : Machine 2) (T n1 n2 : Nat) :
+    (tapeNetlist2 M T n1 n2).numGates
+      ≤ 5000000 * ((M.Q + T + 2) * ((M.Q + T + 2) * ((M.Q + T + 2)
+          * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2)))))) := by
+  have hb := tapeNetlist2_numGates_le M T n1 n2
+  have hK : 1 ≤ M.Q + T + 2 := by omega
+  have hR : regCount2 M.Q T ≤ 9 * (M.Q + T + 2) := by unfold regCount2; omega
+  have hT : T ≤ M.Q + T + 2 := by omega
+  have hA := acceptExpr2_weight_le M T
+  have hS : regCount2 M.Q T + T + (acceptExpr2 M T).weight + 1
+      ≤ 17 * (M.Q + T + 2) := by omega
+  have hL := layerWeight2_le M T n1 n2
+  have hK4 : 1 ≤ ((M.Q + T + 2) * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2)))) := by
+    have h2 : 0 < M.Q + T + 2 := by omega
+    exact Nat.mul_pos h2 (Nat.mul_pos h2 (Nat.mul_pos h2 h2))
+  have hL1 : layerWeight2 M T n1 n2 + 1
+      ≤ 40001 * ((M.Q + T + 2) * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2)))) := by
+    omega
+  have hT1 : T + 1 ≤ 2 * (M.Q + T + 2) := by omega
+  have hprod : (regCount2 M.Q T + T + (acceptExpr2 M T).weight + 1)
+        * (layerWeight2 M T n1 n2 + 1) * (T + 1)
+      ≤ (17 * (M.Q + T + 2)) * (40001 * ((M.Q + T + 2) * ((M.Q + T + 2)
+            * ((M.Q + T + 2) * (M.Q + T + 2))))) * (2 * (M.Q + T + 2)) :=
+    Nat.mul_le_mul (Nat.mul_le_mul hS hL1) hT1
+  have hmono : (17 * (M.Q + T + 2)) * (40001 * ((M.Q + T + 2) * ((M.Q + T + 2)
+        * ((M.Q + T + 2) * (M.Q + T + 2))))) * (2 * (M.Q + T + 2))
+      = (17 * 40001 * 2) * ((M.Q + T + 2) * ((M.Q + T + 2) * ((M.Q + T + 2)
+          * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2)))))) := by
+    simp only [Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm]
+  have hfin : 3 * ((regCount2 M.Q T + T + (acceptExpr2 M T).weight + 1)
+        * (layerWeight2 M T n1 n2 + 1) * (T + 1))
+      ≤ 5000000 * ((M.Q + T + 2) * ((M.Q + T + 2) * ((M.Q + T + 2)
+          * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2)))))) := by
+    have hm := Nat.mul_le_mul_left 3 hprod
+    rw [hmono] at hm
+    have heq : 3 * (1360034 * ((M.Q + T + 2) * ((M.Q + T + 2) * ((M.Q + T + 2)
+          * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2)))))))
+        = 4080102 * ((M.Q + T + 2) * ((M.Q + T + 2) * ((M.Q + T + 2)
+          * ((M.Q + T + 2) * ((M.Q + T + 2) * (M.Q + T + 2)))))) := by
+      simp only [Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm]
+    rw [heq] at hm
+    exact Nat.le_trans hm (Nat.mul_le_mul_right _ (by omega))
+  exact Nat.le_trans hb hfin
+
+theorem tapeNetlist2_numGates_poly (M : Machine 2) (c deg : Nat) :
+    ∃ a d : Nat, ∀ n1 n2 : Nat,
+      (tapeNetlist2 M (c * (n1 + n2 + 1) ^ deg) n1 n2).numGates
+        ≤ a * (n1 + n2 + 1) ^ d := by
+  refine ⟨5000000 * (27 * (M.Q + c + 2)) ^ 6, 6 * Nat.max deg 1,
+    fun n1 n2 => ?_⟩
+  have hb := tapeNetlist2_numGates_k6 M (c * (n1 + n2 + 1) ^ deg) n1 n2
+  have hK6eq : ((M.Q + c * (n1 + n2 + 1) ^ deg + 2)
+        * ((M.Q + c * (n1 + n2 + 1) ^ deg + 2)
+        * ((M.Q + c * (n1 + n2 + 1) ^ deg + 2)
+        * ((M.Q + c * (n1 + n2 + 1) ^ deg + 2)
+        * ((M.Q + c * (n1 + n2 + 1) ^ deg + 2)
+        * (M.Q + c * (n1 + n2 + 1) ^ deg + 2))))))
+      = (M.Q + c * (n1 + n2 + 1) ^ deg + 2) ^ 6 := by
+    rw [show (M.Q + c * (n1 + n2 + 1) ^ deg + 2) ^ 6
+          = (((((M.Q + c * (n1 + n2 + 1) ^ deg + 2)
+              * (M.Q + c * (n1 + n2 + 1) ^ deg + 2))
+              * (M.Q + c * (n1 + n2 + 1) ^ deg + 2))
+              * (M.Q + c * (n1 + n2 + 1) ^ deg + 2))
+              * (M.Q + c * (n1 + n2 + 1) ^ deg + 2))
+              * (M.Q + c * (n1 + n2 + 1) ^ deg + 2) from by
+      simp [Nat.pow_succ]]
+    simp only [Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm]
+  rw [hK6eq] at hb
+  have hdeg : deg ≤ Nat.max deg 1 := Nat.le_max_left _ _
+  have hNpos : 0 < n1 + n2 + 1 := by omega
+  have hN1 : 1 ≤ (n1 + n2 + 1) ^ Nat.max deg 1 := Nat.one_le_pow _ _ hNpos
+  have hE : 1 ≤ 9 * (M.Q + c + 2) := by omega
+  have h1 : M.Q ≤ 9 * (M.Q + c + 2) * (n1 + n2 + 1) ^ Nat.max deg 1 := by
+    have : M.Q ≤ 9 * (M.Q + c + 2) := by omega
+    exact Nat.le_trans this (Nat.le_mul_of_pos_right _ (by omega))
+  have h2 : c * (n1 + n2 + 1) ^ deg
+      ≤ 9 * (M.Q + c + 2) * (n1 + n2 + 1) ^ Nat.max deg 1 := by
+    have hp : (n1 + n2 + 1) ^ deg ≤ (n1 + n2 + 1) ^ Nat.max deg 1 :=
+      Nat.pow_le_pow_right hNpos hdeg
+    have hc : c ≤ 9 * (M.Q + c + 2) := by omega
+    exact Nat.mul_le_mul hc hp
+  have h3 : 2 ≤ 9 * (M.Q + c + 2) * (n1 + n2 + 1) ^ Nat.max deg 1 := by
+    have : 2 ≤ 9 * (M.Q + c + 2) := by omega
+    exact Nat.le_trans this (Nat.le_mul_of_pos_right _ (by omega))
+  have hKle : M.Q + c * (n1 + n2 + 1) ^ deg + 2
+      ≤ ((27 * (M.Q + c + 2)) * (n1 + n2 + 1) ^ Nat.max deg 1) := by
+    have : M.Q + c * (n1 + n2 + 1) ^ deg + 2
+        ≤ 3 * (9 * (M.Q + c + 2) * (n1 + n2 + 1) ^ Nat.max deg 1) := by omega
+    rw [show 3 * (9 * (M.Q + c + 2) * (n1 + n2 + 1) ^ Nat.max deg 1)
+          = (27 * (M.Q + c + 2)) * (n1 + n2 + 1) ^ Nat.max deg 1 from by
+      simp only [Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm]] at this
+    exact this
+  have hpow : (M.Q + c * (n1 + n2 + 1) ^ deg + 2) ^ 6
+      ≤ ((27 * (M.Q + c + 2)) * (n1 + n2 + 1) ^ Nat.max deg 1) ^ 6 :=
+    Nat.pow_le_pow_left hKle 6
+  have hsplit : ((27 * (M.Q + c + 2)) * (n1 + n2 + 1) ^ Nat.max deg 1) ^ 6
+      = (27 * (M.Q + c + 2)) ^ 6 * ((n1 + n2 + 1) ^ Nat.max deg 1) ^ 6 :=
+    Nat.mul_pow _ _ 6
+  have hnn : ((n1 + n2 + 1) ^ Nat.max deg 1) ^ 6
+      = (n1 + n2 + 1) ^ (6 * Nat.max deg 1) := by
+    rw [← Nat.pow_mul]
+    congr 1
+    omega
+  rw [hsplit, hnn] at hpow
+  calc (tapeNetlist2 M (c * (n1 + n2 + 1) ^ deg) n1 n2).numGates
+      ≤ 5000000 * (M.Q + c * (n1 + n2 + 1) ^ deg + 2) ^ 6 := hb
+    _ ≤ 5000000 * ((27 * (M.Q + c + 2)) ^ 6
+          * (n1 + n2 + 1) ^ (6 * Nat.max deg 1)) :=
+        Nat.mul_le_mul_left _ hpow
+    _ = (5000000 * (27 * (M.Q + c + 2)) ^ 6) * (n1 + n2 + 1) ^ (6 * Nat.max deg 1) :=
+        (Nat.mul_assoc _ _ _).symm
+
+#print axioms tapeNetlist2_numGates_le
+#print axioms tapeNetlist2_numGates_k6
+#print axioms tapeNetlist2_numGates_poly
+
+#print axioms readTrue2_weight_le
+#print axioms transMux2_cf_weight_le
+#print axioms nextInHead1_weight_le
+#print axioms nextInHead2_weight_le
+#print axioms stepAt2_weight_le
+#print axioms layerWeight2_le
+#print axioms acceptExpr2_weight_le
 
 end PPTwoTape
 end PVNP
