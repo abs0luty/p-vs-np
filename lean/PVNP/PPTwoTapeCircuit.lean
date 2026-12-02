@@ -1337,6 +1337,475 @@ theorem stepVec2_hasInpLt (M : Machine 2) (T n1 n2 b : Nat)
   rcases List.mem_map.mp he with ⟨j, hj, rfl⟩
   exact stepAt2_hasInpLt M T n1 n2 b hb1 hb2 j
 
+/-! ## Stage 2(d): layered build and the whole netlist
+
+`emitAll` and all its correctness/well-formedness/input-bound/size lemmas are
+already generic over the expression list, so they are reused verbatim.  Only
+`buildLayers2` (which picks `stepVec2Expr`) and the layer invariant are new. -/
+
+theorem stepVec2Expr_length (M : Machine 2) (T n1 n2 : Nat) :
+    (stepVec2Expr M T n1 n2).length = regCount2 M.Q T := by
+  simp [stepVec2Expr]
+
+theorem enc2_length (M : Machine 2) (T : Nat) (A : AbsCfg2 M) :
+    (enc2 T A).length = regCount2 M.Q T := by
+  simp [enc2]
+
+theorem stepVec2_get (M : Machine 2) (T n1 n2 : Nat) (j : Nat)
+    (hj : j < regCount2 M.Q T) :
+    (stepVec2Expr M T n1 n2)[j]? = some (stepAt2Expr M T n1 n2 j) := by
+  unfold stepVec2Expr
+  rw [List.getElem?_map, List.getElem?_range hj]
+  rfl
+
+theorem absStep2_x1 {M : Machine 2} (A : AbsCfg2 M) : (absStep2 A).x1 = A.x1 := rfl
+theorem absStep2_x2 {M : Machine 2} (A : AbsCfg2 M) : (absStep2 A).x2 = A.x2 := rfl
+
+def buildLayers2 (M : Machine 2) (T n1 n2 : Nat) :
+    Nat → Nat → List Nat → List Gate × List Nat
+  | 0, _, env => ([], env)
+  | fuel + 1, k, env =>
+      let re := emitAll (stepVec2Expr M T n1 n2) env k
+      let rr := buildLayers2 M T n1 n2 fuel (k + re.1.length) re.2
+      (re.1 ++ rr.1, rr.2)
+
+theorem buildLayers2_correct (M : Machine 2) (T n1 n2 : Nat) (σ : Nat → Bool)
+    (x w : BinStr)
+    (hσ1 : ∀ i, i < n1 → σ i = x.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = w.getD i false)
+    (hn1 : n1 = x.length) (hn2 : n2 = w.length)
+    (fuel k : Nat) (env : List Nat) (gatesSoFar : List Gate) (A : AbsCfg2 M)
+    (hAx1 : A.x1 = x) (hAx2 : A.x2 = w) (hlen : gatesSoFar.length = k)
+    (henvlen : env.length = regCount2 M.Q T)
+    (henvok : ∀ j, j < regCount2 M.Q T → ∃ r, env[j]? = some r ∧ r < k)
+    (hval : ∀ j, j < regCount2 M.Q T →
+        (Netlist.evalListAux gatesSoFar [] σ).getD (env.getD j 0) false
+          = (enc2 T A).getD j false)
+    (hfuel : fuel ≤ T)
+    (hip1 : A.ipos1 ≤ T - fuel) (hip2 : A.ipos2 ≤ T - fuel)
+    (hwh : A.wh ≤ 2 * T - fuel) :
+    ∀ j, j < regCount2 M.Q T →
+      ∃ r, (buildLayers2 M T n1 n2 fuel k env).2[j]? = some r ∧
+        r < k + (buildLayers2 M T n1 n2 fuel k env).1.length ∧
+        (Netlist.evalListAux (gatesSoFar ++ (buildLayers2 M T n1 n2 fuel k env).1) [] σ).getD r false
+          = (enc2 T (absRun2 fuel A)).getD j false := by
+  induction fuel generalizing k env gatesSoFar A with
+  | zero =>
+      intro j hj
+      have hR : regCount2 M.Q T = env.length := by rw [henvlen]
+      have hjenv : j < env.length := by rw [← hR]; exact hj
+      refine ⟨env[j], ?_, ?_, ?_⟩
+      · show env[j]? = some env[j]
+        exact List.getElem?_eq_getElem hjenv
+      · obtain ⟨r0, hr0, hk0⟩ := henvok j hj
+        rw [List.getElem?_eq_getElem hjenv] at hr0
+        injection hr0 with heq
+        rw [heq]; exact hk0
+      · rw [show buildLayers2 M T n1 n2 0 k env = ([], env) from rfl, List.append_nil]
+        have hgd : env.getD j 0 = env[j] := by
+          rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hjenv]; rfl
+        rw [← hgd]
+        exact hval j hj
+  | succ fuel ih =>
+      intro j hj
+      let re := emitAll (stepVec2Expr M T n1 n2) env k
+      let kL := k + re.1.length
+      let rr := buildLayers2 M T n1 n2 fuel kL re.2
+      have hre : emitAll (stepVec2Expr M T n1 n2) env k = re := rfl
+      have hrr : buildLayers2 M T n1 n2 fuel kL re.2 = rr := rfl
+      have hR : regCount2 M.Q T = re.2.length := by
+        rw [← hre, emitAll_length, stepVec2Expr_length]
+      have hrelen : re.2.length = regCount2 M.Q T := by rw [hR]
+      have hjL : j < re.2.length := by rw [hrelen]; exact hj
+      have hout : re.2[j]? = some re.2[j] := List.getElem?_eq_getElem hjL
+      have hlenV : (Netlist.evalListAux gatesSoFar [] σ).length = k := by
+        simp [Netlist.evalListAux_length, hlen]
+      obtain ⟨e, he, _hbound, hvalE⟩ :=
+        emitAll_correct (stepVec2Expr M T n1 n2) env k (Netlist.evalListAux gatesSoFar [] σ) σ
+          (stepVec2_subEnv M T n1 n2 env k henvok) hlenV j re.2[j] hout
+      have hget := stepVec2_get M T n1 n2 j hj
+      have heEq : e = stepAt2Expr M T n1 n2 j := by
+        rw [hget] at he; injection he with hh; exact hh.symm
+      have hregs : (stepAt2Expr M T n1 n2 j).RegsBelow (regCount2 M.Q T) :=
+        stepAt2_regsBelow M T n1 n2 j hj
+      have hcons : ∀ i, i < (enc2 T A).length →
+          (Netlist.evalListAux gatesSoFar [] σ).getD (env.getD i 0) false
+            = (enc2 T A).getD i false := by
+        intro i hi; rw [enc2_length] at hi; exact hval i hi
+      have hstepv : ∀ i, i < regCount2 M.Q T →
+          (stepAt2Expr M T n1 n2 i).evalV σ (enc2 T A)
+            = (enc2 T (absStep2 A)).getD i false := by
+        intro i hi
+        rw [stepAt2_eval M T n1 n2 A σ
+              (fun jj hjj => by rw [hAx1]; exact hσ1 jj hjj)
+              (fun jj hjj => by rw [hAx2]; exact hσ2 jj hjj)
+              (by rw [hAx1]; exact hn1) (by rw [hAx2]; exact hn2)
+              (by omega) (by omega) (by omega) i hi]
+        exact (enc2_getD T (absStep2 A) i hi).symm
+      have hvalL : ∀ i, i < regCount2 M.Q T →
+          (Netlist.evalListAux (gatesSoFar ++ re.1) [] σ).getD (re.2.getD i 0) false
+            = (enc2 T (absStep2 A)).getD i false := by
+        intro i hi
+        have hiL : i < re.2.length := by rw [hrelen]; exact hi
+        have houti : re.2[i]? = some re.2[i] := List.getElem?_eq_getElem hiL
+        obtain ⟨e', he', _hb', hv'⟩ :=
+          emitAll_correct (stepVec2Expr M T n1 n2) env k
+            (Netlist.evalListAux gatesSoFar [] σ) σ
+            (stepVec2_subEnv M T n1 n2 env k henvok) hlenV i re.2[i] houti
+        have hget' := stepVec2_get M T n1 n2 i hi
+        have he'eq : e' = stepAt2Expr M T n1 n2 i := by
+          rw [hget'] at he'; injection he' with hh; exact hh.symm
+        rw [Netlist.evalListAux_append]
+        have hgdi : re.2.getD i 0 = re.2[i] := by
+          rw [List.getD_eq_getElem?_getD, houti]; rfl
+        rw [hgdi, hv', he'eq]
+        rw [evalEnv_eq_evalV (e := stepAt2Expr M T n1 n2 i) (v := enc2 T A)
+              (enc2_length M T A ▸ stepAt2_regsBelow M T n1 n2 i hi)
+              (by intro ii hii; rw [enc2_length] at hii; exact hval ii hii)]
+        exact hstepv i hi
+      have hlenL : (gatesSoFar ++ re.1).length = kL := by
+        rw [List.length_append, hlen]
+      have henvokL : ∀ i, i < regCount2 M.Q T →
+          ∃ r, re.2[i]? = some r ∧ r < kL := by
+        intro i hi
+        have hiL : i < re.2.length := by rw [hrelen]; exact hi
+        obtain ⟨e', he', hb', _hv'⟩ :=
+          emitAll_correct (stepVec2Expr M T n1 n2) env k
+            (Netlist.evalListAux gatesSoFar [] σ) σ
+            (stepVec2_subEnv M T n1 n2 env k henvok) hlenV i re.2[i]
+            (List.getElem?_eq_getElem hiL)
+        exact ⟨re.2[i], List.getElem?_eq_getElem hiL, hb'⟩
+      have hfuel' : fuel ≤ T := by omega
+      have hip1' : (absStep2 A).ipos1 ≤ T - fuel := by
+        have := hip1
+        have hstep : (absStep2 A).ipos1
+            = shiftHead A.ipos1
+                ((M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A)
+                  (absCell2 A)).2.2.2 0) := absStep2_ipos1_r A
+        rw [hstep]
+        cases ((M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A)
+          (absCell2 A)).2.2.2 0) <;> simp [shiftHead] <;> omega
+      have hip2' : (absStep2 A).ipos2 ≤ T - fuel := by
+        have := hip2
+        have hstep : (absStep2 A).ipos2
+            = shiftHead A.ipos2
+                ((M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A)
+                  (absCell2 A)).2.2.2 1) := absStep2_ipos2_r A
+        rw [hstep]
+        cases ((M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A)
+          (absCell2 A)).2.2.2 1) <;> simp [shiftHead] <;> omega
+      have hwh' : (absStep2 A).wh ≤ 2 * T - fuel := by
+        have := hwh
+        have hstep : (absStep2 A).wh
+            = shiftHead A.wh
+                ((M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A)
+                  (absCell2 A)).2.2.1) := absStep2_wh_r A
+        rw [hstep]
+        cases ((M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A)
+          (absCell2 A)).2.2.1) <;> simp [shiftHead] <;> omega
+      have hAx1' : (absStep2 A).x1 = x := by rw [absStep2_x1, hAx1]
+      have hAx2' : (absStep2 A).x2 = w := by rw [absStep2_x2, hAx2]
+      obtain ⟨r, hrout, hrbound, hrval⟩ :=
+        ih kL re.2 (gatesSoFar ++ re.1) (absStep2 A) hAx1' hAx2' hlenL hrelen
+          henvokL hvalL hfuel' hip1' hip2' hwh' j hj
+      have hbuild : buildLayers2 M T n1 n2 (fuel + 1) k env = (re.1 ++ rr.1, rr.2) := rfl
+      refine ⟨r, ?_, ?_, ?_⟩
+      · rw [hbuild]; exact hrout
+      · rw [hbuild, List.length_append]
+        have he : k + (re.1.length + rr.1.length) = kL + rr.1.length := by
+          rw [show kL = k + re.1.length from rfl]; omega
+        rw [he]; exact hrbound
+      · rw [hbuild]
+        rw [show gatesSoFar ++ (re.1 ++ rr.1) = (gatesSoFar ++ re.1) ++ rr.1 from
+          (List.append_assoc _ _ _).symm]
+        rw [show absRun2 (fuel + 1) A = absRun2 fuel (absStep2 A) from rfl]
+        exact hrval
+
+theorem enc2At_startAbs2_irrel (M : Machine 2) (T j : Nat) (x w : BinStr) :
+    enc2At T (startAbs2 M [] [] T) j = enc2At T (startAbs2 M x w T) j := rfl
+
+def initGates2 (M : Machine 2) (T : Nat) : List Gate :=
+  (List.range (regCount2 M.Q T)).map (fun j => Gate.const (enc2At T (startAbs2 M [] [] T) j))
+
+def initOuts2 (M : Machine 2) (T : Nat) : List Nat := List.range (regCount2 M.Q T)
+
+theorem initGates2_length (M : Machine 2) (T : Nat) :
+    (initGates2 M T).length = regCount2 M.Q T := by
+  simp [initGates2]
+
+theorem initOuts2_length (M : Machine 2) (T : Nat) :
+    (initOuts2 M T).length = regCount2 M.Q T := by
+  simp [initOuts2]
+
+theorem init_eval2 (M : Machine 2) (T : Nat) (x w : BinStr) (σ : Nat → Bool) :
+    Netlist.evalList (initGates2 M T) σ = enc2 T (startAbs2 M x w T) := by
+  unfold initGates2 enc2
+  rw [show (List.range (regCount2 M.Q T)).map
+        (fun j => Gate.const (enc2At T (startAbs2 M [] [] T) j))
+      = List.map Gate.const
+          ((List.range (regCount2 M.Q T)).map (enc2At T (startAbs2 M [] [] T)))
+      from (List.map_map (g := Gate.const)
+              (f := fun j => enc2At T (startAbs2 M [] [] T) j)
+              (l := List.range (regCount2 M.Q T))).symm]
+  rw [evalList_consts]
+  apply List.map_congr_left
+  intro j hj
+  exact enc2At_startAbs2_irrel M T j x w
+
+def buildAll2 (M : Machine 2) (T n1 n2 : Nat) : List Gate × List Nat :=
+  buildLayers2 M T n1 n2 T (regCount2 M.Q T) (initOuts2 M T)
+
+def acceptExpr2 (M : Machine 2) (T : Nat) : PPTapeCircuit.Expr :=
+  selExpr M.Q (stateBit2 M)
+    (fun q => if hq : q < M.Q then PPTapeCircuit.Expr.cf (M.accept ⟨q, hq⟩)
+              else PPTapeCircuit.Expr.cf false)
+
+def acceptGates2 (M : Machine 2) (T n1 n2 : Nat) : List Gate :=
+  emitEnv (acceptExpr2 M T) (buildAll2 M T n1 n2).2
+    (regCount2 M.Q T + (buildAll2 M T n1 n2).1.length) |>.1
+
+def tapeNetlist2 (M : Machine 2) (T n1 n2 : Nat) : Netlist :=
+  ⟨initGates2 M T ++ (buildAll2 M T n1 n2).1 ++ acceptGates2 M T n1 n2⟩
+
+theorem buildAll2_hyp_init (M : Machine 2) (T n1 n2 : Nat) (x w : BinStr)
+    (σ : Nat → Bool) (hσ1 : ∀ i, i < n1 → σ i = x.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = w.getD i false)
+    (hn1 : n1 = x.length) (hn2 : n2 = w.length) :
+    ∀ j, j < regCount2 M.Q T →
+      ∃ r, (initOuts2 M T)[j]? = some r ∧ r < regCount2 M.Q T := by
+  intro j hj
+  refine ⟨j, ?_, hj⟩
+  unfold initOuts2
+  exact List.getElem?_range hj
+
+theorem buildAll2_hyp_val (M : Machine 2) (T n1 n2 : Nat) (x w : BinStr)
+    (σ : Nat → Bool) (hσ1 : ∀ i, i < n1 → σ i = x.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = w.getD i false)
+    (hn1 : n1 = x.length) (hn2 : n2 = w.length) :
+    ∀ j, j < regCount2 M.Q T →
+      (Netlist.evalListAux (initGates2 M T) [] σ).getD ((initOuts2 M T).getD j 0) false
+        = (enc2 T (startAbs2 M x w T)).getD j false := by
+  intro j hj
+  have hgd : (initOuts2 M T).getD j 0 = j := by
+    unfold initOuts2
+    simp [List.getD_eq_getElem?_getD, List.getElem?_range hj]
+  rw [hgd]
+  show (Netlist.evalListAux (initGates2 M T) [] σ).getD j false
+      = (enc2 T (startAbs2 M x w T)).getD j false
+  have hv : Netlist.evalListAux (initGates2 M T) [] σ = enc2 T (startAbs2 M x w T) :=
+    init_eval2 M T x w σ
+  rw [hv]
+
+theorem buildAll2_correct (M : Machine 2) (T n1 n2 : Nat) (x w : BinStr)
+    (σ : Nat → Bool) (hσ1 : ∀ i, i < n1 → σ i = x.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = w.getD i false)
+    (hn1 : n1 = x.length) (hn2 : n2 = w.length) :
+    ∀ j, j < regCount2 M.Q T →
+      ∃ r, (buildAll2 M T n1 n2).2[j]? = some r ∧
+        r < regCount2 M.Q T + (buildAll2 M T n1 n2).1.length ∧
+        (Netlist.evalListAux (initGates2 M T ++ (buildAll2 M T n1 n2).1) [] σ).getD r false
+          = (enc2 T (absRun2 T (startAbs2 M x w T))).getD j false := by
+  unfold buildAll2
+  apply buildLayers2_correct M T n1 n2 σ x w hσ1 hσ2 hn1 hn2 T
+    (regCount2 M.Q T) (initOuts2 M T) (initGates2 M T) (startAbs2 M x w T)
+  · rfl
+  · rfl
+  · exact initGates2_length M T
+  · exact initOuts2_length M T
+  · exact buildAll2_hyp_init M T n1 n2 x w σ hσ1 hσ2 hn1 hn2
+  · exact buildAll2_hyp_val M T n1 n2 x w σ hσ1 hσ2 hn1 hn2
+  · exact Nat.le_refl T
+  · show (startAbs2 M x w T).ipos1 ≤ T - T
+    simp only [startAbs2]; omega
+  · show (startAbs2 M x w T).ipos2 ≤ T - T
+    simp only [startAbs2]; omega
+  · show (startAbs2 M x w T).wh ≤ 2 * T - T
+    simp only [startAbs2]; omega
+
+theorem acceptExpr2_regsBelow (M : Machine 2) (T : Nat) :
+    (acceptExpr2 M T).RegsBelow (regCount2 M.Q T) := by
+  unfold acceptExpr2
+  apply selExpr_regsBelow
+  · intro i hi; exact stateBit2_regsBelow M T i hi
+  · intro i hi
+    by_cases hq : i < M.Q
+    · rw [dif_pos hq]; trivial
+    · rw [dif_neg hq]; trivial
+
+theorem acceptExpr2_eval (M : Machine 2) (T n1 n2 : Nat) (x w : BinStr)
+    (σ : Nat → Bool) (hσ1 : ∀ i, i < n1 → σ i = x.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = w.getD i false)
+    (hn1 : n1 = x.length) (hn2 : n2 = w.length) :
+    (acceptExpr2 M T).evalEnv σ
+        (Netlist.evalListAux (initGates2 M T ++ (buildAll2 M T n1 n2).1) [] σ)
+        (buildAll2 M T n1 n2).2
+      = M.accept (absRun2 T (startAbs2 M x w T)).st := by
+  rw [evalEnv_eq_evalV (e := acceptExpr2 M T)
+        (v := enc2 T (absRun2 T (startAbs2 M x w T)))
+        (enc2_length M T (absRun2 T (startAbs2 M x w T)) ▸ acceptExpr2_regsBelow M T) ?_]
+  · unfold acceptExpr2
+    have hb : ∀ i, i < M.Q →
+        (stateBit2 M i).evalV σ (enc2 T (absRun2 T (startAbs2 M x w T)))
+          = decide (i = (absRun2 T (startAbs2 M x w T)).st.val) := by
+      intro i hi
+      rw [enc2_stateBit M T (absRun2 T (startAbs2 M x w T)) σ i hi]
+    rw [selExpr_eval M.Q (stateBit2 M) _ σ (enc2 T (absRun2 T (startAbs2 M x w T)))
+          (absRun2 T (startAbs2 M x w T)).st.val
+          (absRun2 T (startAbs2 M x w T)).st.isLt hb]
+    rw [dif_pos (absRun2 T (startAbs2 M x w T)).st.isLt]
+    rfl
+  · intro j hj
+    rw [enc2_length] at hj
+    obtain ⟨r, hout, _hbound, hvalr⟩ :=
+      buildAll2_correct M T n1 n2 x w σ hσ1 hσ2 hn1 hn2 j hj
+    have hgd : (buildAll2 M T n1 n2).2.getD j 0 = r := by
+      rw [List.getD_eq_getElem?_getD, hout]; rfl
+    rw [hgd]
+    exact hvalr
+
+theorem tapeNetlist2_eval (M : Machine 2) (T n1 n2 : Nat) (x w : BinStr)
+    (hn1 : n1 = x.length) (hn2 : n2 = w.length) :
+    (tapeNetlist2 M T n1 n2).eval (bitOf (x ++ w))
+      = M.accept (absRun2 T (startAbs2 M x w T)).st := by
+  have hQ : 0 < M.Q := Nat.lt_of_le_of_lt (Nat.zero_le _) M.start.isLt
+  have hσ1 : ∀ i, i < n1 → bitOf (x ++ w) i = x.getD i false := by
+    intro i hi
+    rw [bitOf_eq_getD]
+    have hi' : i < x.length := by rw [← hn1]; exact hi
+    rw [PVNP.getD_append_left hi']
+  have hσ2 : ∀ i, i < n2 → bitOf (x ++ w) (n1 + i) = w.getD i false := by
+    intro i hi
+    rw [bitOf_eq_getD]
+    have hi' : i < w.length := by rw [← hn2]; exact hi
+    rw [hn1, PVNP.getD_append_right]
+  have hlenV : (Netlist.evalListAux
+        (initGates2 M T ++ (buildAll2 M T n1 n2).1) [] (bitOf (x ++ w))).length
+      = regCount2 M.Q T + (buildAll2 M T n1 n2).1.length := by
+    rw [Netlist.evalListAux_length]
+    simp [initGates2_length]
+  have hsub : (acceptExpr2 M T).SubEnv (buildAll2 M T n1 n2).2
+      (regCount2 M.Q T + (buildAll2 M T n1 n2).1.length) := by
+    refine regsBelow_subEnv (acceptExpr2_regsBelow M T) ?_
+    intro j hj
+    obtain ⟨r, hr, hb, _⟩ :=
+      buildAll2_correct M T n1 n2 x w (bitOf (x ++ w)) hσ1 hσ2 hn1 hn2 j hj
+    exact ⟨r, hr, hb⟩
+  have hroot : (emitEnv (acceptExpr2 M T) (buildAll2 M T n1 n2).2
+        (regCount2 M.Q T + (buildAll2 M T n1 n2).1.length)).2 + 1
+      = (regCount2 M.Q T + (buildAll2 M T n1 n2).1.length)
+        + (emitEnv (acceptExpr2 M T) (buildAll2 M T n1 n2).2
+            (regCount2 M.Q T + (buildAll2 M T n1 n2).1.length)).1.length := by
+    unfold acceptExpr2
+    exact selExpr_emitEnv_index M.Q (stateBit2 M) _ _ _ hQ
+  have hidx : (initGates2 M T ++ ((buildAll2 M T n1 n2).1 ++ acceptGates2 M T n1 n2)).length - 1
+      = (emitEnv (acceptExpr2 M T) (buildAll2 M T n1 n2).2
+          (regCount2 M.Q T + (buildAll2 M T n1 n2).1.length)).2 := by
+    unfold acceptGates2
+    rw [List.length_append, List.length_append, initGates2_length]
+    omega
+  have hcomb : Netlist.evalListAux (buildAll2 M T n1 n2).1
+        (Netlist.evalList (initGates2 M T) (bitOf (x ++ w))) (bitOf (x ++ w))
+      = Netlist.evalListAux (initGates2 M T ++ (buildAll2 M T n1 n2).1)
+          [] (bitOf (x ++ w)) := by
+    rw [Netlist.evalListAux_append]
+    rfl
+  have haccval := emitEnv_eval (acceptExpr2 M T) (buildAll2 M T n1 n2).2
+      (regCount2 M.Q T + (buildAll2 M T n1 n2).1.length)
+      (Netlist.evalListAux (initGates2 M T ++ (buildAll2 M T n1 n2).1)
+        [] (bitOf (x ++ w))) (bitOf (x ++ w))
+      hsub hlenV
+  unfold tapeNetlist2
+  rw [Netlist.eval]
+  rw [show initGates2 M T ++ (buildAll2 M T n1 n2).1 ++ acceptGates2 M T n1 n2
+        = initGates2 M T ++ ((buildAll2 M T n1 n2).1 ++ acceptGates2 M T n1 n2) from
+      (List.append_assoc _ _ _)]
+  rw [Netlist.evalList_append]
+  rw [Netlist.evalListAux_append]
+  dsimp only []
+  rw [hcomb, hidx]
+  show (Netlist.evalListAux (acceptGates2 M T n1 n2)
+      (Netlist.evalListAux (initGates2 M T ++ (buildAll2 M T n1 n2).1)
+        [] (bitOf (x ++ w))) (bitOf (x ++ w))).getD
+      (emitEnv (acceptExpr2 M T) (buildAll2 M T n1 n2).2
+        (regCount2 M.Q T + (buildAll2 M T n1 n2).1.length)).2 false
+    = M.accept (absRun2 T (startAbs2 M x w T)).st
+  unfold acceptGates2
+  rw [haccval]
+  exact acceptExpr2_eval M T n1 n2 x w (bitOf (x ++ w)) hσ1 hσ2 hn1 hn2
+
+/-! ### Padded-versus-blank equivalence for two input tapes -/
+
+def CfgAgree2 {M : Machine 2} (c₁ c₂ : Config 2 M) : Prop :=
+  c₁.state = c₂.state ∧ c₁.inputs = c₂.inputs ∧ TapeAgree c₁.work c₂.work
+
+theorem stepCfg2_cfgAgree {M : Machine 2} {c₁ c₂ : Config 2 M}
+    (h : CfgAgree2 c₁ c₂) :
+    CfgAgree2 (stepCfg M c₁) (stepCfg M c₂) := by
+  obtain ⟨hs, hi, hw⟩ := h
+  have hcell : c₁.work.cell = c₂.work.cell := hw.1
+  have hread : (fun i => InTape.read (c₁.inputs i)) = (fun i => InTape.read (c₂.inputs i)) := by
+    funext i; rw [hi]
+  have hstep : M.step c₁.state (fun i => InTape.read (c₁.inputs i)) c₁.work.cell
+      = M.step c₂.state (fun i => InTape.read (c₂.inputs i)) c₂.work.cell := by
+    rw [hs, hread, hcell]
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [stepCfg]; rw [hstep]
+  · simp only [stepCfg]; rw [hstep]
+    funext i; rw [hi]
+  · simp only [stepCfg]; rw [hstep]
+    exact TapeAgree.move (c₁.work.write _) (c₂.work.write _) (TapeAgree.write _ _ hw _) _
+
+theorem padded_start_agree2 (M : Machine 2) (T : Nat) (args : Fin 2 → BinStr) :
+    CfgAgree2 (paddedStart2 M T (args 0) (args 1)) (startCfg M args) := by
+  refine ⟨rfl, ?_, ?_⟩
+  · funext i
+    rcases fin2_eq_zero_or_one i with h | h <;> subst h <;>
+      simp [paddedStart2, startCfg]
+  · refine ⟨rfl, ?_, ?_⟩
+    · intro i
+      simp only [paddedStart2, startCfg, Tape.blank, List.getD_eq_getElem?_getD,
+        List.getElem?_replicate]
+      split <;> rfl
+    · intro i
+      simp only [paddedStart2, startCfg, Tape.blank, List.getD_eq_getElem?_getD,
+        List.getElem?_replicate]
+      split <;> rfl
+
+theorem run_cfgAgree2 (M : Machine 2) (T : Nat) (args : Fin 2 → BinStr) :
+    ∀ t, CfgAgree2 (run M t (paddedStart2 M T (args 0) (args 1)))
+      (run M t (startCfg M args)) := by
+  intro t
+  induction t with
+  | zero => exact padded_start_agree2 M T args
+  | succ n ih =>
+      rw [run, run]
+      exact stepCfg2_cfgAgree ih
+
+theorem run_padded_state_eq2 (M : Machine 2) (T : Nat) (args : Fin 2 → BinStr) :
+    (run M T (paddedStart2 M T (args 0) (args 1))).state
+      = (run M T (startCfg M args)).state :=
+  (run_cfgAgree2 M T args T).1
+
+theorem tapeNetlist2_eval_startCfg (M : Machine 2) (T n1 n2 : Nat)
+    (args : Fin 2 → BinStr)
+    (hn1 : n1 = (args 0).length) (hn2 : n2 = (args 1).length) :
+    (tapeNetlist2 M T n1 n2).eval (bitOf ((args 0) ++ (args 1)))
+      = M.accept (run M T (startCfg M args)).state := by
+  rw [tapeNetlist2_eval M T n1 n2 (args 0) (args 1) hn1 hn2]
+  have h1 : (absRun2 T (startAbs2 M (args 0) (args 1) T)).st
+      = (run M T (paddedStart2 M T (args 0) (args 1))).state := by
+    have h := congrArg (fun c : Config 2 M => c.state)
+      (toConfig2_absRun (M := M) T (args 0) (args 1) T (Nat.le_refl T))
+    exact h
+  rw [h1, run_padded_state_eq2]
+
+#print axioms buildAll2_correct
+#print axioms tapeNetlist2_eval
+#print axioms tapeNetlist2_eval_startCfg
+#print axioms tapeNetlist2_eval
+
+#print axioms buildLayers2_correct
+
 #print axioms stepAt2_hasInpLt
 #print axioms stepVec2_hasInpLt
 

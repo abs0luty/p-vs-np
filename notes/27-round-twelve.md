@@ -364,7 +364,21 @@ head-update expressions, and the full step gadget
 and the external-input bounds (`stepVec2_hasInpLt`, with the design that the external input is the
 concatenation `x ++ w`, tape-2 bit `p` being `Expr.inp (n1 + p)`).
 
-What remains: the layer composition `emitAll2`/`buildLayers2` and `tapeNetlist2_eval_startCfg`;
-then the weight bounds (projected by analogy as `stepAt2 ≤ ~22000*K2³`, `layerWeight2 ≤ ~200000*K2⁴`,
-`numGates2 ≤ ~22,000,000*K2⁶`, with `K2 = Q+6T+4` — a projection, not proved); and the `PolyTime2`
-capstone. 
+The layer composition is proved: `buildLayers2_correct` (the simulation invariant with
+`ipos1, ipos2 ≤ T − fuel` and `wh ≤ 2T − fuel`), `buildAll2_correct`, the padded-versus-blank
+relation `CfgAgree2`/`run_padded_state_eq2`, and the main theorem
+
+```
+tapeNetlist2_eval_startCfg (M : Machine 2) (T n1 n2 : Nat) (args : Fin 2 → BinStr)
+    (hn1 : n1 = (args 0).length) (hn2 : n2 = (args 1).length) :
+    (tapeNetlist2 M T n1 n2).eval (bitOf (args 0 ++ args 1))
+      = M.accept (run M T (startCfg M args)).state
+```
+
+So the two-tape circuit is semantically complete: its accept bit is the verifier's accept bit on the
+input pair, with the external input the concatenation `x ++ w`. All footprints are
+`[propext, Quot.sound]`.
+
+What remains: the weight bounds (projected by analogy as `stepAt2 ≤ ~22000*K2³`,
+`layerWeight2 ≤ ~200000*K2⁴`, `numGates2 ≤ ~22,000,000*K2⁶`, with `K2 = Q+6T+4` — a projection, not
+proved) and the `PolyTime2` capstone. 
