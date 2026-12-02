@@ -133,3 +133,8 @@ avg_sens
 # round-eleven Lean clones
 /kl_ppoly/
 /mcsp_dag/
+
+# round-twelve Lean clones
+/poly_circuit_lean/
+/mcsp_local_lean/
+/resolution_lean/
