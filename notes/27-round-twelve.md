@@ -244,3 +244,47 @@ about 6,971. Among the low-cost functions there are 75 NPN classes, with class-m
 **Not certified.** The exact cost of the 47,962 counted (and 44,866 free-NOT) `n = 4` functions at
 ≥ 7 — only "≥ 7" is proved. For `n = 5`, exact costs ≥ 6: a depth-5 BFS would need about `2.8 × 10^8`
 states (~60 GB), so the ≥ 6 bound is hard but not tight.
+
+## The compute-circuit: a fanout netlist for the run
+
+The last gap in the Cook–Levin chain is a circuit that *computes* the run from the input, rather
+than checking a supplied one. `PVNP/PPTapeCircuit.lean` (2118 lines) builds that circuit.
+
+**The construction.** A small expression language `Expr` (`inp`/`reg`/`cf`/`and`/`or`/`not`) with
+`evalV`/`evalEnv` and a generic emitter `emitEnv` (proved correct, well-formed, with a gate-count
+equation and an input-bound lemma). A configuration is represented absolutely: `AbsCfg` records the
+state, the input-head position, a cell function, and the work-head position; `absStep`/`absRun` are
+the abstract dynamics. The fixed-width register block is `regCount Q T = Q + (T+1) + 2*(2T+1)`, and
+each time step is one gadget `stepVecExpr` whose environment is the previous layer's output indices.
+`buildLayers` therefore composes `T` copies of the *same* gadget with re-indexing, so the netlist is a
+genuine fanout DAG — sharing is preserved and there is no formula blow-up.
+
+**Proved.**
+
+* `emitEnv_eval`, `emitEnv_wellFormed`, `emitEnv_numGates`, `emitEnv_inputsBelow`;
+* `toConfig_absStep` — one abstract step commutes with `stepCfg M`, given the head bounds
+  `0 < wh < 2T`;
+* `buildLayers_correct` — after `fuel` layers the registers encode `absRun fuel A`, carrying the
+  head bounds `ipos ≤ T − fuel` and `wh ≤ 2T − fuel`;
+* `buildAll_correct` — the final registers encode `absRun T (startAbs M x T)`;
+* `tapeNetlist_eval` — `(tapeNetlist M T n).eval (bitOf x) = M.accept (absRun T (startAbs M x T)).st`
+  for `|x| = n`;
+* `tapeNetlist_wellFormed` and `emitAll_inputsBelow`.
+
+Footprints: all of the above are `[propext, Quot.sound]`, except `tapeNetlist_wellFormed`, which adds
+`Classical.choice`.
+
+**What is still missing.**
+
+1. The multi-step decode: `toConfig T (absRun T (startAbs M x T)) = run M T (paddedStart M T x)`,
+   needing a head-trajectory induction (`T − s ≤ wh ≤ T + s`, `ipos ≤ s`), and the padded-versus-blank
+   tape equivalence giving `M.accept (paddedStart run).state = M.accept (startCfg run).state`. The
+   single-step lemma is done; this is the induction that closes the loop.
+2. The gate-count bound. `emitAll_numGates` and `buildLayers_numGates` were drafted and removed to
+   keep the build green. The intended explicit bound is
+   `numGates = regCount Q T + T*layerWeight + acceptWeight`, with `layerWeight` polynomial in `Q, T`.
+3. The `inputsBelow` assembly: the generic `emitAll_inputsBelow` is proved, but the `HasInp` bound for
+   `stepVecExpr` and the gluing through `buildLayers` are not.
+
+So this is the compute-circuit *skeleton* with single-step semantics and the accept bit proved, not
+yet `P ⊆ P/poly`. The remaining work is mechanical induction, not a missing construction.
