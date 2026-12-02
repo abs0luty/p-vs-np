@@ -152,6 +152,7 @@ lean/
   PVNP/Complexity.lean   explicit machine model, absorbing halts, P and NP
   PVNP/PH.lean           Σ/Π hierarchy and the P = NP collapse
   PVNP/CookLevin.lean    Cook–Levin fragment over the Tseitin encoding
+  PVNP/Resolution.lean   resolution refutations, soundness, PHP_2, DPLL extraction (conditional)
   PVNP/MCSP.lean         MCSP over formulas: definition, codec, verifier, conditional InNP
   PVNP/MCSPDAG.lean      MCSP over netlists, with MCSP → MCSPDAG and a refuted converse
   PVNP/Avoid.lean        finite range avoidance, pigeonhole, and the JK/RW statements

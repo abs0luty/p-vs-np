@@ -122,3 +122,39 @@ generality barrier: a bridge working for arbitrary tautologies would prove `NEXP
 out of reach.
 
 **Not accessed.** The JACM PDF itself (403); theorem numbers may differ in the journal version.
+
+## Resolution in Lean
+
+`PVNP/Resolution.lean` (551 lines) formalises resolution refutations over the existing Tseitin
+syntax.
+
+**Definitions.** A literal is `⟨var, pos⟩`; `resolve v c₁ c₂` erases `v⁺` from `c₁` and `v⁻` from
+`c₂` and concatenates (no dedup). A certificate `Step F prev c` is either `init` (a clause of `F`)
+or `res ci cj v` for clauses already in `prev`; `Proof F lines` is a list of steps; `Refutable F`
+says some proof derives the empty clause.
+
+**Soundness.** `resolve_sat`, `step_sat`, `proof_sat`, `not_sat_nil`, and
+`refutable_sound : Refutable F → ¬ SAT F`, and its model form `soundness : Refutable F → ∀ s,
+¬ CNF.sat s F`. This is the core theorem: a resolution refutation certifies unsatisfiability.
+
+**A verified example.** `PHP_2` (three pigeons, two holes, nine clauses): `php2_refutable` is an
+explicit 19-line derivation with the side conditions discharged by `decide`, `php2_unsat` and
+`php2_not_sat` follow, and a separate `example` checks that the final line is `[]`.
+
+**DPLL extraction, partially.** `TreeRefutes F` is `empty`/`unit`/`split`, a complete DPLL tree with
+unit propagation; `restrict` drops satisfied clauses and deletes the falsified literal. Proved:
+`refutable_of_refutable_restrict` (restriction lifting), and `tree_refutes_refutable`: the `empty`
+and `unit` cases are unconditional, the `split` case uses `DPLLSplitLemma`. That lemma — refutations
+of `F ++ [[v⁺]]` and `F ++ [[v⁻]]` combine to a refutation of `F` — is **stated, not assumed**: it is
+a `Prop` hypothesis, semantically true by resolution completeness, and its formal proof needs an
+assumption-elimination/weakening argument that was not formalised.
+
+**Polynomial families.** `PolySizeRefutations family` and
+`poly_size_refutations_unsat : PolySizeRefutations family → ∀ n, ¬ SAT (family n)`.
+
+Footprints: `php2_refutable` and `Proof.append` are `[propext]`; the main theorems are
+`[propext, Quot.sound]`. No `Classical.choice`, no `sorry`, no user axioms.
+
+The Cook–Reckhow correspondence is a comment only. As [note 26](26-round-seven.md) records,
+resolution hardness separates proof systems, not `NP` from `coNP`; here only the upper-bound side —
+refutation implies unsatisfiability — is formalised.

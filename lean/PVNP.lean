@@ -5,6 +5,7 @@ import PVNP.Ladner
 import PVNP.AbelianSquares
 import PVNP.Complexity
 import PVNP.CookLevin
+import PVNP.Resolution
 import PVNP.Tableau
 import PVNP.MCSP
 import PVNP.MCSPDAG
