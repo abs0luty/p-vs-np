@@ -75,6 +75,7 @@ On that model:
 | P = NP ⟹ Σ_k ⊆ P (collapse of the hierarchy) | proved at level 1; general `k` from `PairBridge` |
 | Cook–Levin reduction to SAT | proved conditional on `MachineToCircuit` |
 | tableau circuit: satisfiable ⇔ accepting run | proved in Lean |
+| tableau circuit gate count | proved: explicit `O(T³)` bound |
 | NP ⊆ P/poly ∧ `KLVerification` ⟹ Π₂ ⊆ Σ₂ | proved in Lean |
 | P ≠ NP | **open** |
 
@@ -154,7 +155,7 @@ lean/
   PVNP/MCSP.lean         Minimum Circuit Size Problem: definition and basic bounds
   PVNP/KarpLipton.lean   P/poly, the KL reduction, the isolated verification step
   PVNP/Degeneracy.lean   the old model's collapse, machine-checked
-  PVNP/Tableau.lean      the Cook–Levin tableau: full satisfiability/acceptance equivalence
+  PVNP/Tableau.lean      the Cook–Levin tableau: equivalence proved, with an explicit O(T³) gate bound
   PVNP/Audit.lean        axiom audit
 ```
 

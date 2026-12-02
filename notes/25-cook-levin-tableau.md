@@ -72,40 +72,33 @@ accepts, so the soundness half now has content. The vacuity caveat is removed.
 
 ## What is still not proved
 
-**1. The gate-count bound.** Partial, and further than before. The structural toolkit is proved:
-`sum_map_const`, `length_flatMap_le`, `allReads_length_le` (`(allReads k).length ≤ 3^k`), the
-per-constructor bounds `numGates_mkAll_le`, `numGates_mkAny_le`, `numGates_mkEq_le`,
-`numGates_mkAnd_le`, `numGates_mkImp_le`, `numGates_mkLit_le`, and now the gadget bounds:
+**1. The gate-count bound.** Proved. For a machine with `Q` states, `k` input tapes and budget `T`,
+with `sc = Q + T + 1` and the explicit closed-form sum `gateB = startGateB + rowGateB + stepGateB +
+finalGateB`:
 
-* `numGates_ohShift_le` (≤ 2), `numGates_contShift_le` (≤ 2);
-* `numGates_nonemptyLen_le` (≤ `sc+2`);
-* `numGates_leftHeadD_le`, `numGates_rightHeadD_le` (≤ `sc+3`);
-* `numGates_cellNext_le` (≤ `sc+3`), `numGates_readMatchTape_le` (≤ `sc+2`);
-* `numGates_readMatch_le` (≤ `readGateB`), `numGates_workMatch_le` (≤ 1),
-  `numGates_activeMatch_le` (≤ `activeGateB`),
+* `startGateB = (Q + k*sc + 4*sc + 1)*11 + 2`
+* `rowGateB = (k+3)*((sc+2)+1) + 2`
+* `finalGateB = Q + 3`
+* `readGateB = k*(sc+3) + 2`, `activeGateB = readGateB + 3`
+* `nextLenB = Q + k*sc + 4*sc + 1`, `nextGateB = nextLenB*((2*sc+12)+1) + 2`
+* `transGateB = activeGateB + nextGateB + 2`
+* `stepGateB = (Q*3^k*2)*(transGateB+1) + 2`,
 
-together with closed-form bound functions `startGateB`, `rowGateB`, `finalGateB`, `readGateB`,
-`activeGateB`, `nextLenB`, `nextGateB`, `transGateB`, `stepGateB`, `gateB`.
+the theorem
 
-The single missing lemma is `numGates_nextRowConstraint_le`:
-`(nextRowConstraint M T t q0 wv wd ids).numGates ≤ nextGateB M.Q k T`. It needs two facts about the
-explicit clause list: (1) every element is ≤ `2*sc+12`, a seven-way split of a right-associated
-concatenation of five `List.map`s, one nested `List.flatMap` and a singleton, each discharged by
-`mkEq_inp_bound` plus the gadget bounds above; (2) `list.length ≤ Q + k*sc + 4*sc + 1`, using
-`length_flatMap_le` on the head group. The obstruction is tactic-level list destructuring, not a
-mathematical gap; the unfinished lemma was removed rather than left broken or weakened.
+```
+theorem numGates_tableauCircuit_le (M) (args) (T) :
+    (tableauCircuit M args T).numGates ≤ (2*T + 3) * (gateB M.Q k T + 1) + 2
+```
 
-With it, the chain would be `numGates_transitionConstraint_le`, `numGates_stepCircuit_le`,
-`numGates_startCircuit_le`, `numGates_rowNonempty_le`, `numGates_finalCircuit_le`, and finally
-`numGates_tableauCircuit_le`: `(2T+3) * (gateB M.Q k T + 1) + 1`, with dominant term
-`Q * 3^k * (k*sc+Q) * sc` where `sc = Q+T+1` — **degree 3 in `T`**, with a `3^k` factor. None of
-those is claimed yet.
+is proved with footprint `[propext, Quot.sound]`. For fixed `Q, k` this is `O(T³)`, with dominant
+term `Q * 3^k * (k*sc + Q) * sc`. A `C*(T+1)³` monomial corollary is not stated: reducing the
+explicit closed form to that monomial needs nonlinear arithmetic unavailable without Mathlib, so the
+exact bound is the deliverable.
 
-**Correction.** My brief suggested a degree-2 shape, `(T+1)*(Q+T+1)*(k+6)*C` with `C` depending only
-on `Q,k`. That is wrong: `stepCircuit` has `Q*3^k*2` transitions, each carrying a
-`nextRowConstraint` of about `k*(Q+T)` clauses of about `Q+T` gates, repeated for `T` steps. The
-honest closed form is cubic in `T` and the constant must absorb `3^k`. No final `numGates` theorem
-is claimed; the agent declined to assert an unproved bound, which is the right call.
+The assembly uses the helper lemmas `numGates_le_of_mem_map`, `numGates_le_of_mem_flatMap` and
+`numGates_le_of_mem_append`. The earlier blocker was substituting a `∀ c ∈ L` binder after
+`List.mem_*`; routing membership through those helpers avoids it.
 
 **2. No `MachineToCircuit` instantiation.** The tableau takes the run itself as the witness, so the
 circuit family is indexed by `args` (input plus witness) rather than by the input alone. A
@@ -122,5 +115,5 @@ file and `P ⊆ P/poly`.
 | circuit soundness | proved |
 | circuit completeness | proved |
 | `sat_iff_run` (full equivalence) | proved |
-| polynomial gate count | partial: toolkit proved, gadget bounds and assembly open |
+| polynomial gate count | proved: explicit `O(T³)` bound, `[propext, Quot.sound]` |
 | `MachineToCircuit` | open, needs a compute-circuit |

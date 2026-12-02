@@ -1901,26 +1901,19 @@ theorem sat_imp_acceptsWithin (M : Machine k) (args : Fin k → BinStr) (T : Nat
 
 /-! ## What remains
 
-The gate-count bound is partly formalised.  In place: the structural toolkit
-(`sum_map_const`, `length_flatMap_le`, `allReads_length_le`,
-`numGates_mkAll_le`, `numGates_mkAny_le`, `numGates_mkEq_le`,
-`numGates_mkAnd_le`, `numGates_mkImp_le`, `numGates_mkLit_le`), the bound
-functions (`startGateB`, `rowGateB`, `finalGateB`, `readGateB`, `activeGateB`,
-`nextLenB`, `nextGateB`, `transGateB`, `stepGateB`, `gateB`), and the gadget
-bounds `numGates_ohShift_le` (≤ 2), `numGates_contShift_le` (≤ 2),
-`numGates_nonemptyLen_le` (≤ sc+2), `numGates_leftHeadD_le`/`_rightHeadD_le`
-(≤ sc+3), `numGates_cellNext_le` (≤ sc+3), `numGates_readMatchTape_le` (≤ sc+2),
-`numGates_readMatch_le` (≤ readGateB), `numGates_workMatch_le` (≤ 1), and
-`numGates_activeMatch_le` (≤ activeGateB).  What is missing is the
-`nextRowConstraint` clause-list bound: `mkAll_bound_gen` needs
-`∀ c ∈ nrList, c.numGates ≤ 2*sc+12` (a seven-way split of the concatenation:
-state, heads, left length, left contents, cell, right length, right contents)
-and `nrList.length ≤ nextLenB = Q + k*sc + 4*sc + 1` (the head group uses
-`length_flatMap_le` with inner length `sc`).  After that,
-`numGates_transitionConstraint_le`, `numGates_stepCircuit_le`,
-`numGates_startCircuit_le`, `numGates_rowNonempty_le`,
-`numGates_finalCircuit_le`, and the final `(2*T+3)*(gateB+1)+2` composition are
-straightforward.  No final `numGates` theorem is claimed.
+The gate-count bound is proved: `numGates_tableauCircuit_le` states
+`(tableauCircuit M args T).numGates ≤ (2*T+3) * (gateB M.Q k T + 1) + 2`,
+where `gateB` is the explicit closed-form sum of the start, row, step, and
+final bounds, built from the gadget bounds `numGates_ohShift_le`,
+`numGates_contShift_le`, `numGates_nonemptyLen_le`, `numGates_leftHeadD_le`,
+`numGates_rightHeadD_le`, `numGates_cellNext_le`, `numGates_readMatchTape_le`,
+`numGates_readMatch_le`, `numGates_workMatch_le`, `numGates_activeMatch_le`,
+`numGates_nextRowConstraint_le`, `numGates_transitionConstraint_le`,
+`numGates_stepCircuit_le`, `numGates_startCircuit_le`,
+`numGates_rowNonempty_le`, and `numGates_finalCircuit_le`.  For fixed `Q,k`
+this is `O(T^3)` (dominant term `Q * 3^k * (k*sc+Q) * sc` with
+`sc = Q+T+1`); no `C*(T+1)^3` corollary is stated because it would need
+nonlinear arithmetic not available without Mathlib.
 The remaining `MachineToCircuit` step is also open, for a structural reason:
 the tableau witness is the run itself, so `tableauCircuit` is indexed by the
 full input tuple `args`.  A `CircVerifier` for `V x ·` instead needs a circuit
@@ -2417,7 +2410,7 @@ def startGateB (Q k T : Nat) : Nat :=
 
 /-- Row-nonemptiness gate bound. -/
 def rowGateB (Q k T : Nat) : Nat :=
-  (k + 3) * (slotCount Q T + 3) + 2
+  (k + 3) * ((slotCount Q T + 2) + 1) + 2
 
 /-- Final-clause gate bound. -/
 def finalGateB (Q : Nat) : Nat := Q + 3
@@ -2603,10 +2596,375 @@ theorem mkEq_inp_bound (a : Circuit) (i : Nat) (B : Nat) (ha : a.numGates ≤ B)
   omega
 
 
+theorem numGates_le_of_mem_map {α : Type} {l : List α} {f : α → Circuit} {B : Nat}
+    (h : ∀ x, x ∈ l → (f x).numGates ≤ B) : ∀ c, c ∈ l.map f → c.numGates ≤ B := by
+  intro c hc
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hc
+  exact h x hx
+
+theorem numGates_le_of_mem_flatMap {α : Type} {l : List α} {f : α → List Circuit} {B : Nat}
+    (h : ∀ x, x ∈ l → ∀ c, c ∈ f x → c.numGates ≤ B) :
+    ∀ c, c ∈ l.flatMap f → c.numGates ≤ B := by
+  intro c hc
+  obtain ⟨x, hx, hc'⟩ := List.mem_flatMap.mp hc
+  exact h x hx c hc'
+
+theorem numGates_le_of_mem_append {L₁ L₂ : List Circuit} {B : Nat}
+    (h₁ : ∀ c, c ∈ L₁ → c.numGates ≤ B) (h₂ : ∀ c, c ∈ L₂ → c.numGates ≤ B) :
+    ∀ c, c ∈ L₁ ++ L₂ → c.numGates ≤ B := by
+  intro c hc
+  rcases List.mem_append.mp hc with h | h
+  · exact h₁ c h
+  · exact h₂ c h
+
+theorem numGates_nextRowConstraint_le (M : Machine k) (T t : Nat) (q0 : Fin M.Q)
+    (wv : Bool) (wd : Dir) (ids : Fin k → Dir) :
+    (nextRowConstraint M T t q0 wv wd ids).numGates ≤ nextGateB M.Q k T := by
+  let L : List Circuit := List.map (fun q' => mkEq (mkLit (decide (q' = q0))) (Circuit.inp (iState M.Q k T (t + 1) q'.1))) (List.finRange M.Q) ++ List.flatMap (fun i => List.map (fun j => mkEq (ohShift (slotCount M.Q T) (fun j' => Circuit.inp (iHead M.Q k T t i.1 j')) (ids i) j) (Circuit.inp (iHead M.Q k T (t + 1) i.1 j))) (List.range (slotCount M.Q T))) (List.finRange k) ++ List.map (fun j => mkEq (ohShift (slotCount M.Q T) (fun j' => Circuit.inp (iLeftLen M.Q k T t j')) wd j) (Circuit.inp (iLeftLen M.Q k T (t + 1) j))) (List.range (slotCount M.Q T)) ++ List.map (fun j => mkEq (contShift (slotCount M.Q T) (fun j' => Circuit.inp (iLeftCont M.Q k T t j')) wd (mkLit wv) j) (Circuit.inp (iLeftCont M.Q k T (t + 1) j))) (List.range (slotCount M.Q T)) ++ [mkEq (cellNext M T t wv wd) (Circuit.inp (iCell M.Q k T (t + 1)))] ++ List.map (fun j => mkEq (ohShift (slotCount M.Q T) (fun j' => Circuit.inp (iRightLen M.Q k T t j')) (swapDir wd) j) (Circuit.inp (iRightLen M.Q k T (t + 1) j))) (List.range (slotCount M.Q T)) ++ List.map (fun j => mkEq (contShift (slotCount M.Q T) (fun j' => Circuit.inp (iRightCont M.Q k T t j')) (swapDir wd) (mkLit wv) j) (Circuit.inp (iRightCont M.Q k T (t + 1) j))) (List.range (slotCount M.Q T))
+  have hEq : nextRowConstraint M T t q0 wv wd ids = mkAll L := rfl
+  rw [hEq]
+  have h1 : ∀ c, c ∈ (List.map (fun q' => mkEq (mkLit (decide (q' = q0))) (Circuit.inp (iState M.Q k T (t + 1) q'.1))) (List.finRange M.Q)) → c.numGates ≤ 2 * slotCount M.Q T + 12 :=
+    numGates_le_of_mem_map (fun q' _ => by
+      exact Nat.le_trans (mkEq_inp_bound _ _ 2 (numGates_mkLit_le _)) (by omega))
+  have h2 : ∀ c, c ∈ (List.flatMap (fun i => List.map (fun j => mkEq (ohShift (slotCount M.Q T) (fun j' => Circuit.inp (iHead M.Q k T t i.1 j')) (ids i) j) (Circuit.inp (iHead M.Q k T (t + 1) i.1 j))) (List.range (slotCount M.Q T))) (List.finRange k)) → c.numGates ≤ 2 * slotCount M.Q T + 12 :=
+    numGates_le_of_mem_flatMap (fun i _ c hc => by
+      exact numGates_le_of_mem_map (fun j _ => by
+        exact Nat.le_trans
+          (mkEq_inp_bound _ _ 2 (numGates_ohShift_le _ _ _ _ (fun p => rfl)))
+          (by omega)) c hc)
+  have h3 : ∀ c, c ∈ (List.map (fun j => mkEq (ohShift (slotCount M.Q T) (fun j' => Circuit.inp (iLeftLen M.Q k T t j')) wd j) (Circuit.inp (iLeftLen M.Q k T (t + 1) j))) (List.range (slotCount M.Q T))) → c.numGates ≤ 2 * slotCount M.Q T + 12 :=
+    numGates_le_of_mem_map (fun j _ => by
+      exact Nat.le_trans
+        (mkEq_inp_bound _ _ 2 (numGates_ohShift_le _ _ _ _ (fun p => rfl))) (by omega))
+  have h4 : ∀ c, c ∈ (List.map (fun j => mkEq (contShift (slotCount M.Q T) (fun j' => Circuit.inp (iLeftCont M.Q k T t j')) wd (mkLit wv) j) (Circuit.inp (iLeftCont M.Q k T (t + 1) j))) (List.range (slotCount M.Q T))) → c.numGates ≤ 2 * slotCount M.Q T + 12 :=
+    numGates_le_of_mem_map (fun j _ => by
+      exact Nat.le_trans
+        (mkEq_inp_bound _ _ 2
+          (numGates_contShift_le _ _ _ _ _ (fun p => rfl) (numGates_mkLit_le wv)))
+        (by omega))
+  have h5 : ∀ c, c ∈ ([mkEq (cellNext M T t wv wd) (Circuit.inp (iCell M.Q k T (t + 1)))]) → c.numGates ≤ 2 * slotCount M.Q T + 12 := by
+    intro c hc
+    rw [List.mem_singleton] at hc
+    rw [hc]
+    exact Nat.le_trans
+      (mkEq_inp_bound _ _ (slotCount M.Q T + 3) (numGates_cellNext_le M T t wv wd))
+      (by omega)
+  have h6 : ∀ c, c ∈ (List.map (fun j => mkEq (ohShift (slotCount M.Q T) (fun j' => Circuit.inp (iRightLen M.Q k T t j')) (swapDir wd) j) (Circuit.inp (iRightLen M.Q k T (t + 1) j))) (List.range (slotCount M.Q T))) → c.numGates ≤ 2 * slotCount M.Q T + 12 :=
+    numGates_le_of_mem_map (fun j _ => by
+      exact Nat.le_trans
+        (mkEq_inp_bound _ _ 2 (numGates_ohShift_le _ _ _ _ (fun p => rfl))) (by omega))
+  have h7 : ∀ c, c ∈ (List.map (fun j => mkEq (contShift (slotCount M.Q T) (fun j' => Circuit.inp (iRightCont M.Q k T t j')) (swapDir wd) (mkLit wv) j) (Circuit.inp (iRightCont M.Q k T (t + 1) j))) (List.range (slotCount M.Q T))) → c.numGates ≤ 2 * slotCount M.Q T + 12 :=
+    numGates_le_of_mem_map (fun j _ => by
+      exact Nat.le_trans
+        (mkEq_inp_bound _ _ 2
+          (numGates_contShift_le _ _ _ _ _ (fun p => rfl) (numGates_mkLit_le wv)))
+        (by omega))
+  have hcomb : ∀ c, c ∈ L → c.numGates ≤ 2 * slotCount M.Q T + 12 := by
+    unfold L
+    exact numGates_le_of_mem_append
+      (numGates_le_of_mem_append
+        (numGates_le_of_mem_append
+          (numGates_le_of_mem_append
+            (numGates_le_of_mem_append
+              (numGates_le_of_mem_append h1 h2) h3) h4) h5) h6) h7
+  refine Nat.le_trans
+    (mkAll_bound_gen L (2 * slotCount M.Q T + 12) (nextLenB M.Q k T) hcomb ?hlen) ?hfin
+  · unfold L
+    simp only [List.length_append, List.length_map, List.length_finRange,
+      List.length_range, List.length_cons, List.length_nil]
+    have hhead : (List.flatMap (fun i : Fin k =>
+        List.map (fun j =>
+          mkEq (ohShift (slotCount M.Q T) (fun j' => Circuit.inp (iHead M.Q k T t i.1 j'))
+              (ids i) j)
+            (Circuit.inp (iHead M.Q k T (t + 1) i.1 j)))
+          (List.range (slotCount M.Q T))) (List.finRange k)).length
+        ≤ k * slotCount M.Q T := by
+      have h := length_flatMap_le (List.finRange k)
+        (fun i : Fin k => List.map (fun j =>
+          mkEq (ohShift (slotCount M.Q T) (fun j' => Circuit.inp (iHead M.Q k T t i.1 j'))
+              (ids i) j)
+            (Circuit.inp (iHead M.Q k T (t + 1) i.1 j)))
+          (List.range (slotCount M.Q T)))
+        (slotCount M.Q T) (fun i _ => by simp)
+      rw [List.length_finRange] at h
+      exact h
+    unfold nextLenB
+    omega
+  · unfold nextGateB
+    omega
+
+theorem numGates_transitionConstraint_le (M : Machine k) (args : Fin k → BinStr)
+    (T t : Nat) (q : Fin M.Q) (ρ : Fin k → Option Bool) (w : Bool) :
+    (transitionConstraint M args T t q ρ w).numGates ≤ transGateB M.Q k T := by
+  have hEq : transitionConstraint M args T t q ρ w
+      = mkImp (activeMatch M args T t q ρ w)
+          (nextRowConstraint M T t (M.step q ρ w).1 (M.step q ρ w).2.1
+            (M.step q ρ w).2.2.1 (M.step q ρ w).2.2.2) := rfl
+  rw [hEq]
+  unfold transGateB
+  have ha := numGates_activeMatch_le M args T t q ρ w
+  have hn := numGates_nextRowConstraint_le M T t (M.step q ρ w).1
+    (M.step q ρ w).2.1 (M.step q ρ w).2.2.1 (M.step q ρ w).2.2.2
+  have h := numGates_mkImp_le (activeMatch M args T t q ρ w)
+    (nextRowConstraint M T t (M.step q ρ w).1 (M.step q ρ w).2.1
+      (M.step q ρ w).2.2.1 (M.step q ρ w).2.2.2)
+  omega
+
+theorem numGates_stepCircuit_le (M : Machine k) (args : Fin k → BinStr) (T t : Nat) :
+    (stepCircuit M args T t).numGates ≤ stepGateB M.Q k T := by
+  let L : List Circuit := List.flatMap (fun q => List.flatMap (fun ρ =>
+    List.map (fun w => transitionConstraint M args T t q ρ w) [false, true])
+    (allReads k)) (List.finRange M.Q)
+  have hEq : stepCircuit M args T t = mkAll L := rfl
+  rw [hEq]
+  have hmem : ∀ c, c ∈ L → c.numGates ≤ transGateB M.Q k T := by
+    unfold L
+    apply numGates_le_of_mem_flatMap (l := List.finRange M.Q)
+      (f := fun q => List.flatMap (fun ρ => List.map
+        (fun w => transitionConstraint M args T t q ρ w) [false, true]) (allReads k))
+      (B := transGateB M.Q k T)
+    intro q _ c hc
+    exact numGates_le_of_mem_flatMap (l := allReads k)
+      (f := fun ρ => List.map (fun w => transitionConstraint M args T t q ρ w) [false, true])
+      (B := transGateB M.Q k T)
+      (fun ρ _ c' hc' => numGates_le_of_mem_map (l := [false, true])
+        (f := fun w => transitionConstraint M args T t q ρ w)
+        (fun w _ => numGates_transitionConstraint_le M args T t q ρ w) c' hc') c hc
+  have hlen : L.length ≤ M.Q * 3 ^ k * 2 := by
+    unfold L
+    have hinner : ∀ q, q ∈ List.finRange M.Q →
+        (List.flatMap (fun ρ => List.map
+          (fun w => transitionConstraint M args T t q ρ w) [false, true])
+          (allReads k)).length ≤ 3 ^ k * 2 := by
+      intro q _
+      have h2 : ∀ ρ, ρ ∈ allReads k →
+          (List.map (fun w => transitionConstraint M args T t q ρ w) [false, true]).length ≤ 2 := by
+        intro ρ _; simp
+      have h := length_flatMap_le (allReads k)
+        (fun ρ => List.map (fun w => transitionConstraint M args T t q ρ w) [false, true]) 2 h2
+      calc (List.flatMap (fun ρ => List.map
+              (fun w => transitionConstraint M args T t q ρ w) [false, true])
+              (allReads k)).length ≤ (allReads k).length * 2 := h
+        _ ≤ 3 ^ k * 2 := Nat.mul_le_mul_right 2 (allReads_length_le k)
+    have h := length_flatMap_le (List.finRange M.Q)
+      (fun q => List.flatMap (fun ρ => List.map
+        (fun w => transitionConstraint M args T t q ρ w) [false, true])
+        (allReads k)) (3 ^ k * 2) hinner
+    rw [List.length_finRange] at h
+    calc (List.flatMap (fun q => List.flatMap (fun ρ => List.map
+            (fun w => transitionConstraint M args T t q ρ w) [false, true])
+            (allReads k)) (List.finRange M.Q)).length ≤ M.Q * (3 ^ k * 2) := h
+      _ = M.Q * 3 ^ k * 2 := by rw [Nat.mul_assoc]
+  refine Nat.le_trans
+    (mkAll_bound_gen L (transGateB M.Q k T) (M.Q * 3 ^ k * 2) hmem hlen) ?_
+  unfold stepGateB
+  omega
+
+theorem numGates_startCircuit_le (M : Machine k) (args : Fin k → BinStr) (T : Nat) :
+    (startCircuit M args T).numGates ≤ startGateB M.Q k T := by
+  let L : List Circuit := List.map (fun q => mkEq (mkLit (decide (q = M.start))) (Circuit.inp (iState M.Q k T 0 q.1))) (List.finRange M.Q) ++ List.flatMap (fun i => List.map (fun p => mkEq (mkLit (decide (p = 0))) (Circuit.inp (iHead M.Q k T 0 i.1 p))) (List.range (slotCount M.Q T))) (List.finRange k) ++ List.map (fun j => mkEq (mkLit (decide (j = 0))) (Circuit.inp (iLeftLen M.Q k T 0 j))) (List.range (slotCount M.Q T)) ++ List.map (fun j => mkEq mkFalse (Circuit.inp (iLeftCont M.Q k T 0 j))) (List.range (slotCount M.Q T)) ++ [mkEq mkFalse (Circuit.inp (iCell M.Q k T 0))] ++ List.map (fun j => mkEq (mkLit (decide (j = 0))) (Circuit.inp (iRightLen M.Q k T 0 j))) (List.range (slotCount M.Q T)) ++ List.map (fun j => mkEq mkFalse (Circuit.inp (iRightCont M.Q k T 0 j))) (List.range (slotCount M.Q T))
+  have hEq : startCircuit M args T = mkAll L := rfl
+  rw [hEq]
+  have hA : ∀ c, c ∈ (List.map (fun q => mkEq (mkLit (decide (q = M.start)))
+      (Circuit.inp (iState M.Q k T 0 q.1))) (List.finRange M.Q)) → c.numGates ≤ 10 :=
+    numGates_le_of_mem_map (l := List.finRange M.Q)
+      (f := fun q => mkEq (mkLit (decide (q = M.start))) (Circuit.inp (iState M.Q k T 0 q.1)))
+      (B := 10) (fun q _ => Nat.le_trans (mkEq_inp_bound _ _ 2 (numGates_mkLit_le _)) (by omega))
+  have hB : ∀ c, c ∈ (List.flatMap (fun i => List.map (fun p => mkEq (mkLit (decide (p = 0)))
+      (Circuit.inp (iHead M.Q k T 0 i.1 p))) (List.range (slotCount M.Q T))) (List.finRange k)) →
+      c.numGates ≤ 10 :=
+    numGates_le_of_mem_flatMap (l := List.finRange k)
+      (f := fun i => List.map (fun p => mkEq (mkLit (decide (p = 0)))
+        (Circuit.inp (iHead M.Q k T 0 i.1 p))) (List.range (slotCount M.Q T))) (B := 10)
+      (fun i _ c hc => numGates_le_of_mem_map (l := List.range (slotCount M.Q T))
+        (f := fun p => mkEq (mkLit (decide (p = 0))) (Circuit.inp (iHead M.Q k T 0 i.1 p)))
+        (B := 10) (fun p _ => Nat.le_trans (mkEq_inp_bound _ _ 2 (numGates_mkLit_le _)) (by omega)) c hc)
+  have hC : ∀ c, c ∈ (List.map (fun j => mkEq (mkLit (decide (j = 0)))
+      (Circuit.inp (iLeftLen M.Q k T 0 j))) (List.range (slotCount M.Q T))) → c.numGates ≤ 10 :=
+    numGates_le_of_mem_map (l := List.range (slotCount M.Q T))
+      (f := fun j => mkEq (mkLit (decide (j = 0))) (Circuit.inp (iLeftLen M.Q k T 0 j)))
+      (B := 10) (fun j _ => Nat.le_trans (mkEq_inp_bound _ _ 2 (numGates_mkLit_le _)) (by omega))
+  have hD : ∀ c, c ∈ (List.map (fun j => mkEq mkFalse
+      (Circuit.inp (iLeftCont M.Q k T 0 j))) (List.range (slotCount M.Q T))) → c.numGates ≤ 10 :=
+    numGates_le_of_mem_map (l := List.range (slotCount M.Q T))
+      (f := fun j => mkEq mkFalse (Circuit.inp (iLeftCont M.Q k T 0 j)))
+      (B := 10) (fun j _ => Nat.le_trans (mkEq_inp_bound _ _ 2 (by simp)) (by omega))
+  have hE : ∀ c, c ∈ ([mkEq mkFalse (Circuit.inp (iCell M.Q k T 0))]) → c.numGates ≤ 10 := by
+    intro c hc
+    rw [List.mem_singleton] at hc
+    rw [hc]
+    exact Nat.le_trans (mkEq_inp_bound _ _ 2 (by simp)) (by omega)
+  have hF : ∀ c, c ∈ (List.map (fun j => mkEq (mkLit (decide (j = 0)))
+      (Circuit.inp (iRightLen M.Q k T 0 j))) (List.range (slotCount M.Q T))) → c.numGates ≤ 10 :=
+    numGates_le_of_mem_map (l := List.range (slotCount M.Q T))
+      (f := fun j => mkEq (mkLit (decide (j = 0))) (Circuit.inp (iRightLen M.Q k T 0 j)))
+      (B := 10) (fun j _ => Nat.le_trans (mkEq_inp_bound _ _ 2 (numGates_mkLit_le _)) (by omega))
+  have hG : ∀ c, c ∈ (List.map (fun j => mkEq mkFalse
+      (Circuit.inp (iRightCont M.Q k T 0 j))) (List.range (slotCount M.Q T))) → c.numGates ≤ 10 :=
+    numGates_le_of_mem_map (l := List.range (slotCount M.Q T))
+      (f := fun j => mkEq mkFalse (Circuit.inp (iRightCont M.Q k T 0 j)))
+      (B := 10) (fun j _ => Nat.le_trans (mkEq_inp_bound _ _ 2 (by simp)) (by omega))
+  have hcomb : ∀ c, c ∈ L → c.numGates ≤ 10 := by
+    unfold L
+    exact numGates_le_of_mem_append
+      (numGates_le_of_mem_append
+        (numGates_le_of_mem_append
+          (numGates_le_of_mem_append
+            (numGates_le_of_mem_append
+              (numGates_le_of_mem_append hA hB) hC) hD) hE) hF) hG
+  refine Nat.le_trans
+    (mkAll_bound_gen L 10 (nextLenB M.Q k T) hcomb ?hlen) ?hfin
+  · unfold L
+    simp only [List.length_append, List.length_map, List.length_finRange,
+      List.length_range, List.length_cons, List.length_nil]
+    have hhead : (List.flatMap (fun i : Fin k =>
+        List.map (fun p => mkEq (mkLit (decide (p = 0)))
+          (Circuit.inp (iHead M.Q k T 0 i.1 p))) (List.range (slotCount M.Q T)))
+        (List.finRange k)).length ≤ k * slotCount M.Q T := by
+      have h := length_flatMap_le (List.finRange k)
+        (fun i : Fin k => List.map (fun p => mkEq (mkLit (decide (p = 0)))
+          (Circuit.inp (iHead M.Q k T 0 i.1 p))) (List.range (slotCount M.Q T)))
+        (slotCount M.Q T) (fun i _ => by simp)
+      rw [List.length_finRange] at h
+      exact h
+    unfold nextLenB
+    omega
+  · unfold startGateB nextLenB
+    omega
+
+
+theorem numGates_finalCircuit_le (M : Machine k) (T : Nat) :
+    (finalCircuit M T).numGates ≤ finalGateB M.Q := by
+  unfold finalCircuit finalGateB
+  have hlen : (List.filter (fun q => M.isHalt q && M.accept q)
+      (List.finRange M.Q)).length ≤ M.Q := by
+    have := List.length_filter_le (fun q => M.isHalt q && M.accept q) (List.finRange M.Q)
+    simpa using this
+  have h := numGates_mkAny_inp_le
+    (List.map (fun q => Circuit.inp (iState M.Q k T T q.1))
+      (List.filter (fun q => M.isHalt q && M.accept q) (List.finRange M.Q)))
+    (fun c hc => by rw [List.mem_map] at hc; obtain ⟨q, _, rfl⟩ := hc; rfl)
+  rw [List.length_map] at h
+  omega
+
+theorem numGates_rowNonempty_le (M : Machine k) (T t : Nat) :
+    (rowNonempty M T t).numGates ≤ rowGateB M.Q k T := by
+  let L : List Circuit :=
+    [mkAny (List.map (fun q => Circuit.inp (iState M.Q k T t q.1)) (List.finRange M.Q))] ++
+    List.map (fun i => mkAny (List.map (fun p => Circuit.inp (iHead M.Q k T t i.1 p))
+      (List.range (slotCount M.Q T)))) (List.finRange k) ++
+    [mkAny (List.map (fun j => Circuit.inp (iLeftLen M.Q k T t j))
+      (List.range (slotCount M.Q T)))] ++
+    [mkAny (List.map (fun j => Circuit.inp (iRightLen M.Q k T t j))
+      (List.range (slotCount M.Q T)))]
+  have hEq : rowNonempty M T t = mkAll L := rfl
+  rw [hEq]
+  have anyB : ∀ (A : List Circuit), (∀ c, c ∈ A → c.numGates = 0) →
+      A.length ≤ slotCount M.Q T → (mkAny A).numGates ≤ slotCount M.Q T + 2 := by
+    intro A hA hlen
+    have := numGates_mkAny_inp_le A hA
+    omega
+  have hr1 : ∀ c, c ∈ [mkAny (List.map (fun q => Circuit.inp (iState M.Q k T t q.1))
+      (List.finRange M.Q))] → c.numGates ≤ slotCount M.Q T + 2 := by
+    intro c hc
+    rw [List.mem_singleton] at hc
+    rw [hc]
+    apply anyB
+    · intro c hc; rw [List.mem_map] at hc; obtain ⟨q, _, rfl⟩ := hc; rfl
+    · rw [List.length_map, List.length_finRange]; unfold slotCount; omega
+  have hr2 : ∀ c, c ∈ List.map (fun i => mkAny (List.map (fun p => Circuit.inp (iHead M.Q k T t i.1 p))
+      (List.range (slotCount M.Q T)))) (List.finRange k) → c.numGates ≤ slotCount M.Q T + 2 :=
+    numGates_le_of_mem_map (l := List.finRange k)
+      (f := fun i => mkAny (List.map (fun p => Circuit.inp (iHead M.Q k T t i.1 p))
+        (List.range (slotCount M.Q T)))) (B := slotCount M.Q T + 2)
+      (fun i _ => anyB _ (fun c hc => by
+        rw [List.mem_map] at hc; obtain ⟨p, _, rfl⟩ := hc; rfl)
+        (by rw [List.length_map, List.length_range]; omega))
+  have hr3 : ∀ c, c ∈ [mkAny (List.map (fun j => Circuit.inp (iLeftLen M.Q k T t j))
+      (List.range (slotCount M.Q T)))] → c.numGates ≤ slotCount M.Q T + 2 := by
+    intro c hc
+    rw [List.mem_singleton] at hc
+    rw [hc]
+    apply anyB
+    · intro c hc; rw [List.mem_map] at hc; obtain ⟨j, _, rfl⟩ := hc; rfl
+    · rw [List.length_map, List.length_range]; omega
+  have hr4 : ∀ c, c ∈ [mkAny (List.map (fun j => Circuit.inp (iRightLen M.Q k T t j))
+      (List.range (slotCount M.Q T)))] → c.numGates ≤ slotCount M.Q T + 2 := by
+    intro c hc
+    rw [List.mem_singleton] at hc
+    rw [hc]
+    apply anyB
+    · intro c hc; rw [List.mem_map] at hc; obtain ⟨j, _, rfl⟩ := hc; rfl
+    · rw [List.length_map, List.length_range]; omega
+  have hcomb : ∀ c, c ∈ L → c.numGates ≤ slotCount M.Q T + 2 := by
+    unfold L
+    exact numGates_le_of_mem_append
+      (numGates_le_of_mem_append
+        (numGates_le_of_mem_append hr1 hr2) hr3) hr4
+  have hlen : L.length ≤ k + 3 := by
+    unfold L
+    simp only [List.length_append, List.length_map, List.length_finRange,
+      List.length_cons, List.length_nil]
+    omega
+  refine Nat.le_trans
+    (mkAll_bound_gen L (slotCount M.Q T + 2) (k + 3) hcomb hlen) ?_
+  unfold rowGateB
+  omega
+
+theorem numGates_tableauCircuit_le (M : Machine k) (args : Fin k → BinStr) (T : Nat) :
+    (tableauCircuit M args T).numGates ≤ (2 * T + 3) * (gateB M.Q k T + 1) + 2 := by
+  let L : List Circuit :=
+    [startCircuit M args T] ++
+    List.map (fun t => rowNonempty M T t) (List.range (T + 1)) ++
+    List.map (fun t => stepCircuit M args T t) (List.range T) ++
+    [finalCircuit M T]
+  have hEq : tableauCircuit M args T = mkAll L := rfl
+  rw [hEq]
+  have hStart : ∀ c, c ∈ [startCircuit M args T] → c.numGates ≤ gateB M.Q k T := by
+    intro c hc
+    rw [List.mem_singleton] at hc
+    rw [hc]
+    have := numGates_startCircuit_le M args T
+    unfold gateB; omega
+  have hRow : ∀ c, c ∈ List.map (fun t => rowNonempty M T t) (List.range (T + 1)) →
+      c.numGates ≤ gateB M.Q k T :=
+    numGates_le_of_mem_map (l := List.range (T + 1)) (f := fun t => rowNonempty M T t)
+      (B := gateB M.Q k T) (fun t _ => by
+        have := numGates_rowNonempty_le M T t
+        unfold gateB; omega)
+  have hStep : ∀ c, c ∈ List.map (fun t => stepCircuit M args T t) (List.range T) →
+      c.numGates ≤ gateB M.Q k T :=
+    numGates_le_of_mem_map (l := List.range T) (f := fun t => stepCircuit M args T t)
+      (B := gateB M.Q k T) (fun t _ => by
+        have := numGates_stepCircuit_le M args T t
+        unfold gateB; omega)
+  have hFinal : ∀ c, c ∈ [finalCircuit M T] → c.numGates ≤ gateB M.Q k T := by
+    intro c hc
+    rw [List.mem_singleton] at hc
+    rw [hc]
+    have := numGates_finalCircuit_le M T
+    unfold gateB; omega
+  have hcomb : ∀ c, c ∈ L → c.numGates ≤ gateB M.Q k T := by
+    unfold L
+    exact numGates_le_of_mem_append
+      (numGates_le_of_mem_append
+        (numGates_le_of_mem_append hStart hRow) hStep) hFinal
+  have hlen : L.length ≤ 2 * T + 3 := by
+    unfold L
+    simp only [List.length_append, List.length_map, List.length_range,
+      List.length_cons, List.length_nil]
+    omega
+  refine Nat.le_trans
+    (mkAll_bound_gen L (gateB M.Q k T) (2 * T + 3) hcomb hlen) ?_
+  omega
+
+
 #print axioms sat_iff_run
 #print axioms tableau_complete
 #print axioms nextRow_complete
 #print axioms start_complete
+#print axioms numGates_tableauCircuit_le
+#print axioms numGates_nextRowConstraint_le
 
 
 end Tableau
