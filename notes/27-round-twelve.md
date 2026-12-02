@@ -509,3 +509,47 @@ from the library.
 **Caveat.** No polynomial clause-count bound is proved for the pinned CNF. The netlist gate bound is
 there; the CNF length is `tseitinNet.length + pins ≤ 3·gates.length + 1 + b`, but a polynomial bound
 on `gates.length` (input leaves count as free gates) was not added.
+
+## The MCSP checking machine: two pieces, and a composition gap
+
+`PVNP/MCSPLocalMachine.lean` (911 lines) builds explicit `Machine 2`s for parts of the local
+verifier.
+
+**Machine A — `ttNonemptyM`** (5 states; tape 0 = instance, tape 1 ignored). Left-to-right scan of
+the two unary prefixes of the instance; accepts iff the truth-table component is non-empty. Proved:
+`ttNonemptyM_absorbing`, the explicit horizon `|x|+1` with a Bool equality
+`ttNonemptyM_accept_run`, and `ttNonempty_polyTime2` with `deg = 1, c = 1`. Footprint
+`[propext, Classical.choice, Quot.sound]`.
+
+**Machine B — `witnessBoundM`** (3 states). Lockstep comparison of both input heads; decides
+`w.length ≤ x.length` in `min(|x|,|w|)+1` steps. Proved `witnessBound_polyTime2` with `deg = 1, c = 1`
+and `[propext, Quot.sound]`.
+
+**Links to the verifier.** `mcspLocalVerify_true_imp_ttNonempty` and
+`mcspLocalVerify_true_imp_machine_accept`: acceptance by `mcspLocalVerify` implies the first machine
+accepts, so the pieces are genuinely part of the verifier, not free-standing.
+
+**Exact reduction of the remaining obligation.**
+
+```
+mcspLocalVerify_eq_and : mcspLocalVerify x w = (lenOK x && restOK x w)
+mcspLocalVerifierPolyTime_iff : MCSPLocalVerifierPolyTime ↔ PolyTime2 (fun x w => lenOK x && restOK x w)
+MCSPLocalCorePolyTime : Prop := PolyTime2 restOK
+```
+
+where `lenOK x` checks `tt.length = 2^n` and `restOK` is the parse + size + input + local-check
+engine. So the gap is named exactly.
+
+**A capability gap in the model.** `PolyTime2` is **not** closed under `&&` as stated. A hypothesis
+machine may rely on a blank work tape and heads at 0, but this model has no rewind/clear primitive:
+`Tape` has no reset and `Config` has no saved position. The full verifier therefore has to be a single
+monolithic multi-phase machine, not the conjunction of two `PolyTime2` facts. The conditional was not
+assembled from parts for that reason. This is a real limitation of the model, analogous in kind to the
+absorbing-halt issue, and it is a candidate for a model extension (a reset primitive or a composition
+lemma over machines that return to a known configuration).
+
+**Remaining work.** (1) `PolyTime2 lenOK`: a unary exponent engine — capped doubling or repeated
+halving with parity, plus the invariant that `ℓ = 2^n` iff `n` halvings reach 1. (2) `PolyTime2 restOK`:
+a recursive-descent parser with the stack on the work tape, gate counting, unary input checks, and the
+local check with random access into the table and `testBit` on the assignment index. Both are
+index-arithmetic heavy, not conceptually missing.
