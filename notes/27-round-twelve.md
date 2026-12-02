@@ -1,0 +1,124 @@
+# 27 — Round twelve: derandomisation win-wins, EF-to-circuit routes, and new Lean targets
+
+## The PIT win–win: arXiv:2611.07972
+
+**Source.** N. Chukhin, K. Gajulapalli, A. Golovnev, I. Mihajlin, *A Little Derandomization Goes a
+Long Way: Unconditional Circuit Lower Bounds using Low-Degree PIT*, arXiv:2611.07972v1, 5 Nov 2026,
+cs.CC. No journal reference, v1 only, unrefereed.
+
+**Main theorem (verbatim).** At least one of the following holds:
+
+1. `NE ⊄ SIZE[2ⁿ/(2n)]`;
+2. `VP⁰_ℤ ≠ VNP⁰_ℤ`.
+
+`VP⁰_ℤ` is constant-free arithmetic circuits over `ℤ` (leaves only `1, −1`, polynomial size and
+formal degree); `VNP⁰_ℤ` is exponential sums of `VP⁰_ℤ` families over polynomially many Boolean
+variables. The abstract adds that the Boolean alternative implies `NP ⊄ SIZE[n^k]` for every constant
+`k ≥ 1`.
+
+**Mechanism.** Kabanets–Impagliazzo (2004) turns a derandomised PIT into lower bounds. The
+fine-grained version encodes a Boolean circuit `R` by the degree-`d` partition polynomial `P_R^(d)`
+in `t = O(2^{n/d})` variables. If `d-PIT_𝔽 ∈ NTIME[s^a t^b]` with `a + b < d`, one guesses circuits
+for the downward self-reduction, verifies the identities by PIT, and obtains a nondeterministic
+UNSAT algorithm for size-`2^{ρn}` circuits in time `2^{(1−ρ)n}`; Williams/Murray–Williams/Chen then
+give the `NE` bound. Over `ℤ` the identities are set-multilinear, and the new zero test computes
+`‖f‖²` in `m^{d−⌈d/6⌉} = t^{5d/6}`, saving `t^{1/6}`. A separate corollary uses range avoidance:
+under `PIT_ℤ ∈ NP`, either `VP_ℤ ≠ VNP_ℤ` or `PH = NP`; in the latter case nonmembership in the
+range of the polynomial-size coefficient map has polynomial certificates, so `FNP` solves
+StrongAvoid.
+
+**Status, stated carefully.** The theorem is classically equivalent to
+
+```
+VP⁰_ℤ = VNP⁰_ℤ  ⇒  NE ⊄ SIZE[2ⁿ/(2n)]
+```
+
+and is proved in that form. Since `VP⁰_ℤ = VNP⁰_ℤ` implies `NP ⊆ P/poly` (Bürgisser 2009), while
+`VP⁰_ℤ ≠ VNP⁰_ℤ` is the expected state, **the Boolean branch is conditional on an arithmetic
+collapse, not on a separation**. Proving the expected Valiant separation gives only the arithmetic
+alternative. So this is not a route from Valiant-type lower bounds to Boolean lower bounds; to turn
+it into a circuit lower bound one must prove the `NE` bound independently, or prove the collapse.
+
+**A claim I could not verify.** The abstract's "the Boolean alternative implies `NP ⊄ SIZE[n^k]`" is
+not justified in the text. A lower bound for `NE` — a superset of `NP` — does not directly imply one
+for `NP`; the natural padding argument gives `NE ⊆ SIZE[2^{kn}]` from `NP ⊆ SIZE[n^k]`, which is
+compatible with the `NE` bound. The intended route may be Williams/Murray–Williams from the
+Circuit-SAT algorithm, but the paper does not say so. Treat the consequence as unestablished here.
+
+**Barriers.** The text contains no relativisation, natural-proofs or algebrisation discussion. The
+`NE` branch uses a non-relativising, non-naturalising algorithm-to-lower-bound route
+(arithmetisation, PIT, truth-table derandomisation), so those barriers do not directly block it; as a
+disjunction, the result also does not contradict them. The arithmetic branch is a Valiant-type
+separation with its own algebraic barriers. The dichotomy shifts rather than removes the obstruction.
+
+**Formalisation scoping.** Our Lean development has `Machine`/`InP`/`InNP`, finite `Avoid` with
+`avoid_of_two_pow_lt`, `InSIZE`/`RequiresSize`, and the fanout `Netlist`. An ordered fragment:
+
+1. `InNE` over `Complexity.Machine`; `InSIZENet`/`RequiresSizeNet` over `Netlist.numGates`; define
+   `NE_hard`. (Our `RequiresSize` quantifies over fanout-free `CircuitVec`, so a netlist predicate is
+   needed.)
+2. Abstract `Dichotomy (NEhard VP0ne : Prop) := NEhard ∨ VP0ne`; prove the classical equivalence
+   `(VP0eq → NEhard) ↔ Dichotomy NEhard VP0ne`. This captures the logical content without arithmetic
+   semantics.
+3. **The sharp finite Avoid: `n < m → Avoid f`.** Our `avoid_of_two_pow_lt` requires `2ⁿ < m`, but
+   the paper's `C_t` has `n = L−1`, `m = L` with `2ⁿ ≫ m`. This is a real gap; it needs list
+   cardinality rather than the one-coordinate-per-domain-element diagonal.
+4. `ArithCircuit` (add, mul, leaves `1/−1`, variables), `formalDegree`, coefficient semantics;
+   `VP0` and `VNP0`. Feasible, substantial, no PIT needed for the definitions.
+5. `PIT_ℤ`/`dPIT_𝔽` predicates; the KI schema stated abstractly, like `JKStatement`.
+6. Low-degree finite-field PIT and the set-multilinear zero test — far out.
+7. The full main theorem proof — not feasible here.
+
+The real obstruction is the absence of arithmetic circuit and polynomial semantics; the main theorem
+is a conditional dichotomy whose proof is the new PIT algorithm, not a consequence of finite `Avoid`.
+
+## Towards P≠NP from EF lower bounds (JACM 2026)
+
+**Source.** J. Pich and R. Santhanam, "Towards P≠NP from Extended Frege lower bounds", *J. ACM*
+73(2), Art. 12, 1–27 (23 Apr 2026), DOI 10.1145/3801091. The ACM PDF was Cloudflare-403 to curl,
+WebFetch and the browser; the audit used ECCC TR23-199 (9 Dec 2023, 35 pp), whose abstract matches
+the JACM abstract verbatim. **Caveat:** arXiv:2312.08163v1 is shorter and different — its Prop. 1
+concludes `NP ⊄ SIZE[n^ℓ]`, not `NEXP ⊄ P/poly`, and it has no DL equivalence. Cite ECCC/JACM, not
+arXiv v1.
+
+**Self-provability of upper bounds.** The question is whether a true circuit upper bound proves
+itself. For an NP search problem `S` and a polynomial-size circuit `C`, let `φ_{C,n}` assert that for
+every `x` of length `n`, either `S` has no solution on `x` or `C(x)` is one. If `φ_{C,n}` is a
+tautology and a system `Q` proves it in polynomial size for every `C`, then: if `φ_{C,n}` requires
+super-polynomial `Q`-proofs for each polynomial-size `C`, then `S` has no polynomial-size circuits —
+and the converse holds by soundness. So it is an equivalence. Feasible witnessing supplies the
+forward direction.
+
+**Random self-reducibility.** For discrete log in `Z_q^×`: if `C` solves DL on a `p`-fraction of `b`,
+then `C'(b,r) = C(bg^r) − r` solves every `b` with probability at least `p`. The paper encodes this
+propositionally, approximating probabilities with a Nisan–Wigderson generator from a hard `f ∈ E`,
+and adds the substitution instances to EF to obtain systems `P_ε` and `P'_ε`.
+
+**The meta-theorem (Prop. 1).** If `Q` is a propositional proof system such that super-polynomial
+lower bounds on `Q`-proof size for any sequence of tautologies imply `NP ⊄ P/poly`, then
+**unconditionally** `NEXP ⊄ P/poly`. Proof: if `Q` is p-bounded then `NP = coNP` and hence `PH = NP`;
+`NEXP ⊆ P/poly` would give `NEXP = MA` (IKW) `⊆ PH = NP`, contradicting `NEXP ≠ NP`. Otherwise the
+hypothesis gives `NP ⊄ P/poly`, hence `NEXP ⊄ P/poly`.
+
+**The DL equivalence (Thm. 1(2)).** There is a concrete strong non-uniform proof system `Q`
+simulating EF, and formulas `F_{k,n}` of size `n^{O(k)}`, such that discrete log in `Z_q^×` has no
+polynomial-size circuits iff `{F_{k,n}}_n` has no polynomial-size `Q`-proofs. This is an
+**equivalence**, not a lower bound: it equates two open statements.
+
+**The conditional route (Thm. 2).** If a p-time `f` has the `w^k` tautologies for all large `n` and
+`EF + w^k(f)` is not p-bounded, then `SAT_n ∉ Circuit[n^{εk}]` infinitely often; a corollary gives
+`NEXP ⊄ P/poly`; the headline gives `P ≠ NP` under two provability conditions on a hard `E`-function
+and a reduction from OWF-breaking circuits to learners.
+
+**Verdict.** Not a proof of `P ≠ NP`. Part 3 is a meta-theorem/barrier; parts 4–5 are conditional
+routes and equivalences. Every route needs an EF-variant lower bound plus an unproved
+self-provability or witnessing hypothesis, and both are open. The paper says plainly that no
+implications are known in either direction between EF lower bounds and Boolean circuit lower bounds.
+
+That is consistent with [note 26](26-round-seven.md)'s correction: EF hardness is necessary but not
+sufficient for `NP ≠ coNP`, because EF p-optimality is open. The paper refines the gap rather than
+closing it, and frames itself as revising the status of the Cook–Reckhow program. Its Prop. 1 is the
+generality barrier: a bridge working for arbitrary tautologies would prove `NEXP ⊄ P/poly`, which is
+out of reach.
+
+**Not accessed.** The JACM PDF itself (403); theorem numbers may differ in the journal version.
