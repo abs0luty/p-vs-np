@@ -389,10 +389,27 @@ self-reduction, so the verification step remains a hypothesis.
 
 `PVNP/MCSP.lean` (844 lines) now carries the full reduction to a verifier interface.
 
-**Faithfulness note.** The module quantifies over the fanout-free `Circuit` syntax, so it is the
-minimum-*formula*-size problem, a restricted variant of MCSP. The standard definition quantifies over
-general circuits; `PVNP/CircuitDAG.lean` supplies the netlist syntax for that, and a `MCSPDAG`
-restatement is in progress.
+**Faithfulness note and the netlist version.** `PVNP/MCSP.lean` quantifies over the fanout-free
+`Circuit` syntax, so it is the minimum-*formula*-size problem, a restricted variant of MCSP.
+`PVNP/MCSPDAG.lean` (805 lines) restates it over the faithful netlists of `CircuitDAG`:
+
+* `MCSPDAG n s tt` — a non-empty, well-formed netlist with `numGates ≤ s`, inputs `< n`, computing
+  the truth table;
+* `mcspDAG_mono`, `mcspDAG_lookup_upper : MCSPDAG n (6·2^n) tt`, `mcsp_to_mcspDAG` via `ofCircuit`;
+* a codec (`encN`/`parseN`/`decodeNetlist`, roundtrip `decodeNetlist_enc`), the witness form
+  `mcspDAG_iff_witness`, and `mcspDAGLang_iff_verify`;
+* `mcspDAG_inNP_of_verifier`, conditional on `MCSPDAGVerifierPolyTime` and `MCSPDAGShortWitness`.
+
+Two findings are worth recording. First, the netlist predicate is genuinely different from the
+formula one: `MCSPDAGToMCSP` is **refuted** (`MCSPDAGToMCSP_refuted`). Constants change the
+zero-input case — `mcspDAG_zero_iff : MCSPDAG 0 s tt ↔ 0 < s`, because `[const true]` is one gate —
+whereas `mcsp_zero_false` holds for formulas. And `MCSPDAG 1 1 [true,true]` holds via `[const true]`
+while `¬ MCSP 1 1 [true,true]` for formulas. Netlists are strictly more expressive at a fixed budget.
+
+Second, the polynomial witness bound does not port verbatim. `numGates` counts only non-input gates,
+so a fixed instance admits arbitrarily long witnesses (`[inp 0, inp 0, …]`) and `encN` is unbounded.
+A short witness needs a canonicalisation that deletes unreferenced input gates and renumbers the
+references; that is not formalised, so it is a named obligation rather than a hidden gap.
 
 **Encoding.** A truth table on `n` inputs is a `BinStr` `tt`; `numOf n σ` reads the first `n` bits
 of `σ` LSB-first, and `bitOf tt i` is the `i`-th bit. `MCSP n s tt` holds iff some `Circuit` has

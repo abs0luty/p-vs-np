@@ -7,6 +7,7 @@ import PVNP.Complexity
 import PVNP.CookLevin
 import PVNP.Tableau
 import PVNP.MCSP
+import PVNP.MCSPDAG
 import PVNP.Avoid
 import PVNP.DPLL
 import PVNP.Williamson
