@@ -342,8 +342,31 @@ sub-*trees*, so shared sub-circuits are duplicated in `numGates`. The predicate 
 
 This has been fixed: the predicate and its theorems are renamed `PFormula`, the docstrings state that
 `PFormula ⊆ P/poly`, and the Karp–Lipton hypothesis in that module is now labelled as the stronger
-`NP ⊆ P/formula`. The implication to `PH = Σ₂` survives because `P/formula ⊆ P/poly`. A faithful
-`P/poly` needs a DAG syntax with a fanout construction, which the development does not yet have.
+`NP ⊆ P/formula`. The implication to `PH = Σ₂` survives because `P/formula ⊆ P/poly`.
+
+A faithful `P/poly` now exists too. `PVNP/CircuitDAG.lean` (1163 lines) adds a netlist syntax
+`Gate`/`Netlist` with absolute-position references, total left-to-right evaluation
+(`evalListAux`, `evalList`, `eval`), a well-formedness predicate (`WellFormedAt`,
+`WellFormedFrom`, `WellFormed`), and `numGates` counting `const`/`and`/`or`/`not` with inputs free.
+
+`PPoly L` is then stated over netlists: for every `n`, a non-empty well-formed netlist with
+`numGates ≤ a*(n+1)^d`, inputs `< n+1`, computing `L` on all length-`n` inputs. Proved:
+`PPoly_congr`, `PPoly_compl`, `PPoly_and`, `PPoly_or`; the non-vacuous instances `PPoly_firstBit`
+and `PPoly_allBits`; and the embedding
+
+```
+ofCircuit C := ⟨emit C 0⟩
+ofCircuit_numGates : (ofCircuit C).numGates = C.numGates
+ofCircuit_eval     : (ofCircuit C).eval σ = Circuit.eval σ C
+PFormula_to_PPoly  : PFormula L → PPoly L
+```
+
+The translation duplicates nothing: `emit` is post-order with absolute references, so a shared
+sub-formula becomes a shared gate. This is the faithful circuit form.
+
+The Karp–Lipton fragment still uses `PFormula` for its hypothesis, which is the stronger
+`NP ⊆ P/formula`. Porting the reduction theorems to `PPoly` is now mechanical in principle —
+`PFormula_to_PPoly` supplies the bridge — but it is a separate refactor and has not been done.
 
 ## MCSP in Lean: definition, verifier, and conditional membership
 
