@@ -364,9 +364,26 @@ PFormula_to_PPoly  : PFormula L → PPoly L
 The translation duplicates nothing: `emit` is post-order with absolute references, so a shared
 sub-formula becomes a shared gate. This is the faithful circuit form.
 
-The Karp–Lipton fragment still uses `PFormula` for its hypothesis, which is the stronger
-`NP ⊆ P/formula`. Porting the reduction theorems to `PPoly` is now mechanical in principle —
-`PFormula_to_PPoly` supplies the bridge — but it is a separate refactor and has not been done.
+**The Karp–Lipton fragment now exists over the faithful predicate.**
+`PVNP/KarpLiptonDAG.lean` (208 lines) restates the whole chain with `PPoly` from `CircuitDAG`:
+
+* `NP_subset_PPolyDAG : Prop := ∀ L, InNP L → PPoly L`;
+* `NP_subset_PPolyDAG_coNP`;
+* `InCoNP_subset_Sigma2_DAG`;
+* `pi2_universal_of_netlists` — every `Π₂` language is a polynomial-bounded universal quantifier
+  over a fixed polynomial-size netlist family, under `NP ⊆ P/poly`;
+* `KLVerificationDAG` and
+  `karp_lipton_of_verification_DAG : KLVerificationDAG → NP_subset_PPolyDAG → PH_eq_Sigma2`.
+
+The hypothesis is genuine P/poly: the witness carries gate bounds, well-formedness, the input bound
+and non-emptiness, and `numGates` counts a shared gate once. The port is otherwise the same proof
+skeleton as the formula version. Footprints are `[propext, Classical.choice, Quot.sound]`, identical
+to the pre-existing file.
+
+The original `KarpLipton.lean` keeps the formula version, which is the stronger hypothesis; the DAG
+module is the faithful one, and `karp_lipton_of_verification_DAG_of_formula` connects them. What is
+still missing in both is `KLVerification` itself: no circuit-evaluation machine and no
+self-reduction, so the verification step remains a hypothesis.
 
 ## MCSP in Lean: definition, verifier, and conditional membership
 

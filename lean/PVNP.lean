@@ -16,4 +16,5 @@ import PVNP.Legendre
 import PVNP.PH
 import PVNP.KarpLipton
 import PVNP.CircuitDAG
+import PVNP.KarpLiptonDAG
 import PVNP.Degeneracy
