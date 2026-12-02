@@ -227,37 +227,101 @@ theorem toConfig2_startAbs (M : Machine 2) (T : Nat) (x w : BinStr) :
   rw [show seg (fun _ => false) (T + 1) (2 * T + 1) = List.replicate T false from by
         rw [seg_const]; congr 1; omega]
 
-/-! ## Multi-step decode
+/-! ## Step projections -/
 
-The work-tape head stays in `[0, 2T]` because it starts at `T` and moves one
-cell per step, exactly as in the one-tape case.  The bound is stated as a
-hypothesis here; discharging it is a direct copy of `absRun_wh_le/ge`. -/
+theorem absStep2_ipos1 {M : Machine 2} (A : AbsCfg2 M) :
+    (absStep2 A).ipos1 =
+      shiftHead A.ipos1
+        ((M.step A.st
+          (fun i => if i = 0 then absInputRead A.x1 A.ipos1 else absInputRead A.x2 A.ipos2)
+          (absCell2 A)).2.2.2 0) := rfl
+
+theorem absStep2_ipos2 {M : Machine 2} (A : AbsCfg2 M) :
+    (absStep2 A).ipos2 =
+      shiftHead A.ipos2
+        ((M.step A.st
+          (fun i => if i = 0 then absInputRead A.x1 A.ipos1 else absInputRead A.x2 A.ipos2)
+          (absCell2 A)).2.2.2 1) := rfl
+
+theorem absStep2_wh {M : Machine 2} (A : AbsCfg2 M) :
+    (absStep2 A).wh =
+      shiftHead A.wh
+        ((M.step A.st
+          (fun i => if i = 0 then absInputRead A.x1 A.ipos1 else absInputRead A.x2 A.ipos2)
+          (absCell2 A)).2.2.1) := rfl
+
+/-! ## Trajectory bounds
+
+Same induction as the one-tape case: each head moves by at most one per step,
+and the work head starts at `T`. -/
+
+theorem absRun2_ipos1_le (M : Machine 2) (T : Nat) (x w : BinStr) :
+    ∀ s, (absRun2 s (startAbs2 M x w T)).ipos1 ≤ s := by
+  intro s
+  induction s with
+  | zero => simp [absRun2, startAbs2]
+  | succ n ih =>
+      rw [absRun2_succ, absStep2_ipos1]
+      exact Nat.le_trans (shiftHead_le _ _) (by omega)
+
+theorem absRun2_ipos2_le (M : Machine 2) (T : Nat) (x w : BinStr) :
+    ∀ s, (absRun2 s (startAbs2 M x w T)).ipos2 ≤ s := by
+  intro s
+  induction s with
+  | zero => simp [absRun2, startAbs2]
+  | succ n ih =>
+      rw [absRun2_succ, absStep2_ipos2]
+      exact Nat.le_trans (shiftHead_le _ _) (by omega)
+
+theorem absRun2_wh_le (M : Machine 2) (T : Nat) (x w : BinStr) :
+    ∀ s, (absRun2 s (startAbs2 M x w T)).wh ≤ T + s := by
+  intro s
+  induction s with
+  | zero => simp [absRun2, startAbs2]
+  | succ n ih =>
+      rw [absRun2_succ, absStep2_wh]
+      exact Nat.le_trans (shiftHead_le _ _) (by omega)
+
+theorem absRun2_wh_ge (M : Machine 2) (T : Nat) (x w : BinStr) :
+    ∀ s, s ≤ T → T - s ≤ (absRun2 s (startAbs2 M x w T)).wh := by
+  intro s
+  induction s with
+  | zero => intro _; simp [absRun2, startAbs2]
+  | succ n ih =>
+      intro hs
+      rw [absRun2_succ, absStep2_wh]
+      have hih := ih (by omega)
+      exact Nat.le_trans (by omega : T - (n + 1) ≤ (absRun2 n (startAbs2 M x w T)).wh - 1)
+        (shiftHead_ge _ _)
+
+/-! ## Multi-step decode (unconditional) -/
 
 theorem toConfig2_absRun {M : Machine 2} (T : Nat) (x w : BinStr) :
     ∀ (n : Nat), n ≤ T →
-      (∀ k, k ≤ n → 0 < (absRun2 k (startAbs2 M x w T)).wh ∧
-                    (absRun2 k (startAbs2 M x w T)).wh < 2 * T) →
       toConfig2 T (absRun2 n (startAbs2 M x w T)) = run M n (paddedStart2 M T x w) := by
   intro n
   induction n with
   | zero =>
-      intro _ _
+      intro _
       show toConfig2 T (startAbs2 M x w T) = run M 0 (paddedStart2 M T x w)
       rw [toConfig2_startAbs]
       rfl
   | succ n ih =>
-      intro hn hb
+      intro hn
       have hn' : n ≤ T := by omega
-      have hb' : ∀ k, k ≤ n → 0 < (absRun2 k (startAbs2 M x w T)).wh ∧
-                    (absRun2 k (startAbs2 M x w T)).wh < 2 * T :=
-        fun k hk => hb k (by omega)
-      have hbN := hb n (by omega)
+      have hw_le := absRun2_wh_le M T x w n
+      have hw_ge := absRun2_wh_ge M T x w n (by omega)
+      have h0 : 0 < (absRun2 n (startAbs2 M x w T)).wh := by omega
+      have hhi : (absRun2 n (startAbs2 M x w T)).wh < 2 * T := by omega
       rw [absRun2_succ]
-      rw [toConfig2_absStep T (absRun2 n (startAbs2 M x w T)) hbN.1 hbN.2]
+      rw [toConfig2_absStep T (absRun2 n (startAbs2 M x w T)) h0 hhi]
       rw [show run M (n + 1) (paddedStart2 M T x w)
             = stepCfg M (run M n (paddedStart2 M T x w)) from rfl]
-      rw [ih hn' hb']
+      rw [ih hn']
 
+#print axioms absRun2_ipos1_le
+#print axioms absRun2_wh_le
+#print axioms absRun2_wh_ge
 #print axioms toConfig2_absStep
 #print axioms toConfig2_startAbs
 #print axioms toConfig2_absRun
