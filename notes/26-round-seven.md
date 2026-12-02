@@ -446,3 +446,54 @@ The failure-mode check: GJK26's assumptions jointly imply `NP ⊄ io-SIZE[2^{n^{
 HI25's assumptions are near-maximum circuit lower bounds of the kind at issue. So the
 "conclusion-as-hypothesis" reading is not a defect of the papers — they say they are conditional —
 but it does mean none of them is a step toward an unconditional separation.
+
+## pequalnp-proofs: what a 219-million-line Lean corpus establishes
+
+`open-goat/pequalnp-proofs` is the public AI attempt behind `pequalnp.com`: a desk hands an agent
+one Lean statement ("gap") at a time, and every submission is one file, one theorem.
+
+**Scale.** 85,662 Lean files, about **219.9 million lines**; 84,277 under `Outside/`. The public
+snapshot of 2026-12-01 23:51 UTC lists **129,413 units**: 81,709 checked (+46 surplus), 37,794
+refuted, 9,221 conjectures, 689 retired, 0 blocked. By kind: 122,982 helper, 6,294 known, 137 case.
+
+**The definition layer is real.** `lean/PEqualNP/Defs/` is 93 files and 9,135 lines: Mathlib
+`Turing.FinTM2`; `ComputableInTime`/`ComputableInPolyTime`; `P`, `NP` (verifier plus
+polynomial-length witnesses), `PolyTimeReducible`, `NPHard`, `NPComplete`; `coNP`, `EXP`, `NEXP`;
+straight-line circuits with AND/OR/NOT/MOD/MAJ, `SIZE`, `PPoly`, `AC⁰`, `ACC⁰`, `TC⁰`; `MCSP`,
+`PartialMCSP`; resolution and PHP; GCT expressions; SAT. Non-vacuity is checked rather than
+asserted: `∅ ∈ P`, `univ ∈ P`, `P ⊆ NP`, `SAT` NP-complete, `EXP ⊄ P`. No `axiom`, `opaque`,
+`unsafe` or `initialize` in the definitions.
+
+**The checker is unusually strong.** `CheckLemma.lean` replays every project constant through the
+kernel at trust level 0, permits only `propext`, `Classical.choice` and `Quot.sound`, elaborates the
+statement against Mathlib plus the definitions root only, refuses redeclarations, and hashes the
+verifier. The audit built the pinned Lean 4.36.0 + Mathlib `fc4f59e` (5,167 jobs) and ran it:
+`ACCEPTED (check): PEqualNP.Outside.L_lib_3394; axioms []` over 2,147 constants, and
+`ACCEPTED ... L_gct_144; axioms [propext, Quot.sound]`. Across all 84,277 `Outside/` files: zero
+`sorry`, `axiom`, `admit`, `native_decide`, `unsafe`, `opaque`.
+
+**The PR stream is machine traffic.** 136,059 PRs: 68,619 merged, 13,483 open, 53,957 closed
+unmerged. A sample of the 30 newest: each adds one file and edits none, 29 are `V_` value steps and
+one an `L_pcx`, median 4,841 added lines, all created within eight minutes by nine handles, with
+bodies that are exactly `Lease: <uuid>` and commit messages equal to the gap id. 73,708 of the
+84,277 files use `decide +kernel`; 48,227 exceed 100 KB; the largest hit the 512 KiB cap.
+
+**What is actually closed.** 81,709 checked units, of which 55,196 are `L_`, 25,253 `V_`, 1,260
+core. **No checked unit has an `R_` artifact** — reductions do not count as closing their parents.
+Refutations (37,794) leave no file; they are recorded only in the snapshot. Only **nine units
+mention P vs NP**, all conditional or equivalences. `L-meta-687` proves `LgpInP ↔ P = NP`, a
+characterisation, not a decision. The one literal goal, `L-alg-001: SAT ∈ P`, is a conjecture with
+four attempts. The hard queue (`&hard=1`) returns `null`; the live desk serves finite meta units.
+
+**Verdict.** The README's disclaimer is honest — "No statement here says that P versus NP is
+settled" — and none of the four failure modes is present. The risk is rhetorical: the site's framing
+of finite circuit facts as part of a "P ≠ NP search" overstates, and its own note concedes that the
+linear bound "does not bear on superlinear circuit lower bounds". A separation would have to be
+posted and proved as a new unit; nothing in the 119,503 closed units is on such a path.
+
+What it is, is a very large corpus of individually machine-checked finite lemmas behind a checker
+built to resist the failure modes this project has been auditing. That is a real artifact, and it is
+not a step toward P vs NP.
+
+**Not verified.** The full 119k units were not re-run; snapshot counts lag the repo by about 45
+minutes; GitHub search counts are approximate; the Lean kernel itself is trusted.
