@@ -152,7 +152,7 @@ lean/
   PVNP/Complexity.lean   explicit machine model, absorbing halts, P and NP
   PVNP/PH.lean           Σ/Π hierarchy and the P = NP collapse
   PVNP/CookLevin.lean    Cook–Levin fragment over the Tseitin encoding
-  PVNP/MCSP.lean         Minimum Circuit Size Problem: definition and basic bounds
+  PVNP/MCSP.lean         MCSP: definition, codec, verifier, conditional membership in NP
   PVNP/Avoid.lean        finite range avoidance, pigeonhole, and the JK/RW statements
   PVNP/KarpLipton.lean   P/poly, the KL reduction, the isolated verification step
   PVNP/Degeneracy.lean   the old model's collapse, machine-checked

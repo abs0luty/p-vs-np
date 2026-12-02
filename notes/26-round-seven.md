@@ -345,25 +345,44 @@ This has been fixed: the predicate and its theorems are renamed `PFormula`, the 
 `NP ⊆ P/formula`. The implication to `PH = Σ₂` survives because `P/formula ⊆ P/poly`. A faithful
 `P/poly` needs a DAG syntax with a fanout construction, which the development does not yet have.
 
-## MCSP in Lean: the definitional core
+## MCSP in Lean: definition, verifier, and conditional membership
 
-`PVNP/MCSP.lean` (184 lines) defines the Minimum Circuit Size Problem over the fanout-free syntax:
+`PVNP/MCSP.lean` (844 lines) now carries the full reduction to a verifier interface.
 
-```
-def MCSP (n s : Nat) (tt : BinStr) : Prop :=
-  ∃ C : Circuit, C.numGates ≤ s ∧
-    (∀ i, Circuit.InpMember i C → i < n) ∧
-    ∀ σ : Nat → Bool, Circuit.eval σ C = bitOf tt (numOf n σ)
-```
+**Encoding.** A truth table on `n` inputs is a `BinStr` `tt`; `numOf n σ` reads the first `n` bits
+of `σ` LSB-first, and `bitOf tt i` is the `i`-th bit. `MCSP n s tt` holds iff some `Circuit` has
+`numGates ≤ s`, every `InpMember` index `< n`, and `eval σ C = bitOf tt (numOf n σ)` for all `σ`.
 
-with `numOf` lemmas, monotonicity in `s` (`mcsp_mono`), the zero-input fact (`mcsp_zero_false`), and
-the lookup upper bound `MCSP n (6 * 2^n) tt` for `n > 0` (`mcsp_lookup_upper`). Build green, no
-`sorry`, no `axiom`.
+**Definitions.** `numOf`, `ttCircAux` (lookup decision tree), `MCSP`, `encNat`, `takeUnary`,
+`encC`/`parseC`/`decodeCircuit`, `encInst`/`decInst`, `inputsLt`, `tableEq`, `MCSPLang`,
+`mcspVerify`, and `MCSPVerifierPolyTime := PolyTime2 mcspVerify`.
 
-Not in the file: a circuit codec, the witness form, and a proof that `MCSP ∈ NP`. The last needs an
-explicit `Machine 2` circuit evaluator — the same obligation as `MachineToCircuit` in the Cook–Levin
-file. The agent that started this module was cut off mid-work; the header was trimmed to what
-compiles rather than left aspirational.
+**Proved.**
+
+* Combinatorics: `numOf_lt`, `numOf_congr`, `eval_ttCircAux`, `ttCircAux_inp`,
+  `ttCircAux_gates`, `mcsp_mono`, `mcsp_zero_false`, and
+  `mcsp_lookup_upper : MCSP n (6 * 2^n) tt` for `n > 0`.
+* Codec: `decodeCircuit_enc : decodeCircuit (encC C) = some C`, the parsing lemma `parseC_enc`, and
+  `encC_length` — linear in `numGates`.
+* Witness form: `mcsp_iff_witness`.
+* Verifier: `decInst_spec`, `inputsLt_correct`, `tableEq_correct`, `tableEq_iff_mcsp`,
+  `mcspVerify_eq_true_iff`, and the polynomial witness bound `mcsp_witness_bound`:
+  the witness length is at most `50 * (|x| + 1)^2`.
+* The key statement:
+  `mcsp_verify_iff : MCSPLang x ↔ ∃ w, w.length ≤ 50*(x.length+1)^2 ∧ mcspVerify x w = true`.
+* `mcsp_inNP_of_verifier (h : MCSPVerifierPolyTime) : InNP MCSPLang`.
+
+**What is conditional.** `MCSPVerifierPolyTime` asserts `PolyTime2 mcspVerify`, i.e. an explicit
+`Machine 2` that decodes an instance and a circuit code and evaluates the circuit in polynomial time.
+The relation, the decoder, the checker correctness and the polynomial witness bound are all proved;
+only the machine-level interpreter is missing — the same class of gap as `MachineToCircuit` in the
+Cook–Levin file. It is a `Prop` hypothesis, not an axiom.
+
+Footprints: `mcsp_mono`, `decInst_enc`, `inputsLt_correct`, `mcspVerify_eq_true_iff` are
+`[propext]`; `mcsp_lookup_upper`, `encC_length`, `tableEq_correct`, `tableEq_iff_mcsp`,
+`mcsp_witness_bound` are `[propext, Quot.sound]`; `decodeCircuit_enc`, `parseC_enc`,
+`mcsp_iff_witness`, `mcsp_lang_iff_verify`, `mcsp_verify_iff`, `mcsp_inNP_of_verifier` are
+`[propext, Classical.choice, Quot.sound]`. No new axioms, no `sorry`.
 
 ## Meta-complexity claims: all conditional
 
