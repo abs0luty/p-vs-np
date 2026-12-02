@@ -372,6 +372,11 @@ The Karp–Lipton fragment still uses `PFormula` for its hypothesis, which is th
 
 `PVNP/MCSP.lean` (844 lines) now carries the full reduction to a verifier interface.
 
+**Faithfulness note.** The module quantifies over the fanout-free `Circuit` syntax, so it is the
+minimum-*formula*-size problem, a restricted variant of MCSP. The standard definition quantifies over
+general circuits; `PVNP/CircuitDAG.lean` supplies the netlist syntax for that, and a `MCSPDAG`
+restatement is in progress.
+
 **Encoding.** A truth table on `n` inputs is a `BinStr` `tt`; `numOf n σ` reads the first `n` bits
 of `σ` LSB-first, and `bitOf tt i` is the `i`-th bit. `MCSP n s tt` holds iff some `Circuit` has
 `numGates ≤ s`, every `InpMember` index `< n`, and `eval σ C = bitOf tt (numOf n σ)` for all `σ`.
