@@ -12,8 +12,10 @@
     * `Resolution.php2_refutable`   — an explicit refutation of `PHP_2`
     * `Resolution.php2_unsat`       — `PHP_2` is unsatisfiable
     * `Resolution.refutable_of_refutable_restrict` — DPLL restriction lifting
-    * `Resolution.tree_refutes_refutable` — DPLL tree extraction, conditional
-      on the precisely stated Davis–Putnam combination lemma
+    * `Resolution.resolution_complete` — completeness: unsatisfiable implies
+      refutable (semantic-tree labelling)
+    * `Resolution.dpll_split_lemma` — the Davis–Putnam combination lemma
+    * `Resolution.tree_refutes_refutable` — DPLL tree extraction, unconditional
     * `Resolution.PolySizeRefutations` — the polynomial-size family predicate
 -/
 
@@ -466,6 +468,240 @@ theorem refutable_of_refutable_restrict {F : CNF} {v : Nat} {b : Bool}
     (h : Refutable (restrict v b F)) : Refutable (F ++ [[⟨v, b⟩]]) :=
   refutable_of_all_derives (fun _ hc => derives_of_mem_restrict hc) h
 
+/-! ## Semantic-tree completeness
+
+The Davis–Putnam combination step is proved here by the classical semantic-tree
+(DPLL-labelling) argument.  Given `¬ SAT F`, label every node of the complete
+assignment tree over the variables of `F` by a clause of `F` that is falsified
+along the path to that node.  At a split on `v`, if the two children's labels
+contain the two opposite literals of `v`, resolve them on `v`; otherwise copy up
+the label that does not mention `v` (it is falsified at the parent as well).
+The label at the root mentions no variable, hence is the empty clause, and
+every label is derivable by resolution from `F`.  This yields
+`resolution_complete` (`¬ SAT F → Refutable F`) and therefore the combination
+lemma `dpll_split_lemma`, with no appeal to weakening. -/
+
+/-- The variables occurring in a clause. -/
+def clVars (c : Clause) : List Nat := c.map (fun l => l.var)
+
+/-- The variables occurring in a CNF. -/
+def fVars (F : CNF) : List Nat := F.flatMap clVars
+
+theorem var_mem_fVars {l : Lit} {c : Clause} {F : CNF}
+    (hl : l ∈ c) (hc : c ∈ F) : l.var ∈ fVars F := by
+  unfold fVars clVars
+  rw [List.mem_flatMap]
+  exact ⟨c, hc, List.mem_map.mpr ⟨l, hl, rfl⟩⟩
+
+theorem mem_tail_of_cons {v x : Nat} {vs : List Nat}
+    (h : x ∈ v :: vs) (hne : x ≠ v) : x ∈ vs := by
+  rcases List.mem_cons.mp h with h' | hx
+  · exact absurd h' hne
+  · exact hx
+
+/-- A partial assignment: a value for some of the variables. -/
+abbrev Partial := Nat → Option Bool
+
+/-- Extend a partial assignment at `v`. -/
+def upd (ρ : Partial) (v : Nat) (b : Bool) : Partial :=
+  fun x => if x = v then some b else ρ x
+
+@[simp] theorem upd_self (ρ : Partial) (v : Nat) (b : Bool) :
+    upd ρ v b v = some b := by simp [upd]
+
+theorem upd_of_ne (ρ : Partial) (v : Nat) (b : Bool) {x : Nat} (h : x ≠ v) :
+    upd ρ v b x = ρ x := by simp [upd, h]
+
+/-- The total assignment extending a partial one (unset variables are `false`). -/
+def totalOf (ρ : Partial) : Nat → Bool := fun x => (ρ x).getD false
+
+theorem some_totalOf {ρ : Partial} {x : Nat} (h : ρ x ≠ none) :
+    ρ x = some (totalOf ρ x) := by
+  cases hx : ρ x with
+  | none => exact absurd hx h
+  | some b => simp [totalOf, hx]
+
+/-- `c` is falsified by the partial assignment `ρ`: every literal of `c` is
+    assigned a value that makes it false. -/
+def falsifiedBy (ρ : Partial) (c : Clause) : Prop :=
+  ∀ l ∈ c, ρ l.var = some (!l.pos)
+
+/-- A literal falsified under a total assignment determines its variable's value. -/
+theorem eval_false_val {s : Nat → Bool} {l : Lit} (h : Lit.eval s l = false) :
+    s l.var = !l.pos := by
+  obtain ⟨v, p⟩ := l
+  cases p <;> simp_all [Lit.eval]
+
+/-- Boolean clause satisfaction, to make the clause search decidable without
+    classical choice. -/
+def clauseSatB (s : Nat → Bool) (c : Clause) : Bool :=
+  c.any (fun l => Lit.eval s l)
+
+theorem clauseSatB_iff {s : Nat → Bool} {c : Clause} :
+    clauseSatB s c = true ↔ Clause.sat s c := by
+  unfold clauseSatB Clause.sat
+  rw [List.any_eq_true]
+
+/-- In an unsatisfiable formula, every assignment leaves some clause with all
+    of its literals false. -/
+theorem exists_false_clause (s : Nat → Bool) (F : CNF) (h : ¬ CNF.sat s F) :
+    ∃ c ∈ F, ∀ l ∈ c, Lit.eval s l = false := by
+  induction F with
+  | nil => exact absurd (fun c hc => by simp at hc) h
+  | cons c t ih =>
+      by_cases hc : clauseSatB s c = true
+      · have hcsat : Clause.sat s c := clauseSatB_iff.mp hc
+        have ht : ¬ CNF.sat s t := by
+          intro hst
+          exact h (fun d hd => by
+            rcases List.mem_cons.mp hd with rfl | hd
+            · exact hcsat
+            · exact hst d hd)
+        obtain ⟨d, hd, hdf⟩ := ih ht
+        exact ⟨d, List.mem_cons_of_mem c hd, hdf⟩
+      · have hall : ∀ l ∈ c, Lit.eval s l = false := by
+          intro l hl
+          cases hb : Lit.eval s l with
+          | false => rfl
+          | true => exact absurd (clauseSatB_iff.mpr ⟨l, hl, hb⟩) hc
+        exact ⟨c, List.mem_cons_self, hall⟩
+
+/-! ### Merging labels across a split -/
+
+theorem copy_false_fals {ρ : Partial} {v : Nat} {C : Clause}
+    (h : falsifiedBy (upd ρ v false) C) (hC : (⟨v, true⟩ : Lit) ∉ C) :
+    falsifiedBy ρ C := by
+  intro l hl
+  obtain ⟨w, p⟩ := l
+  have hvl : upd ρ v false w = some (!p) := h ⟨w, p⟩ hl
+  by_cases hw : w = v
+  · exfalso
+    subst hw
+    rw [upd_self] at hvl
+    have hp : p = true := by
+      have hh : (!p) = false := by injection hvl with hh; exact hh.symm
+      cases p <;> simp_all
+    subst hp
+    exact hC hl
+  · rw [upd_of_ne _ _ _ hw] at hvl
+    exact hvl
+
+theorem copy_true_fals {ρ : Partial} {v : Nat} {D : Clause}
+    (h : falsifiedBy (upd ρ v true) D) (hD : (⟨v, false⟩ : Lit) ∉ D) :
+    falsifiedBy ρ D := by
+  intro l hl
+  obtain ⟨w, p⟩ := l
+  have hvl : upd ρ v true w = some (!p) := h ⟨w, p⟩ hl
+  by_cases hw : w = v
+  · exfalso
+    subst hw
+    rw [upd_self] at hvl
+    have hp : p = false := by
+      have hh : (!p) = true := by injection hvl with hh; exact hh.symm
+      cases p <;> simp_all
+    subst hp
+    exact hD hl
+  · rw [upd_of_ne _ _ _ hw] at hvl
+    exact hvl
+
+theorem resolve_fals {ρ : Partial} {v : Nat} {C D : Clause}
+    (hC : falsifiedBy (upd ρ v false) C) (hD : falsifiedBy (upd ρ v true) D) :
+    falsifiedBy ρ (resolve v C D) := by
+  intro l hl
+  unfold resolve at hl
+  rw [List.mem_append] at hl
+  obtain ⟨w, p⟩ := l
+  rcases hl with hl | hl
+  · obtain ⟨hmem, hne⟩ := mem_eraseLit.mp hl
+    have hvl : upd ρ v false w = some (!p) := hC ⟨w, p⟩ hmem
+    have hw : w ≠ v := by
+      intro hw
+      subst hw
+      rw [upd_self] at hvl
+      have hp : p = true := by
+        have hh : (!p) = false := by injection hvl with hh; exact hh.symm
+        cases p <;> simp_all
+      subst hp
+      exact hne rfl
+    rwa [upd_of_ne _ _ _ hw] at hvl
+  · obtain ⟨hmem, hne⟩ := mem_eraseLit.mp hl
+    have hvl : upd ρ v true w = some (!p) := hD ⟨w, p⟩ hmem
+    have hw : w ≠ v := by
+      intro hw
+      subst hw
+      rw [upd_self] at hvl
+      have hp : p = false := by
+        have hh : (!p) = true := by injection hvl with hh; exact hh.symm
+        cases p <;> simp_all
+      subst hp
+      exact hne rfl
+    rwa [upd_of_ne _ _ _ hw] at hvl
+
+/-! ### The labelling recursion -/
+
+/-- Semantic-tree labelling: for every partial assignment there is a clause
+    derivable from `F` and falsified by the assigned part. -/
+theorem tree_label (F : CNF) (hunsat : ¬ SAT F) :
+    ∀ (vs : List Nat) (ρ : Partial),
+      (∀ x, x ∈ fVars F → ρ x ≠ none ∨ x ∈ vs) →
+      ∃ c, Derives F c ∧ falsifiedBy ρ c
+  | [], ρ, hdom => by
+      have hn : ¬ CNF.sat (totalOf ρ) F := fun hs => hunsat ⟨totalOf ρ, hs⟩
+      obtain ⟨c, hcF, hall⟩ := exists_false_clause (totalOf ρ) F hn
+      refine ⟨c, derives_init hcF, ?_⟩
+      intro l hl
+      have hne : ρ l.var ≠ none := by
+        rcases hdom l.var (var_mem_fVars hl hcF) with h | h
+        · exact h
+        · exact absurd h (by simp)
+      calc ρ l.var = some (totalOf ρ l.var) := some_totalOf hne
+        _ = some (!l.pos) := by rw [eval_false_val (hall l hl)]
+  | v :: vs, ρ, hdom => by
+      have ih : ∀ (ρ : Partial),
+          (∀ x, x ∈ fVars F → ρ x ≠ none ∨ x ∈ vs) →
+          ∃ c, Derives F c ∧ falsifiedBy ρ c := tree_label F hunsat vs
+      have hdomF : ∀ x, x ∈ fVars F → upd ρ v false x ≠ none ∨ x ∈ vs := by
+        intro x hx
+        rcases hdom x hx with h | h
+        · by_cases hxv : x = v
+          · subst hxv; left; simp [upd]
+          · left; rw [upd_of_ne _ _ _ hxv]; exact h
+        · by_cases hxv : x = v
+          · subst hxv; left; simp [upd]
+          · right; exact mem_tail_of_cons h hxv
+      have hdomT : ∀ x, x ∈ fVars F → upd ρ v true x ≠ none ∨ x ∈ vs := by
+        intro x hx
+        rcases hdom x hx with h | h
+        · by_cases hxv : x = v
+          · subst hxv; left; simp [upd]
+          · left; rw [upd_of_ne _ _ _ hxv]; exact h
+        · by_cases hxv : x = v
+          · subst hxv; left; simp [upd]
+          · right; exact mem_tail_of_cons h hxv
+      obtain ⟨C, hderC, hfalsC⟩ := ih (upd ρ v false) hdomF
+      obtain ⟨D, hderD, hfalsD⟩ := ih (upd ρ v true) hdomT
+      by_cases hC : (⟨v, true⟩ : Lit) ∈ C
+      · by_cases hD : (⟨v, false⟩ : Lit) ∈ D
+        · exact ⟨resolve v C D, derives_res hderC hderD hC hD,
+            resolve_fals hfalsC hfalsD⟩
+        · exact ⟨D, hderD, copy_true_fals hfalsD hD⟩
+      · exact ⟨C, hderC, copy_false_fals hfalsC hC⟩
+
+/-- **Resolution completeness.**  Every unsatisfiable CNF has a refutation. -/
+theorem resolution_complete {F : CNF} (h : ¬ SAT F) : Derives F [] := by
+  obtain ⟨c, hder, hfals⟩ :=
+    tree_label F h (fVars F) (fun _ => none) (by
+      intro x hx
+      exact Or.inr hx)
+  have hc : c = [] := by
+    cases c with
+    | nil => rfl
+    | cons l ls =>
+        have := hfals l List.mem_cons_self
+        simp at this
+  rw [hc] at hder
+  exact hder
+
 /-! ## A complete DPLL tree
 
 `TreeRefutes F` records a complete DPLL tree: a leaf is a node whose formula
@@ -474,12 +710,9 @@ propagates a unit clause, and a split node branches the two values of a
 variable.  Restriction performs the simplification that unit propagation does:
 satisfied clauses are removed and falsified literals are deleted.
 
-The remaining gap to a full extraction is the Davis–Putnam combination step
-below.  It is a true statement about resolution (both branches false implies
-the formula is false, and resolution is complete), but proving it
-constructively requires either an assumption-elimination argument or a
-weakening rule; we state it precisely and make the extraction conditional on
-it rather than assume it. -/
+The Davis–Putnam combination step is `dpll_split_lemma`, proved outright above
+from resolution completeness (`resolution_complete`), so the extraction below is
+unconditional. -/
 
 inductive TreeRefutes : CNF → Prop where
   | empty (F : CNF) (h : [] ∈ F) : TreeRefutes F
@@ -496,10 +729,40 @@ def DPLLSplitLemma : Prop :=
     Refutable (F ++ [[⟨v, true⟩]]) →
     Refutable (F ++ [[⟨v, false⟩]]) → Refutable F
 
-/-- A complete DPLL tree yields a resolution refutation, given the
-    Davis–Putnam combination lemma.  The `empty` and `unit` cases are proved
-    outright; only `split` uses the hypothesis. -/
-theorem tree_refutes_refutable (hsplit : DPLLSplitLemma) :
+/-- **The Davis–Putnam combination lemma, proved.**  If both unit extensions of
+    `F` are refutable, then `F` is.  By soundness both extensions are
+    unsatisfiable; a model of `F` would extend to a model of whichever extension
+    matches its value at `v`, so `F` is unsatisfiable; then `resolution_complete`
+    yields a refutation. -/
+theorem dpll_split_lemma : DPLLSplitLemma := by
+  intro F v h1 h2
+  have hns1 : ¬ SAT (F ++ [[⟨v, true⟩]]) := refutable_sound h1
+  have hns2 : ¬ SAT (F ++ [[⟨v, false⟩]]) := refutable_sound h2
+  have hunsat : ¬ SAT F := by
+    rintro ⟨s, hs⟩
+    cases hb : s v with
+    | true =>
+        apply hns1
+        refine ⟨s, ?_⟩
+        intro c hc
+        rcases List.mem_append.mp hc with hc | hc
+        · exact hs c hc
+        · rw [List.mem_singleton] at hc
+          subst hc
+          exact ⟨⟨v, true⟩, List.mem_cons_self, by simp [hb]⟩
+    | false =>
+        apply hns2
+        refine ⟨s, ?_⟩
+        intro c hc
+        rcases List.mem_append.mp hc with hc | hc
+        · exact hs c hc
+        · rw [List.mem_singleton] at hc
+          subst hc
+          exact ⟨⟨v, false⟩, List.mem_cons_self, by simp [hb]⟩
+  exact resolution_complete hunsat
+
+/-- A complete DPLL tree yields a resolution refutation, unconditionally. -/
+theorem tree_refutes_refutable :
     ∀ {F : CNF}, TreeRefutes F → Refutable F := by
   intro F ht
   induction ht with
@@ -508,7 +771,7 @@ theorem tree_refutes_refutable (hsplit : DPLLSplitLemma) :
   | unit F v b hmem _ ih =>
       exact refutable_of_append_mem hmem (refutable_of_refutable_restrict ih)
   | split F v _ _ ihf iht =>
-      exact hsplit F v (refutable_of_refutable_restrict iht)
+      exact dpll_split_lemma F v (refutable_of_refutable_restrict iht)
         (refutable_of_refutable_restrict ihf)
 
 /-! ## Polynomial-size refutation families

@@ -146,13 +146,22 @@ says some proof derives the empty clause.
 explicit 19-line derivation with the side conditions discharged by `decide`, `php2_unsat` and
 `php2_not_sat` follow, and a separate `example` checks that the final line is `[]`.
 
-**DPLL extraction, partially.** `TreeRefutes F` is `empty`/`unit`/`split`, a complete DPLL tree with
-unit propagation; `restrict` drops satisfied clauses and deletes the falsified literal. Proved:
-`refutable_of_refutable_restrict` (restriction lifting), and `tree_refutes_refutable`: the `empty`
-and `unit` cases are unconditional, the `split` case uses `DPLLSplitLemma`. That lemma — refutations
-of `F ++ [[v⁺]]` and `F ++ [[v⁻]]` combine to a refutation of `F` — is **stated, not assumed**: it is
-a `Prop` hypothesis, semantically true by resolution completeness, and its formal proof needs an
-assumption-elimination/weakening argument that was not formalised.
+**DPLL extraction, unconditional.** `TreeRefutes F` is `empty`/`unit`/`split`, a complete DPLL
+tree with unit propagation; `restrict` drops satisfied clauses and deletes the falsified literal.
+`refutable_of_refutable_restrict` (restriction lifting) is proved, and the split lemma is now a
+theorem, not a hypothesis. The route is **resolution completeness**:
+
+```
+resolution_complete : ¬ SAT F → Derives F []
+```
+
+proved by the standard semantic-tree labelling argument. Branches over `fVars F`; each node's label
+is a clause of `F` falsified by the path's partial assignment; at a split on `v`, if the two child
+labels carry opposite `v`-literals they resolve on `v`, otherwise the label omitting `v` is copied up.
+The root label mentions no variable, hence is `[]`, and every label is derivable from `F`.
+
+From it, `dpll_split_lemma : DPLLSplitLemma` follows semantically, and `tree_refutes_refutable` is
+restated **with no hypothesis**. Footprints are `[propext, Quot.sound]`; no classical choice.
 
 **Polynomial families.** `PolySizeRefutations family` and
 `poly_size_refutations_unsat : PolySizeRefutations family → ∀ n, ¬ SAT (family n)`.
