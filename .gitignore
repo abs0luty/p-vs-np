@@ -143,3 +143,10 @@ avg_sens
 
 # round-twelve sharp-Avoid clone
 /avoid_sharp/
+
+# round-thirteen agent working directories
+/cooklevin_net/
+/dpll_split/
+/mcsp_machine/
+/arithcircuit_lean/
+/mcsp_experiment3/
