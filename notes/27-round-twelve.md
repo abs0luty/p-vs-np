@@ -274,17 +274,20 @@ genuine fanout DAG — sharing is preserved and there is no formula blow-up.
 Footprints: all of the above are `[propext, Quot.sound]`, except `tapeNetlist_wellFormed`, which adds
 `Classical.choice`.
 
-**What is still missing.**
+**Now proved.** The multi-step decode is complete: `absRun_succ`, the head-trajectory invariants
+(`absRun_ipos_le`, `absRun_wh_le`, `absRun_wh_ge`), `toConfig_absRun`, and hence
+`toConfig T (absRun T (startAbs M x T)) = run M T (paddedStart M T x)`. The bounded-blank relation
+`TapeAgree` is preserved by writes and moves, giving `run_padded_state_eq`, and therefore
+**`tapeNetlist_eval_startCfg`**: the netlist's accept bit equals
+`M.accept (run M T (startCfg M (fun _ => x))).state` on the real run. The gate count has both an
+exact form and an explicit bound `tapeNetlist_numGates_le` (in terms of `layerWeight`), and
+`tapeNetlist_inputsBelow` is proved.
 
-1. The multi-step decode: `toConfig T (absRun T (startAbs M x T)) = run M T (paddedStart M T x)`,
-   needing a head-trajectory induction (`T − s ≤ wh ≤ T + s`, `ipos ≤ s`), and the padded-versus-blank
-   tape equivalence giving `M.accept (paddedStart run).state = M.accept (startCfg run).state`. The
-   single-step lemma is done; this is the induction that closes the loop.
-2. The gate-count bound. `emitAll_numGates` and `buildLayers_numGates` were drafted and removed to
-   keep the build green. The intended explicit bound is
-   `numGates = regCount Q T + T*layerWeight + acceptWeight`, with `layerWeight` polynomial in `Q, T`.
-3. The `inputsBelow` assembly: the generic `emitAll_inputsBelow` is proved, but the `HasInp` bound for
-   `stepVecExpr` and the gluing through `buildLayers` are not.
+**The corollary.** `machineToPPoly (M) (habs) (Tb) (f) (hsize) (hf) : PPoly (fun x => f x = true)`
+is assembled from `tapeNetlist_wellFormed`, `tapeNetlist_inputsBelow` and
+`tapeNetlist_eval_startCfg`. `hsize` is the hypothesis that the netlist family is polynomial-size.
 
-So this is the compute-circuit *skeleton* with single-step semantics and the accept bit proved, not
-yet `P ⊆ P/poly`. The remaining work is mechanical induction, not a missing construction.
+**What remains.** One arithmetic inequality: `layerWeight M T n ≤ C·(Q+T+n+1)^k`, a structural weight
+induction on `stepVecExpr`/`stepAtExpr`. Plugging it into `tapeNetlist_numGates_le` discharges
+`hsize` and makes `machineToPPoly` unconditional for polynomial-time machines. Nothing else is
+outstanding.

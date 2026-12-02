@@ -2102,17 +2102,550 @@ theorem tapeNetlist_wellFormed (M : Machine 1) (T n : Nat) :
   exact Expr.emitEnv_wellFormed (acceptExpr M T) (buildAll M T n).2
     (regCount M.Q T + (buildAll M T n).1.length) hsub
 
+
+/-! ### Multi-step decode and padded/blank equivalence -/
+
+theorem shiftHead_le (h : Nat) (d : Dir) : shiftHead h d ≤ h + 1 := by
+  cases d <;> simp [shiftHead] <;> omega
+
+theorem shiftHead_ge (h : Nat) (d : Dir) : h - 1 ≤ shiftHead h d := by
+  cases d <;> simp [shiftHead] <;> omega
+
+theorem absRun_succ (M : Machine 1) : ∀ (n : Nat) (A : AbsCfg M),
+    absRun (n + 1) A = absStep (absRun n A) := by
+  intro n
+  induction n with
+  | zero => intro A; rfl
+  | succ n ih =>
+      intro A
+      show absRun (n + 1) (absStep A) = absStep (absRun (n + 1) A)
+      rw [ih (absStep A)]
+      rfl
+
+theorem absRun_ipos_le (M : Machine 1) (T : Nat) (x : BinStr) :
+    ∀ s, (absRun s (startAbs M x T)).ipos ≤ s := by
+  intro s
+  induction s with
+  | zero => simp [absRun, startAbs]
+  | succ n ih =>
+      rw [absRun_succ, absStep_ipos]
+      have := shiftHead_le (absRun n (startAbs M x T)).ipos
+        ((M.step (absRun n (startAbs M x T)).st (fun _ => absRead (absRun n (startAbs M x T)))
+          (absCell (absRun n (startAbs M x T)))).2.2.2 0)
+      omega
+
+theorem absRun_wh_le (M : Machine 1) (T : Nat) (x : BinStr) :
+    ∀ s, (absRun s (startAbs M x T)).wh ≤ T + s := by
+  intro s
+  induction s with
+  | zero => simp [absRun, startAbs]
+  | succ n ih =>
+      rw [absRun_succ, absStep_wh]
+      have := shiftHead_le (absRun n (startAbs M x T)).wh
+        ((M.step (absRun n (startAbs M x T)).st (fun _ => absRead (absRun n (startAbs M x T)))
+          (absCell (absRun n (startAbs M x T)))).2.2.1)
+      omega
+
+theorem absRun_wh_ge (M : Machine 1) (T : Nat) (x : BinStr) :
+    ∀ s, s ≤ T → T - s ≤ (absRun s (startAbs M x T)).wh := by
+  intro s
+  induction s with
+  | zero => intro _; simp [absRun, startAbs]
+  | succ n ih =>
+      intro hs
+      rw [absRun_succ, absStep_wh]
+      have hge := shiftHead_ge (absRun n (startAbs M x T)).wh
+        ((M.step (absRun n (startAbs M x T)).st (fun _ => absRead (absRun n (startAbs M x T)))
+          (absCell (absRun n (startAbs M x T)))).2.2.1)
+      have hih := ih (by omega)
+      omega
+
+theorem toConfig_absRun (M : Machine 1) (T : Nat) (x : BinStr) :
+    ∀ t, t ≤ T →
+      toConfig T (absRun t (startAbs M x T)) = run M t (toConfig T (startAbs M x T)) := by
+  intro t
+  induction t with
+  | zero => intro _; rfl
+  | succ n ih =>
+      intro ht
+      rw [absRun_succ]
+      have ht' : n ≤ T := by omega
+      have h0 : 0 < (absRun n (startAbs M x T)).wh := by
+        have := absRun_wh_ge M T x n ht'
+        omega
+      have hhi : (absRun n (startAbs M x T)).wh < 2 * T := by
+        have := absRun_wh_le M T x n
+        omega
+      rw [toConfig_absStep T (absRun n (startAbs M x T)) h0 hhi]
+      rw [show run M (n + 1) (toConfig T (startAbs M x T))
+            = stepCfg M (run M n (toConfig T (startAbs M x T))) from rfl]
+      rw [ih ht']
+
+/-! ### Padded-versus-blank tape equivalence -/
+
+def TapeAgree (s t : Tape) : Prop :=
+  s.cell = t.cell ∧
+    (∀ i, s.left.getD i false = t.left.getD i false) ∧
+    (∀ i, s.right.getD i false = t.right.getD i false)
+
+theorem getD_tail (l : List Bool) (i : Nat) :
+    l.tail.getD i false = l.getD (i + 1) false := by
+  cases l with
+  | nil => simp [List.tail]
+  | cons a l => simp [List.tail, List.getD_cons_succ]
+
+theorem headD_eq_getD (l : List Bool) : l.headD false = l.getD 0 false := by
+  cases l <;> rfl
+
+theorem TapeAgree.write (s t : Tape) (h : TapeAgree s t) (b : Bool) :
+    TapeAgree (s.write b) (t.write b) := by
+  refine ⟨?_, ?_, ?_⟩
+  · simpa [Tape.write] using h.1
+  · intro i; exact h.2.1 i
+  · intro i; exact h.2.2 i
+
+theorem TapeAgree.move (s t : Tape) (h : TapeAgree s t) (d : Dir) :
+    TapeAgree (s.move d) (t.move d) := by
+  cases d with
+  | N => exact h
+  | R =>
+      simp only [Tape.move, Tape.moveR]
+      refine ⟨?_, ?_, ?_⟩
+      · show s.right.headD false = t.right.headD false
+        rw [headD_eq_getD, headD_eq_getD]; exact h.2.2 0
+      · intro i; cases i with
+        | zero => show s.cell = t.cell; exact h.1
+        | succ n => show s.left.getD n false = t.left.getD n false; exact h.2.1 n
+      · intro i; rw [getD_tail, getD_tail]; exact h.2.2 (i + 1)
+  | L =>
+      simp only [Tape.move, Tape.moveL]
+      refine ⟨?_, ?_, ?_⟩
+      · show s.left.headD false = t.left.headD false
+        rw [headD_eq_getD, headD_eq_getD]; exact h.2.1 0
+      · intro i; rw [getD_tail, getD_tail]; exact h.2.1 (i + 1)
+      · intro i; cases i with
+        | zero => show s.cell = t.cell; exact h.1
+        | succ n => show s.right.getD n false = t.right.getD n false; exact h.2.2 n
+
+/-- Agreement of two configurations: same control, same input tapes, and work
+tapes that differ only in blank padding. -/
+def CfgAgree {M : Machine 1} (c₁ c₂ : Config 1 M) : Prop :=
+  c₁.state = c₂.state ∧ c₁.inputs = c₂.inputs ∧ TapeAgree c₁.work c₂.work
+
+theorem stepCfg_cfgAgree {M : Machine 1} {c₁ c₂ : Config 1 M} (h : CfgAgree c₁ c₂) :
+    CfgAgree (stepCfg M c₁) (stepCfg M c₂) := by
+  obtain ⟨hs, hi, hw⟩ := h
+  have hcell : c₁.work.cell = c₂.work.cell := hw.1
+  have hread : (fun i => InTape.read (c₁.inputs i)) = (fun i => InTape.read (c₂.inputs i)) := by
+    funext i; rw [hi]
+  have hstep : M.step c₁.state (fun i => InTape.read (c₁.inputs i)) c₁.work.cell
+      = M.step c₂.state (fun i => InTape.read (c₂.inputs i)) c₂.work.cell := by
+    rw [hs, hread, hcell]
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [stepCfg]; rw [hstep]
+  · simp only [stepCfg]; rw [hstep]
+    funext i; rw [hi]
+  · simp only [stepCfg]; rw [hstep]
+    exact TapeAgree.move (c₁.work.write _) (c₂.work.write _) (TapeAgree.write _ _ hw _) _
+
+theorem padded_start_agree (M : Machine 1) (T : Nat) (x : BinStr) :
+    CfgAgree (paddedStart M T x) (startCfg M (fun _ => x)) := by
+  refine ⟨rfl, rfl, ?_⟩
+  refine ⟨rfl, ?_, ?_⟩
+  · intro i
+    simp only [paddedStart, startCfg, Tape.blank, List.getD_eq_getElem?_getD, List.getElem?_replicate]
+    split <;> rfl
+  · intro i
+    simp only [paddedStart, startCfg, Tape.blank, List.getD_eq_getElem?_getD, List.getElem?_replicate]
+    split <;> rfl
+
+theorem run_cfgAgree (M : Machine 1) (T : Nat) (x : BinStr) :
+    ∀ t, CfgAgree (run M t (paddedStart M T x)) (run M t (startCfg M (fun _ => x))) := by
+  intro t
+  induction t with
+  | zero => exact padded_start_agree M T x
+  | succ n ih =>
+      rw [run, run]
+      exact stepCfg_cfgAgree ih
+
+theorem run_padded_state_eq (M : Machine 1) (T : Nat) (x : BinStr) :
+    (run M T (paddedStart M T x)).state = (run M T (startCfg M (fun _ => x))).state :=
+  (run_cfgAgree M T x T).1
+
+theorem tapeNetlist_eval_startCfg (M : Machine 1) (T n : Nat) (x : BinStr)
+    (hn : n = x.length) :
+    (tapeNetlist M T n).eval (bitOf x)
+      = M.accept (run M T (startCfg M (fun _ => x))).state := by
+  rw [tapeNetlist_eval M T n x hn]
+  have h1 : (absRun T (startAbs M x T)).st = (run M T (paddedStart M T x)).state := by
+    have h := congrArg (fun c : Config 1 M => c.state)
+      (toConfig_absRun M T x T (Nat.le_refl T))
+    rw [toConfig_startAbs] at h
+    exact h
+  rw [h1, run_padded_state_eq]
+
+
+
+/-! ### Gate count -/
+
+def layerWeight (M : Machine 1) (T n : Nat) : Nat :=
+  sumNat ((stepVecExpr M T n).map Expr.weight)
+
+theorem initGates_numGates (M : Machine 1) (T : Nat) :
+    sumNat ((initGates M T).map Gate.numGates) = regCount M.Q T := by
+  unfold initGates
+  have h : ∀ l : List Nat,
+      sumNat ((l.map (fun j => Gate.const (encAt T (startAbs M [] T) j))).map Gate.numGates)
+        = l.length := by
+    intro l
+    induction l with
+    | nil => rfl
+    | cons a l ih =>
+        simp only [List.map_cons, Gate.numGates, sumNat]
+        rw [ih]; simp only [List.length_cons]; omega
+  simpa using h (List.range (regCount M.Q T))
+
+theorem emitAll_numGates (es : List Expr) (env : List Nat) (k : Nat) :
+    sumNat ((emitAll es env k).1.map Gate.numGates) = sumNat (es.map Expr.weight) := by
+  induction es generalizing k with
+  | nil => rfl
+  | cons e es ih =>
+      dsimp only [emitAll]
+      rw [List.map_append, sumNat_append]
+      rw [Expr.emitEnv_numGates e env k]
+      rw [ih (k + (Expr.emitEnv e env k).1.length)]
+      simp [List.map_cons, sumNat]
+
+theorem buildLayers_numGates (M : Machine 1) (T n : Nat) :
+    ∀ (fuel k : Nat) (env : List Nat),
+      sumNat ((buildLayers M T n fuel k env).1.map Gate.numGates)
+        = fuel * layerWeight M T n := by
+  intro fuel
+  induction fuel with
+  | zero => intro k env; simp [buildLayers, sumNat]
+  | succ fuel ih =>
+      intro k env
+      dsimp only [buildLayers]
+      rw [List.map_append, sumNat_append]
+      rw [emitAll_numGates (stepVecExpr M T n) env k]
+      rw [ih (k + (emitAll (stepVecExpr M T n) env k).1.length)
+            (emitAll (stepVecExpr M T n) env k).2]
+      unfold layerWeight
+      rw [Nat.succ_mul, Nat.add_comm]
+
+theorem buildAll_numGates (M : Machine 1) (T n : Nat) :
+    sumNat ((buildAll M T n).1.map Gate.numGates) = T * layerWeight M T n := by
+  unfold buildAll
+  exact buildLayers_numGates M T n T (regCount M.Q T) (initOuts M T)
+
+theorem acceptGates_numGates (M : Machine 1) (T n : Nat) :
+    sumNat ((acceptGates M T n).map Gate.numGates) = (acceptExpr M T).weight := by
+  unfold acceptGates
+  exact Expr.emitEnv_numGates (acceptExpr M T) (buildAll M T n).2
+    (regCount M.Q T + (buildAll M T n).1.length)
+
+theorem tapeNetlist_numGates (M : Machine 1) (T n : Nat) :
+    (tapeNetlist M T n).numGates
+      = regCount M.Q T + T * layerWeight M T n + (acceptExpr M T).weight := by
+  unfold tapeNetlist Netlist.numGates
+  rw [show initGates M T ++ (buildAll M T n).1 ++ acceptGates M T n
+        = initGates M T ++ ((buildAll M T n).1 ++ acceptGates M T n) from
+      (List.append_assoc _ _ _)]
+  rw [List.map_append, List.map_append, sumNat_append, sumNat_append]
+  rw [initGates_numGates M T, buildAll_numGates M T n, acceptGates_numGates M T n]
+  omega
+
+
+theorem size_bound_helper (R T L A : Nat) :
+    R + T * L + A ≤ 3 * ((R + T + A + 1) * (L + 1) * (T + 1)) := by
+  have hTpos : 0 < T + 1 := by omega
+  have hLpos : 0 < L + 1 := by omega
+  have hSpos : 0 < R + T + A + 1 := by omega
+  have hkpos : 0 < (L + 1) * (T + 1) := Nat.mul_pos hLpos hTpos
+  have hR : R ≤ (R + T + A + 1) * (L + 1) * (T + 1) := by
+    have h1 : R ≤ R + T + A + 1 := by omega
+    have h2 : R + T + A + 1 ≤ (R + T + A + 1) * (L + 1) * (T + 1) := by
+      have hbase : R + T + A + 1 ≤ (R + T + A + 1) * ((L + 1) * (T + 1)) :=
+        Nat.le_mul_of_pos_right (R + T + A + 1) hkpos
+      simpa [Nat.mul_assoc] using hbase
+    exact Nat.le_trans h1 h2
+  have hTL : T * L ≤ (R + T + A + 1) * (L + 1) * (T + 1) := by
+    have h1 : T * L ≤ (T + 1) * (L + 1) := Nat.mul_le_mul (Nat.le_succ T) (Nat.le_succ L)
+    have h2 : (T + 1) * (L + 1) ≤ (R + T + A + 1) * (L + 1) * (T + 1) := by
+      have hbase : (L + 1) * (T + 1) ≤ (R + T + A + 1) * ((L + 1) * (T + 1)) :=
+        Nat.le_mul_of_pos_left ((L + 1) * (T + 1)) hSpos
+      simpa [Nat.mul_comm, Nat.mul_assoc, Nat.mul_left_comm] using hbase
+    exact Nat.le_trans h1 h2
+  have hA : A ≤ (R + T + A + 1) * (L + 1) * (T + 1) := by
+    have h1 : A ≤ R + T + A + 1 := by omega
+    have h2 : R + T + A + 1 ≤ (R + T + A + 1) * (L + 1) * (T + 1) := by
+      have hbase : R + T + A + 1 ≤ (R + T + A + 1) * ((L + 1) * (T + 1)) :=
+        Nat.le_mul_of_pos_right (R + T + A + 1) hkpos
+      simpa [Nat.mul_assoc] using hbase
+    exact Nat.le_trans h1 h2
+  omega
+
+/-- Explicit size bound: `numGates ≤ 3*(R+T+A+1)*(L+1)*(T+1)`, where
+`R = regCount Q T = Q+5T+3`, `L` is the fixed per-layer gadget weight and `A`
+the accept gadget's weight. -/
+theorem tapeNetlist_numGates_le (M : Machine 1) (T n : Nat) :
+    (tapeNetlist M T n).numGates
+      ≤ 3 * ((regCount M.Q T + T + (acceptExpr M T).weight + 1)
+              * (layerWeight M T n + 1) * (T + 1)) := by
+  rw [tapeNetlist_numGates M T n]
+  exact size_bound_helper (regCount M.Q T) T (layerWeight M T n) ((acceptExpr M T).weight)
+
+
+
+/-! ### Input-boundedness -/
+
+def HasInpLt (e : Expr) (b : Nat) : Prop := ∀ i, e.HasInp i → i < b
+
+theorem muxE_hasInpLt {s t e : Expr} {b : Nat}
+    (hs : HasInpLt s b) (ht : HasInpLt t b) (he : HasInpLt e b) :
+    HasInpLt (muxE s t e) b := by
+  intro i hi
+  unfold muxE at hi
+  simp only [Expr.HasInp] at hi
+  rcases hi with (h1 | h2) | (h3 | h4)
+  · exact hs i h1
+  · exact ht i h2
+  · exact hs i h3
+  · exact he i h4
+
+theorem selExpr_hasInpLt (n : Nat) (bits val : Nat → Expr) (b : Nat)
+    (hb : ∀ i, i < n → HasInpLt (bits i) b)
+    (hv : ∀ i, i < n → HasInpLt (val i) b) :
+    HasInpLt (selExpr n bits val) b := by
+  induction n with
+  | zero => intro i hi; simp [selExpr, Expr.HasInp] at hi
+  | succ m ih =>
+      show HasInpLt (muxE (bits m) (val m) (selExpr m bits val)) b
+      exact muxE_hasInpLt (hb m (by omega)) (hv m (by omega))
+        (ih (fun i hi => hb i (by omega)) (fun i hi => hv i (by omega)))
+
+theorem stateBit_hasInpLt (M : Machine 1) (T b q : Nat) : HasInpLt (stateBit M q) b := by
+  intro i hi; simp [stateBit, Expr.HasInp] at hi
+theorem inBit_hasInpLt (M : Machine 1) (T b p : Nat) : HasInpLt (inBit M T p) b := by
+  intro i hi; simp [inBit, Expr.HasInp] at hi
+theorem cellBit_hasInpLt (M : Machine 1) (T b p : Nat) : HasInpLt (cellBit M T p) b := by
+  intro i hi; simp [cellBit, Expr.HasInp] at hi
+theorem wheadBit_hasInpLt (M : Machine 1) (T b p : Nat) : HasInpLt (wheadBit M T p) b := by
+  intro i hi; simp [wheadBit, Expr.HasInp] at hi
+
+theorem readNone_hasInpLt (M : Machine 1) (T n b : Nat) : HasInpLt (readNoneExpr M T n) b := by
+  unfold readNoneExpr
+  apply selExpr_hasInpLt
+  · intro i hi; exact inBit_hasInpLt M T b i
+  · intro i hi j hj; simp [Expr.HasInp] at hj
+
+theorem readTrue_hasInpLt (M : Machine 1) (T n b : Nat) (hb : n ≤ b) :
+    HasInpLt (readTrueExpr M T n) b := by
+  unfold readTrueExpr
+  apply selExpr_hasInpLt
+  · intro i hi; exact inBit_hasInpLt M T b i
+  · intro i hi
+    by_cases h : i < n
+    · rw [if_pos h]; intro j hj; simp [Expr.HasInp] at hj; omega
+    · rw [if_neg h]; intro j hj; simp [Expr.HasInp] at hj
+
+theorem cellAtHead_hasInpLt (M : Machine 1) (T b : Nat) : HasInpLt (cellAtHeadExpr M T) b := by
+  unfold cellAtHeadExpr
+  apply selExpr_hasInpLt
+  · intro i hi; exact wheadBit_hasInpLt M T b i
+  · intro i hi; exact cellBit_hasInpLt M T b i
+
+theorem readMux_hasInpLt (M : Machine 1) (T n b : Nat) (f : Option Bool → Expr)
+    (hb : n ≤ b) (hf : ∀ x, HasInpLt (f x) b) : HasInpLt (readMux M T n f) b := by
+  unfold readMux
+  exact muxE_hasInpLt (readNone_hasInpLt M T n b) (hf none)
+    (muxE_hasInpLt (readTrue_hasInpLt M T n b hb) (hf (some true)) (hf (some false)))
+
+theorem cellMux_hasInpLt (M : Machine 1) (T b : Nat) (f : Bool → Expr)
+    (hf : ∀ x, HasInpLt (f x) b) : HasInpLt (cellMux M T f) b := by
+  unfold cellMux
+  exact muxE_hasInpLt (cellAtHead_hasInpLt M T b) (hf true) (hf false)
+
+theorem transMux_hasInpLt (M : Machine 1) (T n b : Nat)
+    (mk : (q : Fin M.Q) → Option Bool → Bool → Expr)
+    (hb : n ≤ b) (hmk : ∀ q r w, HasInpLt (mk q r w) b) : HasInpLt (transMux M T n mk) b := by
+  unfold transMux
+  apply selExpr_hasInpLt
+  · intro i hi; exact stateBit_hasInpLt M T b i
+  · intro i hi
+    by_cases hq : i < M.Q
+    · rw [dif_pos hq]
+      apply readMux_hasInpLt M T n b _ hb
+      intro r; apply cellMux_hasInpLt M T b; intro w; exact hmk ⟨i, hq⟩ r w
+    · rw [dif_neg hq]; intro j hj; simp [Expr.HasInp] at hj
+
+theorem targetExpr_hasInpLt (de : Dir → Expr) (p' h b : Nat)
+    (hde : ∀ d, HasInpLt (de d) b) : HasInpLt (targetExpr de p' h) b := by
+  unfold targetExpr
+  intro i hi
+  simp only [Expr.HasInp, false_or] at hi
+  rcases hi with hiN | hiR | hiL
+  · exact hde Dir.N i hiN
+  · exact hde Dir.R i hiR
+  · exact hde Dir.L i hiL
+
+theorem transMux_cf_hasInpLt (M : Machine 1) (T n b : Nat) (hb : n ≤ b)
+    (mk : (q : Fin M.Q) → Option Bool → Bool → Expr)
+    (hmk : ∀ q r w i, (mk q r w).HasInp i → False) : HasInpLt (transMux M T n mk) b := by
+  apply transMux_hasInpLt M T n b mk hb
+  intro q r w i hi; exact absurd hi (hmk q r w i)
+
+theorem nextState_hasInpLt (M : Machine 1) (T n b : Nat) (q' : Fin M.Q) (hb : n ≤ b) :
+    HasInpLt (nextStateExpr M T n q') b := by
+  unfold nextStateExpr
+  exact transMux_cf_hasInpLt M T n b hb _ (fun q r w i hi => by simp [Expr.HasInp] at hi)
+theorem write_hasInpLt (M : Machine 1) (T n b : Nat) (hb : n ≤ b) : HasInpLt (writeExpr M T n) b := by
+  unfold writeExpr
+  exact transMux_cf_hasInpLt M T n b hb _ (fun q r w i hi => by simp [Expr.HasInp] at hi)
+theorem workDir_hasInpLt (M : Machine 1) (T n b : Nat) (d : Dir) (hb : n ≤ b) : HasInpLt (workDirExpr M T n d) b := by
+  unfold workDirExpr
+  exact transMux_cf_hasInpLt M T n b hb _ (fun q r w i hi => by simp [Expr.HasInp] at hi)
+theorem inputDir_hasInpLt (M : Machine 1) (T n b : Nat) (d : Dir) (hb : n ≤ b) : HasInpLt (inputDirExpr M T n d) b := by
+  unfold inputDirExpr
+  exact transMux_cf_hasInpLt M T n b hb _ (fun q r w i hi => by simp [Expr.HasInp] at hi)
+
+theorem nextCell_hasInpLt (M : Machine 1) (T n b p : Nat) (hb : n ≤ b) :
+    HasInpLt (nextCellExpr M T n p) b := by
+  unfold nextCellExpr
+  exact muxE_hasInpLt (wheadBit_hasInpLt M T b p) (write_hasInpLt M T n b hb) (cellBit_hasInpLt M T b p)
+
+theorem nextWHead_hasInpLt (M : Machine 1) (T n b p' : Nat) (hb : n ≤ b) :
+    HasInpLt (nextWHeadExpr M T n p') b := by
+  unfold nextWHeadExpr
+  apply selExpr_hasInpLt
+  · intro i hi; exact wheadBit_hasInpLt M T b i
+  · intro i hi; exact targetExpr_hasInpLt (workDirExpr M T n) p' i b (fun d => workDir_hasInpLt M T n b d hb)
+
+theorem nextInHead_hasInpLt (M : Machine 1) (T n b p' : Nat) (hb : n ≤ b) :
+    HasInpLt (nextInHeadExpr M T n p') b := by
+  unfold nextInHeadExpr
+  apply selExpr_hasInpLt
+  · intro i hi; exact inBit_hasInpLt M T b i
+  · intro i hi; exact targetExpr_hasInpLt (inputDirExpr M T n) p' i b (fun d => inputDir_hasInpLt M T n b d hb)
+
+theorem stepAt_hasInpLt (M : Machine 1) (T n b j : Nat) (hb : n ≤ b) :
+    HasInpLt (stepAtExpr M T n j) b := by
+  unfold stepAtExpr
+  by_cases h1 : j < M.Q
+  · rw [dif_pos h1]; exact nextState_hasInpLt M T n b ⟨j, h1⟩ hb
+  · rw [dif_neg h1]
+    by_cases h2 : j < M.Q + (T + 1)
+    · rw [if_pos h2]; exact nextInHead_hasInpLt M T n b (j - M.Q) hb
+    · rw [if_neg h2]
+      by_cases h3 : j < M.Q + (T + 1) + (2 * T + 1)
+      · rw [if_pos h3]; exact nextCell_hasInpLt M T n b (j - (M.Q + (T + 1))) hb
+      · rw [if_neg h3]
+        by_cases h4 : j < M.Q + (T + 1) + (2 * T + 1) + (2 * T + 1)
+        · rw [if_pos h4]; exact nextWHead_hasInpLt M T n b (j - (M.Q + (T + 1) + (2 * T + 1))) hb
+        · rw [if_neg h4]; intro i hi; simp [Expr.HasInp] at hi
+
+theorem stepVec_hasInpLt (M : Machine 1) (T n b : Nat) (hb : n ≤ b) :
+    ∀ e ∈ stepVecExpr M T n, HasInpLt e b := by
+  intro e he
+  unfold stepVecExpr at he
+  rcases List.mem_map.mp he with ⟨j, hj, rfl⟩
+  exact stepAt_hasInpLt M T n b j hb
+
+theorem buildLayers_inputsBelow (M : Machine 1) (T n : Nat) :
+    ∀ (fuel k : Nat) (env : List Nat) (b : Nat), n ≤ b →
+      ∀ g ∈ (buildLayers M T n fuel k env).1, g.inputsBelow b := by
+  intro fuel
+  induction fuel with
+  | zero => intro k env b hb g hg; simp [buildLayers] at hg
+  | succ fuel ih =>
+      intro k env b hb g hg
+      dsimp only [buildLayers] at hg
+      rw [List.mem_append] at hg
+      rcases hg with hg | hg
+      · exact emitAll_inputsBelow (stepVecExpr M T n) env k b
+          (fun e he i hi => stepVec_hasInpLt M T n b hb e he i hi) g hg
+      · exact ih (k + (emitAll (stepVecExpr M T n) env k).1.length)
+          (emitAll (stepVecExpr M T n) env k).2 b hb g hg
+
+theorem initGates_inputsBelow (M : Machine 1) (T b : Nat) :
+    ∀ g ∈ (initGates M T), g.inputsBelow b := by
+  intro g hg
+  unfold initGates at hg
+  rcases List.mem_map.mp hg with ⟨j, hj, rfl⟩
+  exact trivial
+
+theorem acceptExpr_hasInpLt (M : Machine 1) (T b : Nat) : HasInpLt (acceptExpr M T) b := by
+  unfold acceptExpr
+  apply selExpr_hasInpLt
+  · intro i hi; exact stateBit_hasInpLt M T b i
+  · intro i hi
+    by_cases hq : i < M.Q
+    · rw [dif_pos hq]; intro j hj; simp [Expr.HasInp] at hj
+    · rw [dif_neg hq]; intro j hj; simp [Expr.HasInp] at hj
+
+theorem tapeNetlist_inputsBelow (M : Machine 1) (T n : Nat) :
+    (tapeNetlist M T n).inputsBelow (n + 1) := by
+  intro g hg
+  unfold tapeNetlist at hg
+  rw [List.mem_append] at hg
+  rcases hg with hg | hg
+  · rw [List.mem_append] at hg
+    rcases hg with hg | hg
+    · exact initGates_inputsBelow M T (n + 1) g hg
+    · exact buildLayers_inputsBelow M T n T (regCount M.Q T) (initOuts M T) (n + 1) (by omega) g hg
+  · unfold acceptGates at hg
+    exact Expr.emitEnv_inputsBelow (acceptExpr M T) (buildAll M T n).2
+      (regCount M.Q T + (buildAll M T n).1.length) (n + 1)
+      (fun i hi => acceptExpr_hasInpLt M T (n + 1) i hi) g hg
+
+
+
+/-! ### Machine to P/poly -/
+
+/-- **`P ⊆ P/poly` in circuit form**, for a one-input-tape absorbing machine
+with a polynomial step bound.  `hsize` is the explicit gate-count polynomial
+supplied by `tapeNetlist_numGates_le` plus a polynomial bound on
+`layerWeight`; everything else is assembled from the evaluation and
+well-formedness theorems above. -/
+theorem machineToPPoly (M : Machine 1) (habs : Absorbing M)
+    (Tb : Nat → Nat) (f : BinStr → Bool)
+    (hsize : ∃ a d : Nat, ∀ n : Nat, (tapeNetlist M (Tb n) n).numGates ≤ a * (n + 1) ^ d)
+    (hf : ∀ x : BinStr,
+      M.accept (run M (Tb x.length) (startCfg M (fun _ => x))).state = f x) :
+    PPoly (fun x : BinStr => f x = true) := by
+  obtain ⟨a, d, hb⟩ := hsize
+  refine ⟨a, d, fun n => ?_⟩
+  have hQ : 0 < M.Q := Nat.lt_of_le_of_lt (Nat.zero_le _) M.start.isLt
+  have hne : (tapeNetlist M (Tb n) n).gates ≠ [] := by
+    unfold tapeNetlist
+    apply List.ne_nil_of_length_pos
+    rw [List.length_append, List.length_append, initGates_length]
+    unfold regCount
+    omega
+  refine ⟨tapeNetlist M (Tb n) n, hne, hb n,
+    tapeNetlist_wellFormed M (Tb n) n, tapeNetlist_inputsBelow M (Tb n) n, ?_⟩
+  intro x hx
+  show f x = true ↔ (tapeNetlist M (Tb n) n).eval (bitOf x) = true
+  have hv := tapeNetlist_eval_startCfg M (Tb n) n x hx.symm
+  have hfac := hf x
+  rw [hx] at hfac
+  rw [hv, hfac]
+
+
 end Expr
 
 end PPTapeCircuit
 end PVNP
 
-/-! ### Axiom footprints -/
+#print axioms PVNP.PPTapeCircuit.Expr.machineToPPoly
 
-#print axioms PVNP.PPTapeCircuit.Expr.emitEnv_eval
-#print axioms PVNP.PPTapeCircuit.Expr.emitAll_correct
 #print axioms PVNP.PPTapeCircuit.Expr.toConfig_absStep
-#print axioms PVNP.PPTapeCircuit.Expr.buildLayers_correct
-#print axioms PVNP.PPTapeCircuit.Expr.buildAll_correct
+#print axioms PVNP.PPTapeCircuit.Expr.toConfig_absRun
+#print axioms PVNP.PPTapeCircuit.Expr.run_padded_state_eq
 #print axioms PVNP.PPTapeCircuit.Expr.tapeNetlist_eval
+#print axioms PVNP.PPTapeCircuit.Expr.tapeNetlist_eval_startCfg
 #print axioms PVNP.PPTapeCircuit.Expr.tapeNetlist_wellFormed
+#print axioms PVNP.PPTapeCircuit.Expr.tapeNetlist_inputsBelow
+#print axioms PVNP.PPTapeCircuit.Expr.tapeNetlist_numGates
+#print axioms PVNP.PPTapeCircuit.Expr.tapeNetlist_numGates_le
+#print axioms PVNP.PPTapeCircuit.Expr.machineToPPoly
