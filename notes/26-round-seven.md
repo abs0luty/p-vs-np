@@ -514,3 +514,54 @@ not a step toward P vs NP.
 
 **Not verified.** The full 119k units were not re-run; snapshot counts lag the repo by about 45
 minutes; GitHub search counts are approximate; the Lean kernel itself is trusted.
+
+## Exact circuit sizes for small functions
+
+The MCSP work prompted a direct computation: what are the exact minimum circuit sizes of Boolean
+functions on few variables?
+
+**Conventions.** Free: the `n` inputs, their negations (so `2n` literals) and the constants `0,1`.
+Each 2-input AND, 2-input OR and unary NOT costs 1; fanout is allowed; no feedback. A secondary
+"free-NOT" model counts NOT as 0 and is exactly the AND-inverter-graph measure of OEIS A401174.
+
+**Class counts.** `n = 3` has **14 NPN classes**, not 22. 22 is the **NP** count (input permutations
+and negations, without output negation); the brief's "22" was the cost-invariant classification.
+`n = 4` has 222 NPN and 402 NP classes (both verified). In every resolved case `cost(f)=cost(¬f)`,
+so the NPN class minima are unambiguous.
+
+**`n = 3`, exact for all 256 functions.** Counted model: the cost histogram is
+
+| cost | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| functions | 8 | 24 | 64 | 30 | 80 | 32 | **0** | 18 |
+
+so `C(3) = 7`, attained by `18/256 = 7.03%`, with mean `848/256 = 3.3125`. The zero at cost 6 is not
+an artefact: a complete BFS at depth 6 (6,693,886 states, 7,384,035 total) adds **no** new function,
+and the 18 remaining functions form three input orbits (sizes 8, 2, 8) with verified 7-gate circuits.
+Free-NOT: `8, 24, 64, 30, 104, 8, 18`, so `C(3) = 6` there.
+
+The NPN minima are `2,1,2,2,3,2,2` (counted) and `2,1,2,2,4,1,2` (free-NOT). The 22 NP-class
+histograms are `3,2,4,2,5,3,3` and `3,2,4,2,6,2,3` respectively.
+
+**`n = 4`, exact through cost 5.** Counted: `10, 48, 256, 940, 2048, 5248` functions at costs
+`0..5` (8,550 in total); **56,986 functions have cost ≥ 6 and are unresolved**. NPN class minima
+`2,1,2,7,7,20` cover 39 classes; 183 of 222 remain unresolved. Free-NOT: `10, 48, 256, 940, 2336,
+6464`, with 55,482 unresolved. The depth-5 levels were fully expanded (24.9M counted states, 70 s;
+3.47M free-NOT states, 19 s), so every cost ≤ 5 is certified.
+
+**Comparison with the published AIG table.** OEIS A401174 gives, for `n = 4`, `10, 48, 256, 940,
+2336, 6464, 10616, 18984, 17680, 7882, 320` — `C(4) = 10`, `320/65536 = 0.4883%` attaining it, mean
+`457206/65536 = 6.9764`, with four classes at cost 10 (Schroeppel's). The independent BFS reproduces
+entries 0–5 and the class counts exactly; entries 6–10 are cited, not reproved. Our free-NOT `n = 3`
+row matches the published row exactly.
+
+The two measures genuinely differ from cost 4 onward: `n = 3` cost 4/5 is `80/32` counted versus
+`104/8` free-NOT; `n = 4` cost 4 is `2048` versus `2336` and cost 5 is `5248` versus `6464`. Knuth's
+formula-size measure is a third thing again (NOT free, no fanout), with maxima 9 at `n = 3` and 15 at
+`n = 4`; it is not comparable to circuit size.
+
+**Not certified.** All `n = 4` counted costs ≥ 6, hence `C(4)`: the search gives `C(4) ≥ 6`, and
+`C(4) ≥ 10` if the published AIG maximum is combined with counted ≥ AIG. Parity4 has a verified
+10-gate counted circuit.
+
+**Correction.** The brief said "22 classes for `n = 3`"; that is the NP count. The NPN count is 14.
