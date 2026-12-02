@@ -334,3 +334,24 @@ the same construction with a wider register block, which the development does no
 `ring`, `linarith` or `nlinarith`, and `omega` cannot prove `(m+1)*C = m*C + C` with symbolic `C`.
 The pattern that works is to rewrite with `Nat.succ_mul` so `m*C` becomes a single atom; `omega` is
 then purely linear over atoms and closes.
+
+## Two input tapes: the semantic backbone
+
+The Cook–Levin verifier case needs a compute-circuit for `M : Machine 2`. `PVNP/PPTwoTapeCircuit.lean`
+(266 lines, build green) has the semantics:
+
+* `AbsCfg2` — state, two input-head positions, the two input words, the work cells and the work head;
+* `absInputRead`, `absStep2`, `absRun2`, `startAbs2`, `paddedStart2`, `toConfig2`;
+* `toConfig2_absStep` — one abstract two-tape step commutes with `stepCfg`;
+* `toConfig2_startAbs`;
+* `toConfig2_absRun` — for `n ≤ T`, the decoded abstract run equals `run M n (paddedStart2 M T x w)`,
+  **under a head-bound hypothesis** `∀ k ≤ n, 0 < wh ∧ wh < 2T`.
+
+Footprints are `[propext, Quot.sound]`.
+
+What remains is the circuit and size duplication of the one-tape construction: an `enc2` with
+`regCount2 Q T = Q + 2*(T+1) + 2*(2*T+1) = Q + 6T + 4`, two input-head blocks, a transition mux over
+input-symbol pairs, the eval and layer theorems, the weight bounds (projected by analogy as
+`stepAt2 ≤ ~22000*K2³`, `layerWeight2 ≤ ~200000*K2⁴`, `numGates2 ≤ ~22,000,000*K2⁶`, with
+`K2 = Q+6T+4` — a projection, not proved), and the `PolyTime2` capstone. The head-bound hypothesis
+itself is discharged by the same trajectory induction as the one-tape case.
