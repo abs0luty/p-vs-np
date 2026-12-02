@@ -2659,7 +2659,159 @@ theorem selExpr_weight_le (n : Nat) (bits val : Nat → Expr) (Bb Bv : Nat)
       omega
 
 
+
+/-! ### Stage A: leaf and read/cell weight bounds -/
+
+theorem weight_reg (j : Nat) : (Expr.reg j).weight = 0 := rfl
+theorem weight_inp (i : Nat) : (Expr.inp i).weight = 0 := rfl
+theorem weight_cf (b : Bool) : (Expr.cf b).weight = 1 := rfl
+
+theorem readNone_weight_le (M : Machine 1) (T n : Nat) :
+    (readNoneExpr M T n).weight ≤ 6 * (M.Q + T + 2) := by
+  unfold readNoneExpr
+  have h := selExpr_weight_le (T + 1) (inBit M T) (fun p => Expr.cf (decide (n ≤ p))) 0 1
+    (fun i hi => by unfold inBit; rw [weight_reg]; omega) (fun i hi => by rw [weight_cf]; omega)
+  simp only [Nat.mul_zero, Nat.zero_add] at h
+  omega
+
+theorem readTrue_weight_le (M : Machine 1) (T n : Nat) :
+    (readTrueExpr M T n).weight ≤ 6 * (M.Q + T + 2) := by
+  unfold readTrueExpr
+  have hv : ∀ i, i < T + 1 → (if i < n then Expr.inp i else Expr.cf false).weight ≤ 1 := by
+    intro i hi
+    by_cases h : i < n
+    · rw [if_pos h, weight_inp]; omega
+    · rw [if_neg h, weight_cf]; omega
+  have h := selExpr_weight_le (T + 1) (inBit M T)
+    (fun p => if p < n then Expr.inp p else Expr.cf false) 0 1
+    (fun i hi => by unfold inBit; rw [weight_reg]; omega) hv
+  simp only [Nat.mul_zero, Nat.zero_add] at h
+  omega
+
+theorem cellAtHead_weight_le (M : Machine 1) (T : Nat) :
+    (cellAtHeadExpr M T).weight ≤ 9 * (M.Q + T + 2) := by
+  unfold cellAtHeadExpr
+  have h := selExpr_weight_le (2 * T + 1) (wheadBit M T) (cellBit M T) 0 0
+    (fun i hi => by unfold wheadBit; rw [weight_reg]; omega)
+    (fun i hi => by unfold cellBit; rw [weight_reg]; omega)
+  simp only [Nat.mul_zero, Nat.zero_add] at h
+  omega
+
+
+
+theorem cellMux_cf_weight_le (M : Machine 1) (T : Nat) (g : Bool → Bool) :
+    (cellMux M T (fun w => Expr.cf (g w))).weight ≤ 24 * (M.Q + T + 2) := by
+  unfold cellMux
+  rw [weight_muxE]
+  have hc := cellAtHead_weight_le M T
+  have hc' : 2 * (cellAtHeadExpr M T).weight ≤ 18 * (M.Q + T + 2) := by
+    have := Nat.mul_le_mul_left 2 hc
+    omega
+  have h1 : (Expr.cf (g true)).weight ≤ 1 := by rw [weight_cf]; omega
+  have h2 : (Expr.cf (g false)).weight ≤ 1 := by rw [weight_cf]; omega
+  have hK : 1 ≤ M.Q + T + 2 := by omega
+  have hsum : 2 * (cellAtHeadExpr M T).weight + (Expr.cf (g true)).weight
+      + (Expr.cf (g false)).weight + 4
+      ≤ 18 * (M.Q + T + 2) + 1 + 1 + 4 :=
+    Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hc' h1) h2) (Nat.le_refl 4)
+  have hval : 18 * (M.Q + T + 2) + 1 + 1 + 4 ≤ 24 * (M.Q + T + 2) := by omega
+  exact Nat.le_trans hsum hval
+
+theorem readMux_cf_weight_le (M : Machine 1) (T n : Nat) (g : Option Bool → Bool → Bool) :
+    (readMux M T n (fun r => cellMux M T (fun w => Expr.cf (g r w)))).weight
+      ≤ 104 * (M.Q + T + 2) := by
+  unfold readMux
+  rw [weight_muxE]
+  rw [weight_muxE]
+  dsimp only []
+  have hn := readNone_weight_le M T n
+  have ht := readTrue_weight_le M T n
+  have h1 := cellMux_cf_weight_le M T (fun w => g none w)
+  have h2 := cellMux_cf_weight_le M T (fun w => g (some true) w)
+  have h3 := cellMux_cf_weight_le M T (fun w => g (some false) w)
+  omega
+
+
+
+theorem transMux_cf_weight_le (M : Machine 1) (T n : Nat)
+    (h : (q : Fin M.Q) → Option Bool → Bool → Bool) :
+    (transMux M T n (fun q r w => Expr.cf (h q r w))).weight
+      ≤ 1101 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+  unfold transMux
+  have hb : ∀ i, i < M.Q → (stateBit M i).weight ≤ 0 := by
+    intro i hi; unfold stateBit; rw [weight_reg]; omega
+  have hv : ∀ i, i < M.Q →
+      (if hi : i < M.Q then
+        readMux M T n (fun r => cellMux M T (fun w => Expr.cf (h ⟨i, hi⟩ r w)))
+       else Expr.cf false).weight ≤ 104 * (M.Q + T + 2) := by
+    intro i hi
+    rw [dif_pos hi]
+    exact readMux_cf_weight_le M T n (fun r w => h ⟨i, hi⟩ r w)
+  have hsel := selExpr_weight_le M.Q (stateBit M)
+    (fun q => if hq : q < M.Q then
+        readMux M T n (fun r => cellMux M T (fun w => Expr.cf (h ⟨q, hq⟩ r w)))
+      else Expr.cf false) 0 (104 * (M.Q + T + 2)) hb hv
+  simp only [Nat.mul_zero, Nat.zero_add] at hsel
+  have hK : 1 ≤ M.Q + T + 2 := by omega
+  have hQK : M.Q ≤ M.Q + T + 2 := by omega
+  have hKK : M.Q + T + 2 ≤ (M.Q + T + 2) * (M.Q + T + 2) :=
+    Nat.le_mul_of_pos_right (M.Q + T + 2) (by omega)
+  have h1KK : 1 ≤ (M.Q + T + 2) * (M.Q + T + 2) := Nat.le_trans hK hKK
+  have hQ : M.Q * (104 * (M.Q + T + 2) + 4)
+      ≤ 1100 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+    have h1 : M.Q * (104 * (M.Q + T + 2) + 4)
+        ≤ (M.Q + T + 2) * (104 * (M.Q + T + 2) + 4) := Nat.mul_le_mul hQK (Nat.le_refl _)
+    have h2 : (M.Q + T + 2) * (104 * (M.Q + T + 2) + 4)
+        ≤ 1100 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+      have hdist : (M.Q + T + 2) * (104 * (M.Q + T + 2) + 4)
+          = 104 * ((M.Q + T + 2) * (M.Q + T + 2)) + 4 * (M.Q + T + 2) := by
+        rw [Nat.mul_add]
+        rw [← Nat.mul_assoc]
+        rw [Nat.mul_comm (M.Q + T + 2) 104]
+        rw [Nat.mul_assoc]
+        rw [Nat.mul_comm (M.Q + T + 2) 4]
+      rw [hdist]
+      have h4 : 4 * (M.Q + T + 2) ≤ 4 * ((M.Q + T + 2) * (M.Q + T + 2)) :=
+        Nat.mul_le_mul_left 4 hKK
+      have hsum : 104 * ((M.Q + T + 2) * (M.Q + T + 2)) + 4 * (M.Q + T + 2)
+          ≤ 104 * ((M.Q + T + 2) * (M.Q + T + 2)) + 4 * ((M.Q + T + 2) * (M.Q + T + 2)) :=
+        Nat.add_le_add_left h4 _
+      have heq : 104 * ((M.Q + T + 2) * (M.Q + T + 2)) + 4 * ((M.Q + T + 2) * (M.Q + T + 2))
+          = 108 * ((M.Q + T + 2) * (M.Q + T + 2)) := by rw [← Nat.add_mul]
+      have hle : 108 * ((M.Q + T + 2) * (M.Q + T + 2))
+          ≤ 1100 * ((M.Q + T + 2) * (M.Q + T + 2)) :=
+        Nat.mul_le_mul_right _ (by omega)
+      calc 104 * ((M.Q + T + 2) * (M.Q + T + 2)) + 4 * (M.Q + T + 2)
+          ≤ 108 * ((M.Q + T + 2) * (M.Q + T + 2)) := by omega
+        _ ≤ 1100 * ((M.Q + T + 2) * (M.Q + T + 2)) := hle
+    exact Nat.le_trans h1 h2
+  have hfin : 1 + M.Q * (104 * (M.Q + T + 2) + 4)
+      ≤ 1101 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+    have hstep1 : 1 + M.Q * (104 * (M.Q + T + 2) + 4)
+        ≤ 1 + 1100 * ((M.Q + T + 2) * (M.Q + T + 2)) := Nat.add_le_add_left hQ 1
+    have hstep2 : 1 + 1100 * ((M.Q + T + 2) * (M.Q + T + 2))
+        ≤ 1101 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+      have heq : 1100 * ((M.Q + T + 2) * (M.Q + T + 2)) + ((M.Q + T + 2) * (M.Q + T + 2))
+          = 1101 * ((M.Q + T + 2) * (M.Q + T + 2)) := by
+        have h := Nat.add_mul 1100 1 ((M.Q + T + 2) * (M.Q + T + 2))
+        rw [Nat.one_mul] at h
+        rw [← h]
+      calc 1 + 1100 * ((M.Q + T + 2) * (M.Q + T + 2))
+          = 1100 * ((M.Q + T + 2) * (M.Q + T + 2)) + 1 := by omega
+        _ ≤ 1100 * ((M.Q + T + 2) * (M.Q + T + 2)) + ((M.Q + T + 2) * (M.Q + T + 2)) :=
+            Nat.add_le_add_left h1KK _
+        _ = 1101 * ((M.Q + T + 2) * (M.Q + T + 2)) := heq
+    exact Nat.le_trans hstep1 hstep2
+  exact Nat.le_trans hsel hfin
+
 end Expr
 
 end PPTapeCircuit
 end PVNP
+
+#print axioms PVNP.PPTapeCircuit.Expr.weight_muxE
+#print axioms PVNP.PPTapeCircuit.Expr.selExpr_weight_le
+#print axioms PVNP.PPTapeCircuit.Expr.readNone_weight_le
+#print axioms PVNP.PPTapeCircuit.Expr.cellMux_cf_weight_le
+#print axioms PVNP.PPTapeCircuit.Expr.readMux_cf_weight_le
+#print axioms PVNP.PPTapeCircuit.Expr.transMux_cf_weight_le

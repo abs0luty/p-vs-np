@@ -287,18 +287,28 @@ exact form and an explicit bound `tapeNetlist_numGates_le` (in terms of `layerWe
 is assembled from `tapeNetlist_wellFormed`, `tapeNetlist_inputsBelow` and
 `tapeNetlist_eval_startCfg`. `hsize` is the hypothesis that the netlist family is polynomial-size.
 
-**What remains.** The nonlinear engine is proved: `weight_muxE` gives
-`(muxE s t e).weight = 2*s.weight + t.weight + e.weight + 4`, and `selExpr_weight_le` bounds a
-selector by `1 + n*(2*Bb + Bv + 4)`. Every gadget bound then reduces to a linear inequality over
-syntactic atoms.
+**What is proved now.** With `K = Q + T + 2`, the gadget bounds are:
 
-The remaining work is the gadget bounds themselves — `readNone`, `readTrue`, `cellAtHead`, `cellMux`,
-`readMux`, `transMux` — then the product arithmetic through `nextWHead = O(K³)`, the sum
-`layerWeight ≤ regCount · O(K³) ≤ O(K⁴)`, and the final plug-in giving
-`numGates ≤ 1,100,000 · K⁶` with `K = Q + T + 2`. For `T = c·(n+1)^deg` this would give
-`a = 1,100,000 · 64 · (Q+c+2)^6` and `d = 6·max(deg,1)`, making `machineToPPoly` unconditional.
+| gadget | bound |
+|---|---|
+| `readNone`, `readTrue` | `≤ 6K` |
+| `cellAtHead` | `≤ 9K` |
+| `cellMux` | `≤ 24K` |
+| `readMux` | `≤ 104K` |
+| `transMux` | `≤ 1101·K²` |
 
-Those constants are the plan, not proved. One technical note worth recording: this core has no
+`transMux` is the main product gadget: `selExpr_weight_le` gives `1 + Q*(104K+4)`, then
+`K*(104K+4) = 104*(K*K) + 4*K` by `Nat.mul_add` and associativity, `K ≤ K*K`, and the sum is
+`≤ 1101*(K*K)`.
+
+**What remains.** `targetExpr` (needs the same atom normalisation as `selExpr_weight_le`), the
+`K²`/`K³` head updates — intended `nextWHead ≤ 11000·K³` using `2T+1 ≤ 3K`, `nextInHead ≤ 8000·K³` —
+then `stepAtExpr ≤ 11000·K³`, `layerWeight ≤ 99000·K⁴` (via `regCount = Q+5T+3 ≤ 9K` and
+`sumNat (l.map f) ≤ l.length * B`), and `numGates ≤ 11,000,000·K⁶`. With `K ≤ 2*(Q+T+n+1)` that
+would give `numGates ≤ 704,000,000*(Q+T+n+1)^6`, and for `T = c*(n+1)^deg`,
+`a = 704,000,000*(Q+c+2)^6`, `d = 6*max(deg,1)`, making `machineToPPoly` unconditional.
+
+Those last constants are the plan, not proved.One technical note worth recording: this core has no
 `ring`, `linarith` or `nlinarith`, and `omega` cannot prove `(m+1)*C = m*C + C` with symbolic `C`.
 The pattern that works is to rewrite with `Nat.succ_mul` so `m*C` becomes a single atom; `omega` is
 then purely linear over atoms and closes.
