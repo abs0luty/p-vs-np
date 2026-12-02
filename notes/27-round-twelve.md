@@ -226,22 +226,28 @@ gates produces **every** function computable with at most `k+1` gates. This is a
 certificate, not a heuristic — and it validates on `n = 3`: it reproduces the independently proved
 fact that no `n = 3` function has cost 6 (238 functions at ≤ 5, none at 6).
 
-**`n = 4`, counted model, exact through cost 6.** The depth-5 frontier is 23,894,684 states.
-Enumerating all output gates gives the histogram
+**`n = 4`, counted model, exact through cost 7.** The depth-5 frontier is 23,894,684 states. The
+last two gates are composed analytically: in a minimal 7-gate circuit, gates 1–5 form a frontier
+state, gate 6 is a binary op on the free set and that state, and gate 7 is a binary op on gate 6 and
+the free/state set (if gate 7 ignored gate 6, the function would cost ≤ 6). That is exhaustive and
+costs 4,205 vectorised sweeps. The histogram is
 
-| cost | 0 | 1 | 2 | 3 | 4 | 5 | 6 | ≥7 |
-|---|---|---|---|---|---|---|---|---|
-| functions | 10 | 48 | 256 | 940 | 2,048 | 5,248 | 9,024 | 47,962 |
+| cost | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | ≥ 8 |
+|---|---|---|---|---|---|---|---|---|---|
+| functions | 10 | 48 | 256 | 940 | 2,048 | 5,248 | 9,024 | 5,952 | 42,010 |
 
-Of the 56,986 functions left open at cost ≥ 6 in the previous round, 9,024 are exactly cost 6 and
-47,962 remain ≥ 7. Of the 183 previously unresolved NPN classes, **26 now have certified minimum
-exactly 6**; 157 remain at ≥ 7. I re-ran the verifier: 65 explicit 6-gate circuits reconstructed and
-simulated on all 16 inputs, 65/65 correct, optimality from the exhaustive depth-5 table.
+so 23,526 functions are exact through 7. NPN classes: 86 exact (up from 65), 136 at ≥ 8; NP classes:
+155 exact, 247 at ≥ 8. I re-ran the verifier: the 39 saved cost-7 NP representatives were reconstructed
+and simulated on all 16 inputs, 39/39 correct.
 
-**`n = 4`, free-NOT (AIG) model, exact through cost 6.** Depth-5 frontier 3,291,110 states.
-Histogram `10, 48, 256, 940, 2,336, 6,464, 10,616`; the cost-6 count **10,616 exactly reproduces
-OEIS A401174 index 6**, so the first seven published entries now match from an independent
-computation. 30 of 177 previously unresolved NPN classes resolved at 6. 70/70 explicit AIGs checked.
+**`n = 4`, free-NOT (AIG), exact through cost 7.** Histogram `10, 48, 256, 940, 2,336, 6,464, 10,616,
+18,984`, with 25,882 at ≥ 8. This **reproduces OEIS A401174's `n = 4` row exactly** — the row continues
+17,680, 7,882, 320 at costs 8, 9, 10, summing to 25,882 — so cost 7 is an independent validation
+rather than a new term. 61/61 AIG representatives verified.
+
+**Inter-model check.** Counted cost ≥ AIG cost holds for all 65,536 functions with no violations;
+16,128 functions have AIG ≤ 7 but counted ≥ 8. The method reproduces the exact `n = 3` cost-7 set
+(18/18).
 
 **`n = 5`, exact through cost 5.** Depth-4 frontier 7,000,580 states; costs `0..5` are
 `12, 80, 640, 4,420, 24,544, 117,440`, so **147,136** functions have exact cost ≤ 5 and the
@@ -250,9 +256,9 @@ classes** (OEIS A000616; the canonicaliser reproduces 14 and 222 at `n = 3,4`), 
 about 6,971. Among the low-cost functions there are 75 NPN classes, with class-minimum histogram
 `{0:2, 1:1, 2:2, 3:7, 4:19, 5:44}`.
 
-**Not certified.** The exact cost of the 47,962 counted (and 44,866 free-NOT) `n = 4` functions at
-≥ 7 — only "≥ 7" is proved. For `n = 5`, exact costs ≥ 6: a depth-5 BFS would need about `2.8 × 10^8`
-states (~60 GB), so the ≥ 6 bound is hard but not tight.
+**Not certified.** Counted `n = 4`: 42,010 functions and 136 NPN classes at ≥ 8; AIG: 25,882 and 86.
+All `n = 5` costs ≥ 6: cost 6 would need the 7,000,580-state depth-4 frontier plus two gates, about
+7,808 scatter sweeps at 0.139 s each — roughly 18 minutes for the scatters alone — beyond the budget.
 
 ## The compute-circuit: a fanout netlist for the run
 
