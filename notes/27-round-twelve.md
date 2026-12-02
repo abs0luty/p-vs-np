@@ -356,8 +356,15 @@ the decode roundtrips for the state, both input heads, the work cell and the wor
 (`enc2_stateBit`, `enc2_inBit1`, `enc2_inBit2`, `enc2_cellBit`, `enc2_wheadBit`), all
 `[propext, Quot.sound]`.
 
-What remains: the duplicated input-read gadgets and `transMux2` over the 9 input-symbol pairs; the
-step expressions `stepAt2Expr`/`stepVec2Expr` with both head updates; the layer composition and
-`tapeNetlist2_eval_startCfg`; then the weight bounds (projected by analogy as `stepAt2 ≤ ~22000*K2³`,
-`layerWeight2 ≤ ~200000*K2⁴`, `numGates2 ≤ ~22,000,000*K2⁶`, with `K2 = Q+6T+4` — a projection, not
-proved); and the `PolyTime2` capstone. 
+The read gadgets and the step simulation are proved: per-input `readNone`/`readTrue` and evals,
+the shared work-cell read, `transMux2` over the 3×3 input-symbol pairs (`transMux2_eval`), the two
+head-update expressions, and the full step gadget
+`stepAt2_eval : (stepAt2Expr M T n1 n2 j).evalV σ (enc2 T A) = enc2At T (absStep2 A) j` for
+`j < regCount2 M.Q T`, together with the register bounds (`stepVec2_regsBelow`, `stepVec2_subEnv`)
+and the external-input bounds (`stepVec2_hasInpLt`, with the design that the external input is the
+concatenation `x ++ w`, tape-2 bit `p` being `Expr.inp (n1 + p)`).
+
+What remains: the layer composition `emitAll2`/`buildLayers2` and `tapeNetlist2_eval_startCfg`;
+then the weight bounds (projected by analogy as `stepAt2 ≤ ~22000*K2³`, `layerWeight2 ≤ ~200000*K2⁴`,
+`numGates2 ≤ ~22,000,000*K2⁶`, with `K2 = Q+6T+4` — a projection, not proved); and the `PolyTime2`
+capstone. 

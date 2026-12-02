@@ -422,6 +422,950 @@ theorem enc2_wheadBit (M : Machine 2) (T : Nat) (A : AbsCfg2 M) (σ : Nat → Bo
   rw [hidx]
   exact decide_eq_comm _ _
 
+/-! ## Stage 2(b): read gadgets and the input-pair mux
+
+The external input is the concatenation `x ++ w`: tape-1 bit `p` is
+`Expr.inp p`, tape-2 bit `p` is `Expr.inp (n1 + p)` where `n1 = x.length`.
+-/
+
+def absRead1 {M : Machine 2} (A : AbsCfg2 M) : Option Bool :=
+  absInputRead A.x1 A.ipos1
+
+def absRead2 {M : Machine 2} (A : AbsCfg2 M) : Option Bool :=
+  absInputRead A.x2 A.ipos2
+
+def readNone1Expr (M : Machine 2) (T n : Nat) : PPTapeCircuit.Expr :=
+  selExpr (T + 1) (inBit1 M T) (fun p => PPTapeCircuit.Expr.cf (decide (n ≤ p)))
+
+def readTrue1Expr (M : Machine 2) (T n : Nat) : PPTapeCircuit.Expr :=
+  selExpr (T + 1) (inBit1 M T)
+    (fun p => if p < n then PPTapeCircuit.Expr.inp p else PPTapeCircuit.Expr.cf false)
+
+def readNone2Expr (M : Machine 2) (T n : Nat) : PPTapeCircuit.Expr :=
+  selExpr (T + 1) (inBit2 M T) (fun p => PPTapeCircuit.Expr.cf (decide (n ≤ p)))
+
+def readTrue2Expr (M : Machine 2) (T off n : Nat) : PPTapeCircuit.Expr :=
+  selExpr (T + 1) (inBit2 M T)
+    (fun p => if p < n then PPTapeCircuit.Expr.inp (off + p) else PPTapeCircuit.Expr.cf false)
+
+def cellAtHead2Expr (M : Machine 2) (T : Nat) : PPTapeCircuit.Expr :=
+  selExpr (2 * T + 1) (wheadBit2 M T) (cellBit2 M T)
+
+theorem eval_readNone1 (M : Machine 2) (T n : Nat) (A : AbsCfg2 M) (σ : Nat → Bool)
+    (hipos : A.ipos1 < T + 1) :
+    (readNone1Expr M T n).evalV σ (enc2 T A) = decide (n ≤ A.ipos1) := by
+  unfold readNone1Expr
+  rw [selExpr_eval (T + 1) (inBit1 M T)
+        (fun p => PPTapeCircuit.Expr.cf (decide (n ≤ p)))
+        σ (enc2 T A) A.ipos1 hipos (fun i hi => enc2_inBit1 M T A σ i hi)]
+  rfl
+
+theorem eval_readTrue1 (M : Machine 2) (T n : Nat) (A : AbsCfg2 M) (σ : Nat → Bool)
+    (hipos : A.ipos1 < T + 1) :
+    (readTrue1Expr M T n).evalV σ (enc2 T A)
+      = (if A.ipos1 < n then σ A.ipos1 else false) := by
+  unfold readTrue1Expr
+  rw [selExpr_eval (T + 1) (inBit1 M T)
+        (fun p => if p < n then PPTapeCircuit.Expr.inp p else PPTapeCircuit.Expr.cf false)
+        σ (enc2 T A) A.ipos1 hipos (fun i hi => enc2_inBit1 M T A σ i hi)]
+  by_cases h : A.ipos1 < n <;> simp [h, PPTapeCircuit.Expr.evalV]
+
+theorem eval_readNone2 (M : Machine 2) (T n : Nat) (A : AbsCfg2 M) (σ : Nat → Bool)
+    (hipos : A.ipos2 < T + 1) :
+    (readNone2Expr M T n).evalV σ (enc2 T A) = decide (n ≤ A.ipos2) := by
+  unfold readNone2Expr
+  rw [selExpr_eval (T + 1) (inBit2 M T)
+        (fun p => PPTapeCircuit.Expr.cf (decide (n ≤ p)))
+        σ (enc2 T A) A.ipos2 hipos (fun i hi => enc2_inBit2 M T A σ i hi)]
+  rfl
+
+theorem eval_readTrue2 (M : Machine 2) (T off n : Nat) (A : AbsCfg2 M) (σ : Nat → Bool)
+    (hipos : A.ipos2 < T + 1) :
+    (readTrue2Expr M T off n).evalV σ (enc2 T A)
+      = (if A.ipos2 < n then σ (off + A.ipos2) else false) := by
+  unfold readTrue2Expr
+  rw [selExpr_eval (T + 1) (inBit2 M T)
+        (fun p => if p < n then PPTapeCircuit.Expr.inp (off + p)
+                  else PPTapeCircuit.Expr.cf false)
+        σ (enc2 T A) A.ipos2 hipos (fun i hi => enc2_inBit2 M T A σ i hi)]
+  by_cases h : A.ipos2 < n <;> simp [h, PPTapeCircuit.Expr.evalV]
+
+theorem eval_cellAtHead2 (M : Machine 2) (T : Nat) (A : AbsCfg2 M) (σ : Nat → Bool)
+    (hwh : A.wh < 2 * T + 1) :
+    (cellAtHead2Expr M T).evalV σ (enc2 T A) = A.cells A.wh := by
+  unfold cellAtHead2Expr
+  rw [selExpr_eval (2 * T + 1) (wheadBit2 M T) (cellBit2 M T)
+        σ (enc2 T A) A.wh hwh (fun i hi => enc2_wheadBit M T A σ i hi)]
+  rw [enc2_cellBit M T A σ A.wh hwh]
+
+/-! Read muxes for each tape and for the pair. -/
+
+def readMux1Expr (M : Machine 2) (T n : Nat)
+    (f : Option Bool → PPTapeCircuit.Expr) : PPTapeCircuit.Expr :=
+  muxE (readNone1Expr M T n) (f none)
+    (muxE (readTrue1Expr M T n) (f (some true)) (f (some false)))
+
+def readMux2Expr (M : Machine 2) (T off n : Nat)
+    (f : Option Bool → PPTapeCircuit.Expr) : PPTapeCircuit.Expr :=
+  muxE (readNone2Expr M T n) (f none)
+    (muxE (readTrue2Expr M T off n) (f (some true)) (f (some false)))
+
+def cellMux2 (M : Machine 2) (T : Nat)
+    (f : Bool → PPTapeCircuit.Expr) : PPTapeCircuit.Expr :=
+  muxE (cellAtHead2Expr M T) (f true) (f false)
+
+def readPairMux (M : Machine 2) (T n1 n2 : Nat)
+    (f : Option Bool → Option Bool → PPTapeCircuit.Expr) : PPTapeCircuit.Expr :=
+  readMux1Expr M T n1 (fun r1 => readMux2Expr M T n1 n2 (fun r2 => f r1 r2))
+
+theorem absInputRead_sel (x : BinStr) (pos off n : Nat) (σ : Nat → Bool)
+    (hσ : ∀ i, i < n → σ (off + i) = x.getD i false) (hn : n = x.length) :
+    absInputRead x pos
+      = (if decide (n ≤ pos) then none
+         else if (if pos < n then σ (off + pos) else false) then some true
+         else some false) := by
+  unfold absInputRead
+  rw [← hn]
+  by_cases h : pos < n
+  · have hnle : ¬ (n ≤ pos) := by omega
+    have hs : σ (off + pos) = x.getD pos false := hσ pos h
+    simp [h, hnle, hs, some_if_bool]
+  · have hge : n ≤ pos := by omega
+    simp [h, hge]
+
+theorem absRead1_sel (M : Machine 2) (n : Nat) (A : AbsCfg2 M) (σ : Nat → Bool)
+    (hσ : ∀ i, i < n → σ i = A.x1.getD i false) (hn : n = A.x1.length) :
+    absRead1 A
+      = (if decide (n ≤ A.ipos1) then none
+         else if (if A.ipos1 < n then σ A.ipos1 else false) then some true
+         else some false) := by
+  unfold absRead1
+  have := absInputRead_sel A.x1 A.ipos1 0 n σ (fun i hi => by simpa using hσ i hi) hn
+  simpa using this
+
+theorem absRead2_sel (M : Machine 2) (off n : Nat) (A : AbsCfg2 M) (σ : Nat → Bool)
+    (hσ : ∀ i, i < n → σ (off + i) = A.x2.getD i false) (hn : n = A.x2.length) :
+    absRead2 A
+      = (if decide (n ≤ A.ipos2) then none
+         else if (if A.ipos2 < n then σ (off + A.ipos2) else false) then some true
+         else some false) := by
+  unfold absRead2
+  exact absInputRead_sel A.x2 A.ipos2 off n σ hσ hn
+
+theorem readMux1_eval (M : Machine 2) (T n : Nat) (A : AbsCfg2 M) (σ : Nat → Bool)
+    (f : Option Bool → PPTapeCircuit.Expr)
+    (hσ : ∀ i, i < n → σ i = A.x1.getD i false) (hn : n = A.x1.length)
+    (hipos : A.ipos1 < T + 1) :
+    (readMux1Expr M T n f).evalV σ (enc2 T A) = (f (absRead1 A)).evalV σ (enc2 T A) := by
+  unfold readMux1Expr
+  rw [evalV_mux, eval_readNone1 M T n A σ hipos, evalV_mux,
+      eval_readTrue1 M T n A σ hipos]
+  rw [absRead1_sel M n A σ hσ hn]
+  by_cases h1 : decide (n ≤ A.ipos1) = true
+  · simp [h1]
+  · by_cases h2 : (if A.ipos1 < n then σ A.ipos1 else false) = true
+    · simp [h1, h2]
+    · simp [h1, h2]
+
+theorem readMux2_eval (M : Machine 2) (T off n : Nat) (A : AbsCfg2 M) (σ : Nat → Bool)
+    (f : Option Bool → PPTapeCircuit.Expr)
+    (hσ : ∀ i, i < n → σ (off + i) = A.x2.getD i false) (hn : n = A.x2.length)
+    (hipos : A.ipos2 < T + 1) :
+    (readMux2Expr M T off n f).evalV σ (enc2 T A)
+      = (f (absRead2 A)).evalV σ (enc2 T A) := by
+  unfold readMux2Expr
+  rw [evalV_mux, eval_readNone2 M T n A σ hipos, evalV_mux,
+      eval_readTrue2 M T off n A σ hipos]
+  rw [absRead2_sel M off n A σ hσ hn]
+  by_cases h1 : decide (n ≤ A.ipos2) = true
+  · simp [h1]
+  · by_cases h2 : (if A.ipos2 < n then σ (off + A.ipos2) else false) = true
+    · simp [h1, h2]
+    · simp [h1, h2]
+
+theorem readPairMux_eval (M : Machine 2) (T n1 n2 : Nat) (A : AbsCfg2 M)
+    (σ : Nat → Bool) (f : Option Bool → Option Bool → PPTapeCircuit.Expr)
+    (hσ1 : ∀ i, i < n1 → σ i = A.x1.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = A.x2.getD i false)
+    (hn1 : n1 = A.x1.length) (hn2 : n2 = A.x2.length)
+    (hip1 : A.ipos1 < T + 1) (hip2 : A.ipos2 < T + 1) :
+    (readPairMux M T n1 n2 f).evalV σ (enc2 T A)
+      = (f (absRead1 A) (absRead2 A)).evalV σ (enc2 T A) := by
+  unfold readPairMux
+  rw [readMux1_eval M T n1 A σ
+        (fun r1 => readMux2Expr M T n1 n2 (fun r2 => f r1 r2)) hσ1 hn1 hip1]
+  rw [readMux2_eval M T n1 n2 A σ (fun r2 => f (absRead1 A) r2) hσ2 hn2 hip2]
+
+theorem cellMux2_eval (M : Machine 2) (T : Nat) (A : AbsCfg2 M) (σ : Nat → Bool)
+    (f : Bool → PPTapeCircuit.Expr) (hwh : A.wh < 2 * T + 1) :
+    (cellMux2 M T f).evalV σ (enc2 T A) = (f (absCell2 A)).evalV σ (enc2 T A) := by
+  unfold cellMux2 absCell2
+  rw [evalV_mux, eval_cellAtHead2 M T A σ hwh]
+  cases A.cells A.wh <;> rfl
+
+/-! The transition mux over the pair of input symbols. -/
+
+def transMux2 (M : Machine 2) (T n1 n2 : Nat)
+    (mk : (q : Fin M.Q) → Option Bool → Option Bool → Bool → PPTapeCircuit.Expr) :
+    PPTapeCircuit.Expr :=
+  selExpr M.Q (stateBit2 M) (fun q =>
+    if hq : q < M.Q then
+      readPairMux M T n1 n2 (fun r1 r2 =>
+        cellMux2 M T (fun w => mk ⟨q, hq⟩ r1 r2 w))
+    else PPTapeCircuit.Expr.cf false)
+
+theorem transMux2_eval (M : Machine 2) (T n1 n2 : Nat) (A : AbsCfg2 M)
+    (σ : Nat → Bool)
+    (mk : (q : Fin M.Q) → Option Bool → Option Bool → Bool → PPTapeCircuit.Expr)
+    (hσ1 : ∀ i, i < n1 → σ i = A.x1.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = A.x2.getD i false)
+    (hn1 : n1 = A.x1.length) (hn2 : n2 = A.x2.length)
+    (hip1 : A.ipos1 < T + 1) (hip2 : A.ipos2 < T + 1)
+    (hwh : A.wh < 2 * T + 1) :
+    (transMux2 M T n1 n2 mk).evalV σ (enc2 T A)
+      = (mk A.st (absRead1 A) (absRead2 A) (absCell2 A)).evalV σ (enc2 T A) := by
+  unfold transMux2
+  rw [selExpr_eval M.Q (stateBit2 M)
+        (fun q => if hq : q < M.Q then
+            readPairMux M T n1 n2 (fun r1 r2 =>
+              cellMux2 M T (fun w => mk ⟨q, hq⟩ r1 r2 w))
+          else PPTapeCircuit.Expr.cf false)
+        σ (enc2 T A) A.st.val A.st.isLt
+        (fun i hi => enc2_stateBit M T A σ i hi)]
+  rw [dif_pos A.st.isLt]
+  rw [readPairMux_eval M T n1 n2 A σ
+        (fun r1 r2 => cellMux2 M T (fun w => mk A.st r1 r2 w)) hσ1 hσ2 hn1 hn2 hip1 hip2]
+  rw [cellMux2_eval M T A σ (fun w => mk A.st (absRead1 A) (absRead2 A) w) hwh]
+
+/-! Input-direction and head-update expressions (evaluated in Stage 2(c)). -/
+
+def inputDir1Expr (M : Machine 2) (T n1 n2 : Nat) (d : Dir) : PPTapeCircuit.Expr :=
+  transMux2 M T n1 n2
+    (fun q r1 r2 w =>
+      PPTapeCircuit.Expr.cf (decide ((M.step q (fun i => if i = 0 then r1 else r2) w).2.2.2 0 = d)))
+
+def inputDir2Expr (M : Machine 2) (T n1 n2 : Nat) (d : Dir) : PPTapeCircuit.Expr :=
+  transMux2 M T n1 n2
+    (fun q r1 r2 w =>
+      PPTapeCircuit.Expr.cf (decide ((M.step q (fun i => if i = 0 then r1 else r2) w).2.2.2 1 = d)))
+
+def nextInHead1Expr (M : Machine 2) (T n1 n2 : Nat) (p' : Nat) : PPTapeCircuit.Expr :=
+  selExpr (T + 1) (inBit1 M T)
+    (fun h => targetExpr (inputDir1Expr M T n1 n2) p' h)
+
+def nextInHead2Expr (M : Machine 2) (T n1 n2 : Nat) (p' : Nat) : PPTapeCircuit.Expr :=
+  selExpr (T + 1) (inBit2 M T)
+    (fun h => targetExpr (inputDir2Expr M T n1 n2) p' h)
+
+/-! ## Stage 2(c): the step gadget
+
+Abs-step projections using `absRead1`/`absRead2` (definitionally the reads used
+by `absStep2`). -/
+
+theorem absStep2_st {M : Machine 2} (A : AbsCfg2 M) :
+    (absStep2 A).st =
+      (M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A) (absCell2 A)).1 := rfl
+
+theorem absStep2_cells {M : Machine 2} (A : AbsCfg2 M) (p : Nat) :
+    (absStep2 A).cells p =
+      (if p = A.wh then
+        (M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A) (absCell2 A)).2.1
+       else A.cells p) := rfl
+
+theorem absStep2_ipos1_r {M : Machine 2} (A : AbsCfg2 M) :
+    (absStep2 A).ipos1 =
+      shiftHead A.ipos1
+        ((M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A)
+            (absCell2 A)).2.2.2 0) := rfl
+
+theorem absStep2_ipos2_r {M : Machine 2} (A : AbsCfg2 M) :
+    (absStep2 A).ipos2 =
+      shiftHead A.ipos2
+        ((M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A)
+            (absCell2 A)).2.2.2 1) := rfl
+
+theorem absStep2_wh_r {M : Machine 2} (A : AbsCfg2 M) :
+    (absStep2 A).wh =
+      shiftHead A.wh
+        ((M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A)
+            (absCell2 A)).2.2.1) := rfl
+
+def nextStateExpr2 (M : Machine 2) (T n1 n2 : Nat) (q' : Fin M.Q) :
+    PPTapeCircuit.Expr :=
+  transMux2 M T n1 n2
+    (fun q r1 r2 w =>
+      PPTapeCircuit.Expr.cf
+        (decide ((M.step q (fun i => if i = 0 then r1 else r2) w).1 = q')))
+
+def writeExpr2 (M : Machine 2) (T n1 n2 : Nat) : PPTapeCircuit.Expr :=
+  transMux2 M T n1 n2
+    (fun q r1 r2 w =>
+      PPTapeCircuit.Expr.cf ((M.step q (fun i => if i = 0 then r1 else r2) w).2.1))
+
+def workDirExpr2 (M : Machine 2) (T n1 n2 : Nat) (d : Dir) : PPTapeCircuit.Expr :=
+  transMux2 M T n1 n2
+    (fun q r1 r2 w =>
+      PPTapeCircuit.Expr.cf
+        (decide ((M.step q (fun i => if i = 0 then r1 else r2) w).2.2.1 = d)))
+
+def nextCellExpr2 (M : Machine 2) (T n1 n2 : Nat) (p : Nat) : PPTapeCircuit.Expr :=
+  muxE (wheadBit2 M T p) (writeExpr2 M T n1 n2) (cellBit2 M T p)
+
+def nextWHeadExpr2 (M : Machine 2) (T n1 n2 : Nat) (p' : Nat) : PPTapeCircuit.Expr :=
+  selExpr (2 * T + 1) (wheadBit2 M T)
+    (fun h => targetExpr (workDirExpr2 M T n1 n2) p' h)
+
+theorem nextState2_eval (M : Machine 2) (T n1 n2 : Nat) (A : AbsCfg2 M)
+    (σ : Nat → Bool) (q' : Fin M.Q)
+    (hσ1 : ∀ i, i < n1 → σ i = A.x1.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = A.x2.getD i false)
+    (hn1 : n1 = A.x1.length) (hn2 : n2 = A.x2.length)
+    (hip1 : A.ipos1 < T + 1) (hip2 : A.ipos2 < T + 1) (hwh : A.wh < 2 * T + 1) :
+    (nextStateExpr2 M T n1 n2 q').evalV σ (enc2 T A) = decide ((absStep2 A).st = q') := by
+  unfold nextStateExpr2
+  rw [transMux2_eval M T n1 n2 A σ _ hσ1 hσ2 hn1 hn2 hip1 hip2 hwh]
+  rw [absStep2_st]
+  rfl
+
+theorem write2_eval (M : Machine 2) (T n1 n2 : Nat) (A : AbsCfg2 M)
+    (σ : Nat → Bool)
+    (hσ1 : ∀ i, i < n1 → σ i = A.x1.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = A.x2.getD i false)
+    (hn1 : n1 = A.x1.length) (hn2 : n2 = A.x2.length)
+    (hip1 : A.ipos1 < T + 1) (hip2 : A.ipos2 < T + 1) (hwh : A.wh < 2 * T + 1) :
+    (writeExpr2 M T n1 n2).evalV σ (enc2 T A)
+      = (M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A) (absCell2 A)).2.1 := by
+  unfold writeExpr2
+  rw [transMux2_eval M T n1 n2 A σ _ hσ1 hσ2 hn1 hn2 hip1 hip2 hwh]
+  rfl
+
+theorem workDir2_eval (M : Machine 2) (T n1 n2 : Nat) (A : AbsCfg2 M)
+    (σ : Nat → Bool) (d : Dir)
+    (hσ1 : ∀ i, i < n1 → σ i = A.x1.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = A.x2.getD i false)
+    (hn1 : n1 = A.x1.length) (hn2 : n2 = A.x2.length)
+    (hip1 : A.ipos1 < T + 1) (hip2 : A.ipos2 < T + 1) (hwh : A.wh < 2 * T + 1) :
+    (workDirExpr2 M T n1 n2 d).evalV σ (enc2 T A)
+      = decide ((M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A)
+          (absCell2 A)).2.2.1 = d) := by
+  unfold workDirExpr2
+  rw [transMux2_eval M T n1 n2 A σ _ hσ1 hσ2 hn1 hn2 hip1 hip2 hwh]
+  rfl
+
+theorem inputDir1_eval (M : Machine 2) (T n1 n2 : Nat) (A : AbsCfg2 M)
+    (σ : Nat → Bool) (d : Dir)
+    (hσ1 : ∀ i, i < n1 → σ i = A.x1.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = A.x2.getD i false)
+    (hn1 : n1 = A.x1.length) (hn2 : n2 = A.x2.length)
+    (hip1 : A.ipos1 < T + 1) (hip2 : A.ipos2 < T + 1) (hwh : A.wh < 2 * T + 1) :
+    (inputDir1Expr M T n1 n2 d).evalV σ (enc2 T A)
+      = decide ((M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A)
+          (absCell2 A)).2.2.2 0 = d) := by
+  unfold inputDir1Expr
+  rw [transMux2_eval M T n1 n2 A σ _ hσ1 hσ2 hn1 hn2 hip1 hip2 hwh]
+  rfl
+
+theorem inputDir2_eval (M : Machine 2) (T n1 n2 : Nat) (A : AbsCfg2 M)
+    (σ : Nat → Bool) (d : Dir)
+    (hσ1 : ∀ i, i < n1 → σ i = A.x1.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = A.x2.getD i false)
+    (hn1 : n1 = A.x1.length) (hn2 : n2 = A.x2.length)
+    (hip1 : A.ipos1 < T + 1) (hip2 : A.ipos2 < T + 1) (hwh : A.wh < 2 * T + 1) :
+    (inputDir2Expr M T n1 n2 d).evalV σ (enc2 T A)
+      = decide ((M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A)
+          (absCell2 A)).2.2.2 1 = d) := by
+  unfold inputDir2Expr
+  rw [transMux2_eval M T n1 n2 A σ _ hσ1 hσ2 hn1 hn2 hip1 hip2 hwh]
+  rfl
+
+theorem nextCell2_eval (M : Machine 2) (T n1 n2 : Nat) (A : AbsCfg2 M)
+    (σ : Nat → Bool) (p : Nat) (hp : p < 2 * T + 1)
+    (hσ1 : ∀ i, i < n1 → σ i = A.x1.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = A.x2.getD i false)
+    (hn1 : n1 = A.x1.length) (hn2 : n2 = A.x2.length)
+    (hip1 : A.ipos1 < T + 1) (hip2 : A.ipos2 < T + 1) (hwh : A.wh < 2 * T + 1) :
+    (nextCellExpr2 M T n1 n2 p).evalV σ (enc2 T A) = (absStep2 A).cells p := by
+  unfold nextCellExpr2
+  rw [evalV_mux, enc2_wheadBit M T A σ p hp,
+      write2_eval M T n1 n2 A σ hσ1 hσ2 hn1 hn2 hip1 hip2 hwh,
+      enc2_cellBit M T A σ p hp, absStep2_cells]
+  by_cases h : p = A.wh <;> simp [h]
+
+theorem nextWHead2_eval (M : Machine 2) (T n1 n2 : Nat) (A : AbsCfg2 M)
+    (σ : Nat → Bool) (p' : Nat) (hp' : p' < 2 * T + 1)
+    (hσ1 : ∀ i, i < n1 → σ i = A.x1.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = A.x2.getD i false)
+    (hn1 : n1 = A.x1.length) (hn2 : n2 = A.x2.length)
+    (hip1 : A.ipos1 < T + 1) (hip2 : A.ipos2 < T + 1) (hwh : A.wh < 2 * T + 1) :
+    (nextWHeadExpr2 M T n1 n2 p').evalV σ (enc2 T A) = decide ((absStep2 A).wh = p') := by
+  unfold nextWHeadExpr2
+  rw [selExpr_eval (2 * T + 1) (wheadBit2 M T)
+        (fun h => targetExpr (workDirExpr2 M T n1 n2) p' h) σ (enc2 T A) A.wh hwh
+        (fun i hi => enc2_wheadBit M T A σ i hi)]
+  rw [targetExpr_eval (workDirExpr2 M T n1 n2) σ (enc2 T A) p' A.wh
+        ((M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A)
+            (absCell2 A)).2.2.1)
+        (fun d => workDir2_eval M T n1 n2 A σ d hσ1 hσ2 hn1 hn2 hip1 hip2 hwh)]
+  rw [absStep2_wh_r]
+
+theorem nextInHead1_eval (M : Machine 2) (T n1 n2 : Nat) (A : AbsCfg2 M)
+    (σ : Nat → Bool) (p' : Nat) (hp' : p' < T + 1)
+    (hσ1 : ∀ i, i < n1 → σ i = A.x1.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = A.x2.getD i false)
+    (hn1 : n1 = A.x1.length) (hn2 : n2 = A.x2.length)
+    (hip1 : A.ipos1 < T + 1) (hip2 : A.ipos2 < T + 1) (hwh : A.wh < 2 * T + 1) :
+    (nextInHead1Expr M T n1 n2 p').evalV σ (enc2 T A) = decide ((absStep2 A).ipos1 = p') := by
+  unfold nextInHead1Expr
+  rw [selExpr_eval (T + 1) (inBit1 M T)
+        (fun h => targetExpr (inputDir1Expr M T n1 n2) p' h) σ (enc2 T A) A.ipos1 hip1
+        (fun i hi => enc2_inBit1 M T A σ i hi)]
+  rw [targetExpr_eval (inputDir1Expr M T n1 n2) σ (enc2 T A) p' A.ipos1
+        ((M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A)
+            (absCell2 A)).2.2.2 0)
+        (fun d => inputDir1_eval M T n1 n2 A σ d hσ1 hσ2 hn1 hn2 hip1 hip2 hwh)]
+  rw [absStep2_ipos1_r]
+
+theorem nextInHead2_eval (M : Machine 2) (T n1 n2 : Nat) (A : AbsCfg2 M)
+    (σ : Nat → Bool) (p' : Nat) (hp' : p' < T + 1)
+    (hσ1 : ∀ i, i < n1 → σ i = A.x1.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = A.x2.getD i false)
+    (hn1 : n1 = A.x1.length) (hn2 : n2 = A.x2.length)
+    (hip1 : A.ipos1 < T + 1) (hip2 : A.ipos2 < T + 1) (hwh : A.wh < 2 * T + 1) :
+    (nextInHead2Expr M T n1 n2 p').evalV σ (enc2 T A) = decide ((absStep2 A).ipos2 = p') := by
+  unfold nextInHead2Expr
+  rw [selExpr_eval (T + 1) (inBit2 M T)
+        (fun h => targetExpr (inputDir2Expr M T n1 n2) p' h) σ (enc2 T A) A.ipos2 hip2
+        (fun i hi => enc2_inBit2 M T A σ i hi)]
+  rw [targetExpr_eval (inputDir2Expr M T n1 n2) σ (enc2 T A) p' A.ipos2
+        ((M.step A.st (fun i => if i = 0 then absRead1 A else absRead2 A)
+            (absCell2 A)).2.2.2 1)
+        (fun d => inputDir2_eval M T n1 n2 A σ d hσ1 hσ2 hn1 hn2 hip1 hip2 hwh)]
+  rw [absStep2_ipos2_r]
+
+def stepAt2Expr (M : Machine 2) (T n1 n2 : Nat) (j : Nat) : PPTapeCircuit.Expr :=
+  if h : j < M.Q then nextStateExpr2 M T n1 n2 ⟨j, h⟩
+  else if j < M.Q + (T + 1) then nextInHead1Expr M T n1 n2 (j - M.Q)
+  else if j < M.Q + (T + 1) + (T + 1) then
+    nextInHead2Expr M T n1 n2 (j - (M.Q + (T + 1)))
+  else if j < M.Q + (T + 1) + (T + 1) + (2 * T + 1) then
+    nextCellExpr2 M T n1 n2 (j - (M.Q + (T + 1) + (T + 1)))
+  else if j < M.Q + (T + 1) + (T + 1) + (2 * T + 1) + (2 * T + 1) then
+    nextWHeadExpr2 M T n1 n2 (j - (M.Q + (T + 1) + (T + 1) + (2 * T + 1)))
+  else PPTapeCircuit.Expr.cf false
+
+def stepVec2Expr (M : Machine 2) (T n1 n2 : Nat) : List PPTapeCircuit.Expr :=
+  (List.range (regCount2 M.Q T)).map (stepAt2Expr M T n1 n2)
+
+theorem stepAt2_eval (M : Machine 2) (T n1 n2 : Nat) (A : AbsCfg2 M) (σ : Nat → Bool)
+    (hσ1 : ∀ i, i < n1 → σ i = A.x1.getD i false)
+    (hσ2 : ∀ i, i < n2 → σ (n1 + i) = A.x2.getD i false)
+    (hn1 : n1 = A.x1.length) (hn2 : n2 = A.x2.length)
+    (hip1 : A.ipos1 < T + 1) (hip2 : A.ipos2 < T + 1) (hwh : A.wh < 2 * T + 1)
+    (j : Nat) (hj : j < regCount2 M.Q T) :
+    (stepAt2Expr M T n1 n2 j).evalV σ (enc2 T A) = enc2At T (absStep2 A) j := by
+  have hj' : j < M.Q + (T + 1) + (T + 1) + (2 * T + 1) + (2 * T + 1) := by
+    simpa [regCount2] using hj
+  unfold stepAt2Expr enc2At
+  by_cases h1 : j < M.Q
+  · rw [dif_pos h1, if_pos h1]
+    rw [nextState2_eval M T n1 n2 A σ ⟨j, h1⟩ hσ1 hσ2 hn1 hn2 hip1 hip2 hwh]
+    exact decide_fin_eq (absStep2 A).st j h1
+  · rw [dif_neg h1, if_neg h1]
+    by_cases h2 : j < M.Q + (T + 1)
+    · rw [if_pos h2, if_pos h2]
+      rw [nextInHead1_eval M T n1 n2 A σ (j - M.Q) (by omega)
+            hσ1 hσ2 hn1 hn2 hip1 hip2 hwh]
+    · rw [if_neg h2, if_neg h2]
+      by_cases h3 : j < M.Q + (T + 1) + (T + 1)
+      · rw [if_pos h3, if_pos h3]
+        rw [nextInHead2_eval M T n1 n2 A σ (j - (M.Q + (T + 1))) (by omega)
+              hσ1 hσ2 hn1 hn2 hip1 hip2 hwh]
+      · rw [if_neg h3, if_neg h3]
+        by_cases h4 : j < M.Q + (T + 1) + (T + 1) + (2 * T + 1)
+        · rw [if_pos h4, if_pos h4]
+          rw [nextCell2_eval M T n1 n2 A σ (j - (M.Q + (T + 1) + (T + 1))) (by omega)
+                hσ1 hσ2 hn1 hn2 hip1 hip2 hwh]
+        · rw [if_neg h4, if_neg h4]
+          by_cases h5 : j < M.Q + (T + 1) + (T + 1) + (2 * T + 1) + (2 * T + 1)
+          · rw [if_pos h5, if_pos h5]
+            rw [nextWHead2_eval M T n1 n2 A σ
+                  (j - (M.Q + (T + 1) + (T + 1) + (2 * T + 1))) (by omega)
+                  hσ1 hσ2 hn1 hn2 hip1 hip2 hwh]
+          · rw [if_neg h5, if_neg h5]
+            omega
+
+/-! Register-bound lemmas for the two-tape step gadget. -/
+
+theorem stateBit2_regsBelow (M : Machine 2) (T : Nat) (q : Nat) (hq : q < M.Q) :
+    (stateBit2 M q).RegsBelow (regCount2 M.Q T) := by
+  show q < regCount2 M.Q T
+  unfold regCount2; omega
+
+theorem inBit1_regsBelow (M : Machine 2) (T : Nat) (p : Nat) (hp : p < T + 1) :
+    (inBit1 M T p).RegsBelow (regCount2 M.Q T) := by
+  show M.Q + p < regCount2 M.Q T
+  unfold regCount2; omega
+
+theorem inBit2_regsBelow (M : Machine 2) (T : Nat) (p : Nat) (hp : p < T + 1) :
+    (inBit2 M T p).RegsBelow (regCount2 M.Q T) := by
+  show M.Q + (T + 1) + p < regCount2 M.Q T
+  unfold regCount2; omega
+
+theorem cellBit2_regsBelow (M : Machine 2) (T : Nat) (p : Nat) (hp : p < 2 * T + 1) :
+    (cellBit2 M T p).RegsBelow (regCount2 M.Q T) := by
+  show M.Q + (T + 1) + (T + 1) + p < regCount2 M.Q T
+  unfold regCount2; omega
+
+theorem wheadBit2_regsBelow (M : Machine 2) (T : Nat) (p : Nat) (hp : p < 2 * T + 1) :
+    (wheadBit2 M T p).RegsBelow (regCount2 M.Q T) := by
+  show M.Q + (T + 1) + (T + 1) + (2 * T + 1) + p < regCount2 M.Q T
+  unfold regCount2; omega
+
+theorem readNone1_regsBelow (M : Machine 2) (T n : Nat) :
+    (readNone1Expr M T n).RegsBelow (regCount2 M.Q T) := by
+  unfold readNone1Expr
+  apply selExpr_regsBelow
+  · intro i hi; exact inBit1_regsBelow M T i hi
+  · intro i hi; trivial
+
+theorem readTrue1_regsBelow (M : Machine 2) (T n : Nat) :
+    (readTrue1Expr M T n).RegsBelow (regCount2 M.Q T) := by
+  unfold readTrue1Expr
+  apply selExpr_regsBelow
+  · intro i hi; exact inBit1_regsBelow M T i hi
+  · intro i hi; by_cases h : i < n <;> simp [h, PPTapeCircuit.Expr.RegsBelow]
+
+theorem readNone2_regsBelow (M : Machine 2) (T n : Nat) :
+    (readNone2Expr M T n).RegsBelow (regCount2 M.Q T) := by
+  unfold readNone2Expr
+  apply selExpr_regsBelow
+  · intro i hi; exact inBit2_regsBelow M T i hi
+  · intro i hi; trivial
+
+theorem readTrue2_regsBelow (M : Machine 2) (T off n : Nat) :
+    (readTrue2Expr M T off n).RegsBelow (regCount2 M.Q T) := by
+  unfold readTrue2Expr
+  apply selExpr_regsBelow
+  · intro i hi; exact inBit2_regsBelow M T i hi
+  · intro i hi; by_cases h : i < n <;> simp [h, PPTapeCircuit.Expr.RegsBelow]
+
+theorem cellAtHead2_regsBelow (M : Machine 2) (T : Nat) :
+    (cellAtHead2Expr M T).RegsBelow (regCount2 M.Q T) := by
+  unfold cellAtHead2Expr
+  apply selExpr_regsBelow
+  · intro i hi; exact wheadBit2_regsBelow M T i hi
+  · intro i hi; exact cellBit2_regsBelow M T i hi
+
+theorem readMux1_regsBelow (M : Machine 2) (T n : Nat)
+    (f : Option Bool → PPTapeCircuit.Expr)
+    (hf : ∀ x, (f x).RegsBelow (regCount2 M.Q T)) :
+    (readMux1Expr M T n f).RegsBelow (regCount2 M.Q T) := by
+  unfold readMux1Expr
+  exact muxE_regsBelow (readNone1_regsBelow M T n) (hf none)
+    (muxE_regsBelow (readTrue1_regsBelow M T n) (hf (some true)) (hf (some false)))
+
+theorem readMux2_regsBelow (M : Machine 2) (T off n : Nat)
+    (f : Option Bool → PPTapeCircuit.Expr)
+    (hf : ∀ x, (f x).RegsBelow (regCount2 M.Q T)) :
+    (readMux2Expr M T off n f).RegsBelow (regCount2 M.Q T) := by
+  unfold readMux2Expr
+  exact muxE_regsBelow (readNone2_regsBelow M T n) (hf none)
+    (muxE_regsBelow (readTrue2_regsBelow M T off n) (hf (some true)) (hf (some false)))
+
+theorem cellMux2_regsBelow (M : Machine 2) (T : Nat)
+    (f : Bool → PPTapeCircuit.Expr)
+    (hf : ∀ b, (f b).RegsBelow (regCount2 M.Q T)) :
+    (cellMux2 M T f).RegsBelow (regCount2 M.Q T) := by
+  unfold cellMux2
+  exact muxE_regsBelow (cellAtHead2_regsBelow M T) (hf true) (hf false)
+
+theorem readPairMux_regsBelow (M : Machine 2) (T n1 n2 : Nat)
+    (f : Option Bool → Option Bool → PPTapeCircuit.Expr)
+    (hf : ∀ r1 r2, (f r1 r2).RegsBelow (regCount2 M.Q T)) :
+    (readPairMux M T n1 n2 f).RegsBelow (regCount2 M.Q T) := by
+  unfold readPairMux
+  exact readMux1_regsBelow M T n1 (fun r1 => readMux2Expr M T n1 n2 (fun r2 => f r1 r2))
+    (fun r1 => readMux2_regsBelow M T n1 n2 (fun r2 => f r1 r2) (fun r2 => hf r1 r2))
+
+theorem transMux2_regsBelow (M : Machine 2) (T n1 n2 : Nat)
+    (mk : (q : Fin M.Q) → Option Bool → Option Bool → Bool → PPTapeCircuit.Expr)
+    (hmk : ∀ q r1 r2 w, (mk q r1 r2 w).RegsBelow (regCount2 M.Q T)) :
+    (transMux2 M T n1 n2 mk).RegsBelow (regCount2 M.Q T) := by
+  unfold transMux2
+  apply selExpr_regsBelow
+  · intro i hi; exact stateBit2_regsBelow M T i hi
+  · intro i hi
+    by_cases hq : i < M.Q
+    · rw [dif_pos hq]
+      apply readPairMux_regsBelow
+      intro r1 r2
+      apply cellMux2_regsBelow
+      intro w
+      exact hmk ⟨i, hq⟩ r1 r2 w
+    · rw [dif_neg hq]; trivial
+
+theorem targetExpr_regsBelow2 (M : Machine 2) (T : Nat)
+    (de : Dir → PPTapeCircuit.Expr) (p' h : Nat)
+    (hde : ∀ d, (de d).RegsBelow (regCount2 M.Q T)) :
+    (targetExpr de p' h).RegsBelow (regCount2 M.Q T) := by
+  unfold targetExpr
+  exact ⟨⟨trivial, hde Dir.N⟩,
+    ⟨⟨trivial, hde Dir.R⟩, ⟨trivial, hde Dir.L⟩⟩⟩
+
+theorem nextState2_regsBelow (M : Machine 2) (T n1 n2 : Nat) (q' : Fin M.Q) :
+    (nextStateExpr2 M T n1 n2 q').RegsBelow (regCount2 M.Q T) := by
+  unfold nextStateExpr2
+  exact transMux2_regsBelow M T n1 n2 _ (fun q r1 r2 w => trivial)
+
+theorem write2_regsBelow (M : Machine 2) (T n1 n2 : Nat) :
+    (writeExpr2 M T n1 n2).RegsBelow (regCount2 M.Q T) := by
+  unfold writeExpr2
+  exact transMux2_regsBelow M T n1 n2 _ (fun q r1 r2 w => trivial)
+
+theorem workDir2_regsBelow (M : Machine 2) (T n1 n2 : Nat) (d : Dir) :
+    (workDirExpr2 M T n1 n2 d).RegsBelow (regCount2 M.Q T) := by
+  unfold workDirExpr2
+  exact transMux2_regsBelow M T n1 n2 _ (fun q r1 r2 w => trivial)
+
+theorem inputDir1_regsBelow (M : Machine 2) (T n1 n2 : Nat) (d : Dir) :
+    (inputDir1Expr M T n1 n2 d).RegsBelow (regCount2 M.Q T) := by
+  unfold inputDir1Expr
+  exact transMux2_regsBelow M T n1 n2 _ (fun q r1 r2 w => trivial)
+
+theorem inputDir2_regsBelow (M : Machine 2) (T n1 n2 : Nat) (d : Dir) :
+    (inputDir2Expr M T n1 n2 d).RegsBelow (regCount2 M.Q T) := by
+  unfold inputDir2Expr
+  exact transMux2_regsBelow M T n1 n2 _ (fun q r1 r2 w => trivial)
+
+theorem nextCell2_regsBelow (M : Machine 2) (T n1 n2 : Nat) (p : Nat)
+    (hp : p < 2 * T + 1) :
+    (nextCellExpr2 M T n1 n2 p).RegsBelow (regCount2 M.Q T) := by
+  unfold nextCellExpr2
+  exact muxE_regsBelow (wheadBit2_regsBelow M T p hp) (write2_regsBelow M T n1 n2)
+    (cellBit2_regsBelow M T p hp)
+
+theorem nextWHead2_regsBelow (M : Machine 2) (T n1 n2 : Nat) (p' : Nat)
+    (hp' : p' < 2 * T + 1) :
+    (nextWHeadExpr2 M T n1 n2 p').RegsBelow (regCount2 M.Q T) := by
+  unfold nextWHeadExpr2
+  apply selExpr_regsBelow
+  · intro i hi; exact wheadBit2_regsBelow M T i hi
+  · intro i hi
+    exact targetExpr_regsBelow2 M T (workDirExpr2 M T n1 n2) p' i
+      (fun d => workDir2_regsBelow M T n1 n2 d)
+
+theorem nextInHead1_regsBelow (M : Machine 2) (T n1 n2 : Nat) (p' : Nat)
+    (hp' : p' < T + 1) :
+    (nextInHead1Expr M T n1 n2 p').RegsBelow (regCount2 M.Q T) := by
+  unfold nextInHead1Expr
+  apply selExpr_regsBelow
+  · intro i hi; exact inBit1_regsBelow M T i hi
+  · intro i hi
+    exact targetExpr_regsBelow2 M T (inputDir1Expr M T n1 n2) p' i
+      (fun d => inputDir1_regsBelow M T n1 n2 d)
+
+theorem nextInHead2_regsBelow (M : Machine 2) (T n1 n2 : Nat) (p' : Nat)
+    (hp' : p' < T + 1) :
+    (nextInHead2Expr M T n1 n2 p').RegsBelow (regCount2 M.Q T) := by
+  unfold nextInHead2Expr
+  apply selExpr_regsBelow
+  · intro i hi; exact inBit2_regsBelow M T i hi
+  · intro i hi
+    exact targetExpr_regsBelow2 M T (inputDir2Expr M T n1 n2) p' i
+      (fun d => inputDir2_regsBelow M T n1 n2 d)
+
+theorem stepAt2_regsBelow (M : Machine 2) (T n1 n2 : Nat) (j : Nat)
+    (hj : j < regCount2 M.Q T) :
+    (stepAt2Expr M T n1 n2 j).RegsBelow (regCount2 M.Q T) := by
+  unfold stepAt2Expr
+  by_cases h1 : j < M.Q
+  · rw [dif_pos h1]; exact nextState2_regsBelow M T n1 n2 ⟨j, h1⟩
+  · rw [dif_neg h1]
+    by_cases h2 : j < M.Q + (T + 1)
+    · rw [if_pos h2]; exact nextInHead1_regsBelow M T n1 n2 (j - M.Q) (by omega)
+    · rw [if_neg h2]
+      by_cases h3 : j < M.Q + (T + 1) + (T + 1)
+      · rw [if_pos h3]
+        exact nextInHead2_regsBelow M T n1 n2 (j - (M.Q + (T + 1))) (by omega)
+      · rw [if_neg h3]
+        by_cases h4 : j < M.Q + (T + 1) + (T + 1) + (2 * T + 1)
+        · rw [if_pos h4]
+          exact nextCell2_regsBelow M T n1 n2 (j - (M.Q + (T + 1) + (T + 1))) (by omega)
+        · rw [if_neg h4]
+          by_cases h5 : j < M.Q + (T + 1) + (T + 1) + (2 * T + 1) + (2 * T + 1)
+          · rw [if_pos h5]
+            exact nextWHead2_regsBelow M T n1 n2
+              (j - (M.Q + (T + 1) + (T + 1) + (2 * T + 1))) (by omega)
+          · rw [if_neg h5]; trivial
+
+theorem stepVec2_regsBelow (M : Machine 2) (T n1 n2 : Nat) :
+    ∀ e ∈ stepVec2Expr M T n1 n2, e.RegsBelow (regCount2 M.Q T) := by
+  intro e he
+  unfold stepVec2Expr at he
+  rcases List.mem_map.mp he with ⟨j, hj, rfl⟩
+  exact stepAt2_regsBelow M T n1 n2 j (List.mem_range.mp hj)
+
+theorem stepVec2_subEnv (M : Machine 2) (T n1 n2 : Nat) (env : List Nat) (k : Nat)
+    (henvok : ∀ j, j < regCount2 M.Q T → ∃ r, env[j]? = some r ∧ r < k) :
+    ∀ e ∈ stepVec2Expr M T n1 n2, e.SubEnv env k := by
+  intro e he
+  exact regsBelow_subEnv (stepVec2_regsBelow M T n1 n2 e he) henvok
+
+/-! External-input bounds (`HasInpLt`) for the two-tape step gadget.
+
+Tape 1's bits occupy external positions `[0, n1)` and tape 2's bits
+`[n1, n1+n2)`, hence the two hypotheses `n1 ≤ b` and `n1+n2 ≤ b`. -/
+
+theorem stateBit2_hasInpLt (M : Machine 2) (T b q : Nat) :
+    HasInpLt (stateBit2 M q) b := by
+  intro i hi; simp [stateBit2, PPTapeCircuit.Expr.HasInp] at hi
+
+theorem inBit1_hasInpLt (M : Machine 2) (T b p : Nat) :
+    HasInpLt (inBit1 M T p) b := by
+  intro i hi; simp [inBit1, PPTapeCircuit.Expr.HasInp] at hi
+
+theorem inBit2_hasInpLt (M : Machine 2) (T b p : Nat) :
+    HasInpLt (inBit2 M T p) b := by
+  intro i hi; simp [inBit2, PPTapeCircuit.Expr.HasInp] at hi
+
+theorem cellBit2_hasInpLt (M : Machine 2) (T b p : Nat) :
+    HasInpLt (cellBit2 M T p) b := by
+  intro i hi; simp [cellBit2, PPTapeCircuit.Expr.HasInp] at hi
+
+theorem wheadBit2_hasInpLt (M : Machine 2) (T b p : Nat) :
+    HasInpLt (wheadBit2 M T p) b := by
+  intro i hi; simp [wheadBit2, PPTapeCircuit.Expr.HasInp] at hi
+
+theorem readNone1_hasInpLt (M : Machine 2) (T n b : Nat) :
+    HasInpLt (readNone1Expr M T n) b := by
+  unfold readNone1Expr
+  apply selExpr_hasInpLt
+  · intro i hi; exact inBit1_hasInpLt M T b i
+  · intro i hi j hj; simp [PPTapeCircuit.Expr.HasInp] at hj
+
+theorem readTrue1_hasInpLt (M : Machine 2) (T n b : Nat) (hb : n ≤ b) :
+    HasInpLt (readTrue1Expr M T n) b := by
+  unfold readTrue1Expr
+  apply selExpr_hasInpLt
+  · intro i hi; exact inBit1_hasInpLt M T b i
+  · intro i hi
+    by_cases h : i < n
+    · rw [if_pos h]; intro j hj; simp [PPTapeCircuit.Expr.HasInp] at hj; omega
+    · rw [if_neg h]; intro j hj; simp [PPTapeCircuit.Expr.HasInp] at hj
+
+theorem readNone2_hasInpLt (M : Machine 2) (T n b : Nat) :
+    HasInpLt (readNone2Expr M T n) b := by
+  unfold readNone2Expr
+  apply selExpr_hasInpLt
+  · intro i hi; exact inBit2_hasInpLt M T b i
+  · intro i hi j hj; simp [PPTapeCircuit.Expr.HasInp] at hj
+
+theorem readTrue2_hasInpLt (M : Machine 2) (T off n b : Nat) (hb : off + n ≤ b) :
+    HasInpLt (readTrue2Expr M T off n) b := by
+  unfold readTrue2Expr
+  apply selExpr_hasInpLt
+  · intro i hi; exact inBit2_hasInpLt M T b i
+  · intro i hi
+    by_cases h : i < n
+    · rw [if_pos h]; intro j hj; simp [PPTapeCircuit.Expr.HasInp] at hj; omega
+    · rw [if_neg h]; intro j hj; simp [PPTapeCircuit.Expr.HasInp] at hj
+
+theorem cellAtHead2_hasInpLt (M : Machine 2) (T b : Nat) :
+    HasInpLt (cellAtHead2Expr M T) b := by
+  unfold cellAtHead2Expr
+  apply selExpr_hasInpLt
+  · intro i hi; exact wheadBit2_hasInpLt M T b i
+  · intro i hi; exact cellBit2_hasInpLt M T b i
+
+theorem readMux1_hasInpLt (M : Machine 2) (T n b : Nat)
+    (f : Option Bool → PPTapeCircuit.Expr) (hb : n ≤ b)
+    (hf : ∀ x, HasInpLt (f x) b) : HasInpLt (readMux1Expr M T n f) b := by
+  unfold readMux1Expr
+  exact muxE_hasInpLt (readNone1_hasInpLt M T n b) (hf none)
+    (muxE_hasInpLt (readTrue1_hasInpLt M T n b hb) (hf (some true)) (hf (some false)))
+
+theorem readMux2_hasInpLt (M : Machine 2) (T off n b : Nat)
+    (f : Option Bool → PPTapeCircuit.Expr) (hb : off + n ≤ b)
+    (hf : ∀ x, HasInpLt (f x) b) : HasInpLt (readMux2Expr M T off n f) b := by
+  unfold readMux2Expr
+  exact muxE_hasInpLt (readNone2_hasInpLt M T n b) (hf none)
+    (muxE_hasInpLt (readTrue2_hasInpLt M T off n b hb) (hf (some true)) (hf (some false)))
+
+theorem cellMux2_hasInpLt (M : Machine 2) (T b : Nat)
+    (f : Bool → PPTapeCircuit.Expr) (hf : ∀ x, HasInpLt (f x) b) :
+    HasInpLt (cellMux2 M T f) b := by
+  unfold cellMux2
+  exact muxE_hasInpLt (cellAtHead2_hasInpLt M T b) (hf true) (hf false)
+
+theorem readPairMux_hasInpLt (M : Machine 2) (T n1 n2 b : Nat)
+    (f : Option Bool → Option Bool → PPTapeCircuit.Expr)
+    (hb1 : n1 ≤ b) (hb2 : n1 + n2 ≤ b)
+    (hf : ∀ r1 r2, HasInpLt (f r1 r2) b) :
+    HasInpLt (readPairMux M T n1 n2 f) b := by
+  unfold readPairMux
+  exact readMux1_hasInpLt M T n1 b _ hb1
+    (fun r1 => readMux2_hasInpLt M T n1 n2 b (fun r2 => f r1 r2) hb2 (fun r2 => hf r1 r2))
+
+theorem transMux2_hasInpLt (M : Machine 2) (T n1 n2 b : Nat)
+    (mk : (q : Fin M.Q) → Option Bool → Option Bool → Bool → PPTapeCircuit.Expr)
+    (hb1 : n1 ≤ b) (hb2 : n1 + n2 ≤ b)
+    (hmk : ∀ q r1 r2 w, HasInpLt (mk q r1 r2 w) b) :
+    HasInpLt (transMux2 M T n1 n2 mk) b := by
+  unfold transMux2
+  apply selExpr_hasInpLt
+  · intro i hi; exact stateBit2_hasInpLt M T b i
+  · intro i hi
+    by_cases hq : i < M.Q
+    · rw [dif_pos hq]
+      apply readPairMux_hasInpLt M T n1 n2 b _ hb1 hb2
+      intro r1 r2
+      apply cellMux2_hasInpLt M T b
+      intro w; exact hmk ⟨i, hq⟩ r1 r2 w
+    · rw [dif_neg hq]; intro j hj; simp [PPTapeCircuit.Expr.HasInp] at hj
+
+theorem transMux2_cf_hasInpLt (M : Machine 2) (T n1 n2 b : Nat)
+    (hb1 : n1 ≤ b) (hb2 : n1 + n2 ≤ b)
+    (mk : (q : Fin M.Q) → Option Bool → Option Bool → Bool → PPTapeCircuit.Expr)
+    (hmk : ∀ q r1 r2 w i, (mk q r1 r2 w).HasInp i → False) :
+    HasInpLt (transMux2 M T n1 n2 mk) b := by
+  apply transMux2_hasInpLt M T n1 n2 b mk hb1 hb2
+  intro q r1 r2 w i hi; exact absurd hi (hmk q r1 r2 w i)
+
+theorem nextState2_hasInpLt (M : Machine 2) (T n1 n2 b : Nat) (q' : Fin M.Q)
+    (hb1 : n1 ≤ b) (hb2 : n1 + n2 ≤ b) :
+    HasInpLt (nextStateExpr2 M T n1 n2 q') b := by
+  unfold nextStateExpr2
+  exact transMux2_cf_hasInpLt M T n1 n2 b hb1 hb2 _
+    (fun q r1 r2 w i hi => by simp [PPTapeCircuit.Expr.HasInp] at hi)
+
+theorem write2_hasInpLt (M : Machine 2) (T n1 n2 b : Nat)
+    (hb1 : n1 ≤ b) (hb2 : n1 + n2 ≤ b) :
+    HasInpLt (writeExpr2 M T n1 n2) b := by
+  unfold writeExpr2
+  exact transMux2_cf_hasInpLt M T n1 n2 b hb1 hb2 _
+    (fun q r1 r2 w i hi => by simp [PPTapeCircuit.Expr.HasInp] at hi)
+
+theorem workDir2_hasInpLt (M : Machine 2) (T n1 n2 b : Nat) (d : Dir)
+    (hb1 : n1 ≤ b) (hb2 : n1 + n2 ≤ b) :
+    HasInpLt (workDirExpr2 M T n1 n2 d) b := by
+  unfold workDirExpr2
+  exact transMux2_cf_hasInpLt M T n1 n2 b hb1 hb2 _
+    (fun q r1 r2 w i hi => by simp [PPTapeCircuit.Expr.HasInp] at hi)
+
+theorem inputDir1_hasInpLt (M : Machine 2) (T n1 n2 b : Nat) (d : Dir)
+    (hb1 : n1 ≤ b) (hb2 : n1 + n2 ≤ b) :
+    HasInpLt (inputDir1Expr M T n1 n2 d) b := by
+  unfold inputDir1Expr
+  exact transMux2_cf_hasInpLt M T n1 n2 b hb1 hb2 _
+    (fun q r1 r2 w i hi => by simp [PPTapeCircuit.Expr.HasInp] at hi)
+
+theorem inputDir2_hasInpLt (M : Machine 2) (T n1 n2 b : Nat) (d : Dir)
+    (hb1 : n1 ≤ b) (hb2 : n1 + n2 ≤ b) :
+    HasInpLt (inputDir2Expr M T n1 n2 d) b := by
+  unfold inputDir2Expr
+  exact transMux2_cf_hasInpLt M T n1 n2 b hb1 hb2 _
+    (fun q r1 r2 w i hi => by simp [PPTapeCircuit.Expr.HasInp] at hi)
+
+theorem nextCell2_hasInpLt (M : Machine 2) (T n1 n2 b p : Nat)
+    (hb1 : n1 ≤ b) (hb2 : n1 + n2 ≤ b) :
+    HasInpLt (nextCellExpr2 M T n1 n2 p) b := by
+  unfold nextCellExpr2
+  exact muxE_hasInpLt (wheadBit2_hasInpLt M T b p) (write2_hasInpLt M T n1 n2 b hb1 hb2)
+    (cellBit2_hasInpLt M T b p)
+
+theorem nextWHead2_hasInpLt (M : Machine 2) (T n1 n2 b p' : Nat)
+    (hb1 : n1 ≤ b) (hb2 : n1 + n2 ≤ b) :
+    HasInpLt (nextWHeadExpr2 M T n1 n2 p') b := by
+  unfold nextWHeadExpr2
+  apply selExpr_hasInpLt
+  · intro i hi; exact wheadBit2_hasInpLt M T b i
+  · intro i hi
+    exact targetExpr_hasInpLt (workDirExpr2 M T n1 n2) p' i b
+      (fun d => workDir2_hasInpLt M T n1 n2 b d hb1 hb2)
+
+theorem nextInHead1_hasInpLt (M : Machine 2) (T n1 n2 b p' : Nat)
+    (hb1 : n1 ≤ b) (hb2 : n1 + n2 ≤ b) :
+    HasInpLt (nextInHead1Expr M T n1 n2 p') b := by
+  unfold nextInHead1Expr
+  apply selExpr_hasInpLt
+  · intro i hi; exact inBit1_hasInpLt M T b i
+  · intro i hi
+    exact targetExpr_hasInpLt (inputDir1Expr M T n1 n2) p' i b
+      (fun d => inputDir1_hasInpLt M T n1 n2 b d hb1 hb2)
+
+theorem nextInHead2_hasInpLt (M : Machine 2) (T n1 n2 b p' : Nat)
+    (hb1 : n1 ≤ b) (hb2 : n1 + n2 ≤ b) :
+    HasInpLt (nextInHead2Expr M T n1 n2 p') b := by
+  unfold nextInHead2Expr
+  apply selExpr_hasInpLt
+  · intro i hi; exact inBit2_hasInpLt M T b i
+  · intro i hi
+    exact targetExpr_hasInpLt (inputDir2Expr M T n1 n2) p' i b
+      (fun d => inputDir2_hasInpLt M T n1 n2 b d hb1 hb2)
+
+theorem stepAt2_hasInpLt (M : Machine 2) (T n1 n2 b : Nat)
+    (hb1 : n1 ≤ b) (hb2 : n1 + n2 ≤ b) (j : Nat) :
+    HasInpLt (stepAt2Expr M T n1 n2 j) b := by
+  unfold stepAt2Expr
+  by_cases h1 : j < M.Q
+  · rw [dif_pos h1]; exact nextState2_hasInpLt M T n1 n2 b ⟨j, h1⟩ hb1 hb2
+  · rw [dif_neg h1]
+    by_cases h2 : j < M.Q + (T + 1)
+    · rw [if_pos h2]; exact nextInHead1_hasInpLt M T n1 n2 b (j - M.Q) hb1 hb2
+    · rw [if_neg h2]
+      by_cases h3 : j < M.Q + (T + 1) + (T + 1)
+      · rw [if_pos h3]
+        exact nextInHead2_hasInpLt M T n1 n2 b (j - (M.Q + (T + 1))) hb1 hb2
+      · rw [if_neg h3]
+        by_cases h4 : j < M.Q + (T + 1) + (T + 1) + (2 * T + 1)
+        · rw [if_pos h4]
+          exact nextCell2_hasInpLt M T n1 n2 b
+            (j - (M.Q + (T + 1) + (T + 1))) hb1 hb2
+        · rw [if_neg h4]
+          by_cases h5 : j < M.Q + (T + 1) + (T + 1) + (2 * T + 1) + (2 * T + 1)
+          · rw [if_pos h5]
+            exact nextWHead2_hasInpLt M T n1 n2 b
+              (j - (M.Q + (T + 1) + (T + 1) + (2 * T + 1))) hb1 hb2
+          · rw [if_neg h5]
+            intro i hi; simp [PPTapeCircuit.Expr.HasInp] at hi
+
+theorem stepVec2_hasInpLt (M : Machine 2) (T n1 n2 b : Nat)
+    (hb1 : n1 ≤ b) (hb2 : n1 + n2 ≤ b) :
+    ∀ e ∈ stepVec2Expr M T n1 n2, HasInpLt e b := by
+  intro e he
+  unfold stepVec2Expr at he
+  rcases List.mem_map.mp he with ⟨j, hj, rfl⟩
+  exact stepAt2_hasInpLt M T n1 n2 b hb1 hb2 j
+
+#print axioms stepAt2_hasInpLt
+#print axioms stepVec2_hasInpLt
+
+#print axioms stepAt2_regsBelow
+#print axioms stepVec2_regsBelow
+#print axioms stepVec2_subEnv
+
+#print axioms nextState2_eval
+#print axioms write2_eval
+#print axioms workDir2_eval
+#print axioms inputDir1_eval
+#print axioms inputDir2_eval
+#print axioms nextCell2_eval
+#print axioms nextWHead2_eval
+#print axioms nextInHead1_eval
+#print axioms nextInHead2_eval
+#print axioms stepAt2_eval
+
+#print axioms eval_readNone1
+#print axioms eval_readTrue1
+#print axioms eval_readNone2
+#print axioms eval_readTrue2
+#print axioms eval_cellAtHead2
+#print axioms readMux1_eval
+#print axioms readMux2_eval
+#print axioms readPairMux_eval
+#print axioms cellMux2_eval
+#print axioms transMux2_eval
+
 #print axioms enc2_getD
 #print axioms enc2_inBit1
 #print axioms enc2_inBit2
