@@ -301,14 +301,22 @@ is assembled from `tapeNetlist_wellFormed`, `tapeNetlist_inputsBelow` and
 `K*(104K+4) = 104*(K*K) + 4*K` by `Nat.mul_add` and associativity, `K ≤ K*K`, and the sum is
 `≤ 1101*(K*K)`.
 
-**What remains.** `targetExpr` (needs the same atom normalisation as `selExpr_weight_le`), the
-`K²`/`K³` head updates — intended `nextWHead ≤ 11000·K³` using `2T+1 ≤ 3K`, `nextInHead ≤ 8000·K³` —
-then `stepAtExpr ≤ 11000·K³`, `layerWeight ≤ 99000·K⁴` (via `regCount = Q+5T+3 ≤ 9K` and
-`sumNat (l.map f) ≤ l.length * B`), and `numGates ≤ 11,000,000·K⁶`. With `K ≤ 2*(Q+T+n+1)` that
-would give `numGates ≤ 704,000,000*(Q+T+n+1)^6`, and for `T = c*(n+1)^deg`,
-`a = 704,000,000*(Q+c+2)^6`, `d = 6*max(deg,1)`, making `machineToPPoly` unconditional.
+**The size bound is proved.** `targetExpr ≤ 3*B + 8`, the head updates `nextWHead`,
+`nextInHead ≤ 11000*K³`, `stepAtExpr ≤ 11000*K³`, `layerWeight ≤ 99000*K⁴`, and
+`numGates ≤ 11,000,000*K⁶`. `tapeNetlist_numGates_poly` packages this as
+`∃ a d, ∀ n, numGates ≤ a*(n+1)^d` with `a = 11,000,000*(27*(Q+c+2))^6` and `d = 6*max(deg,1)`.
 
-Those last constants are the plan, not proved.One technical note worth recording: this core has no
+**The corollary is unconditional.**
+
+```
+machineToPPoly_poly (M : Machine 1) (habs : Absorbing M) (c deg : Nat) (f : BinStr → Bool)
+    (hf : ∀ x, M.accept (run M (c*(x.length+1)^deg) (startCfg M (fun _ => x))).state = f x) :
+    PPoly (fun x => f x = true)
+```
+
+That is: every polynomial-time machine with an absorbing halting convention has polynomial-size
+netlists. The compute-circuit gap is closed for `Machine 1`. The generalisation to `k` input tapes is
+the same construction with a wider register block, which the development does not yet do.One technical note worth recording: this core has no
 `ring`, `linarith` or `nlinarith`, and `omega` cannot prove `(m+1)*C = m*C + C` with symbolic `C`.
 The pattern that works is to rewrite with `Nat.succ_mul` so `m*C` becomes a single atom; `omega` is
 then purely linear over atoms and closes.
