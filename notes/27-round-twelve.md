@@ -204,3 +204,43 @@ certificate is a genuine trace. `PolyTime2 mcspLocalVerify` is still a named hyp
 Footprints: `evalList_of_local`, `localCheck_sound`, `localCheck_complete`, `mcspLocal_verify_spec`
 are `[propext, Quot.sound]`; `mcspLocal_iff_witness`, `mcspLocalLang_iff_verify`,
 `mcspLocal_inNP_of_verifier` add `Classical.choice`. No `sorry`, no user axioms.
+
+## Circuit sizes extended: n = 4 exact through cost 6, n = 5 through cost 5
+
+The earlier computation ([note 26](26-round-seven.md)) stopped at `n = 4` cost 5. It now goes one
+level further, with a cleaner method.
+
+**Method.** Any *minimal* `(k+1)`-gate circuit has a `k`-gate prefix whose set of computed non-free
+functions is a depth-`k` forward-BFS state; the output gate combines two signals from the free set or
+that state (AND/OR) or negates one. So enumerating all depth-`k` frontier states and all such output
+gates produces **every** function computable with at most `k+1` gates. This is a complete
+certificate, not a heuristic — and it validates on `n = 3`: it reproduces the independently proved
+fact that no `n = 3` function has cost 6 (238 functions at ≤ 5, none at 6).
+
+**`n = 4`, counted model, exact through cost 6.** The depth-5 frontier is 23,894,684 states.
+Enumerating all output gates gives the histogram
+
+| cost | 0 | 1 | 2 | 3 | 4 | 5 | 6 | ≥7 |
+|---|---|---|---|---|---|---|---|---|
+| functions | 10 | 48 | 256 | 940 | 2,048 | 5,248 | 9,024 | 47,962 |
+
+Of the 56,986 functions left open at cost ≥ 6 in the previous round, 9,024 are exactly cost 6 and
+47,962 remain ≥ 7. Of the 183 previously unresolved NPN classes, **26 now have certified minimum
+exactly 6**; 157 remain at ≥ 7. I re-ran the verifier: 65 explicit 6-gate circuits reconstructed and
+simulated on all 16 inputs, 65/65 correct, optimality from the exhaustive depth-5 table.
+
+**`n = 4`, free-NOT (AIG) model, exact through cost 6.** Depth-5 frontier 3,291,110 states.
+Histogram `10, 48, 256, 940, 2,336, 6,464, 10,616`; the cost-6 count **10,616 exactly reproduces
+OEIS A401174 index 6**, so the first seven published entries now match from an independent
+computation. 30 of 177 previously unresolved NPN classes resolved at 6. 70/70 explicit AIGs checked.
+
+**`n = 5`, exact through cost 5.** Depth-4 frontier 7,000,580 states; costs `0..5` are
+`12, 80, 640, 4,420, 24,544, 117,440`, so **147,136** functions have exact cost ≤ 5 and the
+remaining **4,294,820,160** have certified cost ≥ 6. The 2^32 functions fall into **616,126 NPN
+classes** (OEIS A000616; the canonicaliser reproduces 14 and 222 at `n = 3,4`), a reduction factor of
+about 6,971. Among the low-cost functions there are 75 NPN classes, with class-minimum histogram
+`{0:2, 1:1, 2:2, 3:7, 4:19, 5:44}`.
+
+**Not certified.** The exact cost of the 47,962 counted (and 44,866 free-NOT) `n = 4` functions at
+≥ 7 — only "≥ 7" is proved. For `n = 5`, exact costs ≥ 6: a depth-5 BFS would need about `2.8 × 10^8`
+states (~60 GB), so the ≥ 6 bound is hard but not tight.
