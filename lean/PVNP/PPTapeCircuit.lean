@@ -3129,16 +3129,31 @@ theorem machineToPPoly_poly (M : Machine 1) (habs : Absorbing M) (c deg : Nat)
   exact machineToPPoly M habs (fun n => c * (n + 1) ^ deg) f ⟨a, d, hsize⟩ hf
 
 
+
+/-! ### Capstone: `PolyTime → PPoly` and `InP ⊆ P/poly` -/
+
+theorem polyTime_to_PPoly (f : BinStr → Bool) (h : PolyTime f) :
+    PPoly (fun x => f x = true) := by
+  obtain ⟨M, deg, c, hAbs, hbound⟩ := h
+  refine machineToPPoly_poly M hAbs c deg f ?_
+  intro x
+  obtain ⟨t, htle, hhalt, hacc⟩ := hbound (fun _ => x)
+  have hT : c * (x.length + 1) ^ deg = t + (c * (x.length + 1) ^ deg - t) :=
+    (Nat.add_sub_of_le htle).symm
+  rw [hT]
+  rw [Absorbing.accept_stable hAbs (startCfg M (fun _ => x)) t hhalt
+        (c * (x.length + 1) ^ deg - t)]
+  exact hacc
+
+theorem inP_subset_PPoly (L : Language) (h : InP L) : PPoly L := by
+  obtain ⟨f, hpoly, hiff⟩ := h
+  exact PPoly_congr (fun x => (hiff x).symm) (polyTime_to_PPoly f hpoly)
+
+
 end Expr
 
 end PPTapeCircuit
 end PVNP
 
-#print axioms PVNP.PPTapeCircuit.Expr.transMux_cf_weight_le
-#print axioms PVNP.PPTapeCircuit.Expr.targetExpr_weight_le
-#print axioms PVNP.PPTapeCircuit.Expr.nextWHead_weight_le
-#print axioms PVNP.PPTapeCircuit.Expr.stepAt_weight_le
-#print axioms PVNP.PPTapeCircuit.Expr.layerWeight_le
-#print axioms PVNP.PPTapeCircuit.Expr.tapeNetlist_numGates_k6
-#print axioms PVNP.PPTapeCircuit.Expr.tapeNetlist_numGates_poly
-#print axioms PVNP.PPTapeCircuit.Expr.machineToPPoly_poly
+#print axioms PVNP.PPTapeCircuit.Expr.polyTime_to_PPoly
+#print axioms PVNP.PPTapeCircuit.Expr.inP_subset_PPoly

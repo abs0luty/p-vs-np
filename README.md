@@ -74,7 +74,7 @@ On that model:
 | P ⊆ Σ_k and P ⊆ Π_k | proved in Lean |
 | P = NP ⟹ Σ_k ⊆ P (collapse of the hierarchy) | proved at level 1; general `k` from `PairBridge` |
 | Cook–Levin reduction to SAT | proved conditional on `MachineToCircuit` |
-| P ⊆ P/poly in circuit form (`Machine 1`, netlists) | proved in Lean, unconditional |
+| P ⊆ P/poly in circuit form (`InP L → PPoly L`) | proved in Lean, unconditional |
 | tableau circuit: satisfiable ⇔ accepting run | proved in Lean |
 | tableau circuit gate count | proved: explicit `O(T³)` bound |
 | NP ⊆ P/poly ∧ `KLVerification` ⟹ Π₂ ⊆ Σ₂ | proved in Lean |

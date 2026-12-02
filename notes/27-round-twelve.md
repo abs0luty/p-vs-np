@@ -315,7 +315,21 @@ machineToPPoly_poly (M : Machine 1) (habs : Absorbing M) (c deg : Nat) (f : BinS
 ```
 
 That is: every polynomial-time machine with an absorbing halting convention has polynomial-size
-netlists. The compute-circuit gap is closed for `Machine 1`. The generalisation to `k` input tapes is
+netlists. The compute-circuit gap is closed for `Machine 1`.
+
+**Tied to the class `P`.** Two capstones use the absorption repair:
+
+* `polyTime_to_PPoly (f : BinStr → Bool) : PolyTime f → PPoly (fun x => f x = true)`;
+* `inP_subset_PPoly (L : Language) : InP L → PPoly L`.
+
+`PolyTime` supplies a halting time `t ≤ c*(|x|+1)^deg`, while the circuit has the fixed horizon
+`T = c*(|x|+1)^deg`. `Absorbing.accept_stable` moves the accept bit from `t` to `T` along
+`T = t + (T − t)`, so the two agree. Footprints are `[propext, Classical.choice, Quot.sound]`.
+
+**This is `P ⊆ P/poly` in circuit form for the class `P` as defined.** The Cook–Levin obligation
+`MachineToCircuit` concerns a `Machine 2` verifier and is a different statement; it remains open.
+What is closed is the P-side computation circuit: a polynomial-time one-tape machine becomes a
+polynomial-size netlist family, machine-checked. The generalisation to `k` input tapes is
 the same construction with a wider register block, which the development does not yet do.One technical note worth recording: this core has no
 `ring`, `linarith` or `nlinarith`, and `omega` cannot prove `(m+1)*C = m*C + C` with symbolic `C`.
 The pattern that works is to rewrite with `Nat.succ_mul` so `m*C` becomes a single atom; `omega` is
