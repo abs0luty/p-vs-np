@@ -155,6 +155,7 @@ lean/
   PVNP/Resolution.lean   resolution refutations, soundness, PHP_2, DPLL extraction (conditional)
   PVNP/MCSP.lean         MCSP over formulas: definition, codec, verifier, conditional InNP
   PVNP/MCSPDAG.lean      MCSP over netlists, with MCSP → MCSPDAG and a refuted converse
+  PVNP/MCSPLocal.lean    MCSP with local-consistency witnesses; InNP on a bounded-window checker
   PVNP/Avoid.lean        finite range avoidance, pigeonhole, and the JK/RW statements
   PVNP/CircuitDAG.lean   fanout netlists and a faithful P/poly, with PFormula ⊆ PPoly
   PVNP/KarpLiptonDAG.lean  Karp–Lipton over the faithful P/poly

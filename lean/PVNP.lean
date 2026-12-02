@@ -9,6 +9,7 @@ import PVNP.Resolution
 import PVNP.Tableau
 import PVNP.MCSP
 import PVNP.MCSPDAG
+import PVNP.MCSPLocal
 import PVNP.Avoid
 import PVNP.DPLL
 import PVNP.Williamson

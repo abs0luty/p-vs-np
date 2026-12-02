@@ -163,3 +163,44 @@ Footprints: `php2_refutable` and `Proof.append` are `[propext]`; the main theore
 The Cook–Reckhow correspondence is a comment only. As [note 26](26-round-seven.md) records,
 resolution hardness separates proof systems, not `NP` from `coNP`; here only the upper-bound side —
 refutation implies unsatisfiability — is formalised.
+
+## MCSP with local-consistency witnesses
+
+The reason `MCSP ∈ NP` was conditional is that the verifier `mcspVerify` has to *evaluate* the
+circuit on all `2^n` inputs, and a `Machine 2` realising that is a recursive interpreter. There is a
+different witness format that makes verification local.
+
+**The construction.** A witness is `encNat L ++ encC C ++ table`, where `L` is the length of the
+circuit code and `table` is a flat array of `2^n * M` bits (`M = C.size`), bit `a*M+j` being the
+value of gate `j` on assignment `a` (`assignOf n a` reads input `j` as `Nat.testBit a j`). The
+verifier `mcspLocalVerify` checks, for every assignment and every gate, the single equation
+`val = op(child values)`; children are earlier entries referenced by the gate's unary-coded indices.
+It then compares the last entry of each block with one truth-table bit. Instance checks are
+`tt.length = 2^n`, `C.numGates ≤ s`, and the input bound.
+
+**Definitions.** `MCSPLocal n s tt := tt.length = 2^n ∧ MCSP n s tt` (the canonical formula
+instance), `MCSPLocalLang`, and `MCSPLocalVerifierPolyTime : Prop := PolyTime2 mcspLocalVerify`.
+
+**Proved.**
+
+* `mcspLocal_iff_witness : MCSPLocal n s tt ↔ ∃ w, w.length ≤ 50*((encInst n s tt).length + 1)^2 ∧
+  mcspLocalVerify (encInst n s tt) w = true`;
+* `mcspLocalLang_iff_verify`;
+* `mcspLocal_inNP_of_verifier (h : MCSPLocalVerifierPolyTime) : InNP MCSPLocalLang`, with `c = 50`,
+  `deg = 2`;
+* the correctness core: `evalList_of_local` (a value list satisfying the local equations is exactly
+  `Netlist.evalList`), `localCheck_sound`, `localCheck_complete`, and `mcspLocal_verify_spec`.
+
+The witness length is `2L + 1 + 2^n*M`; with `L ≤ (n+3)(numGates+1)+3*numGates` and
+`M = C.size ≤ 2*numGates+1`, and `n, s, 2^n ≤ |x|`, this is at most `50*(|x|+1)^2`.
+
+**Why this is a real simplification.** The machine for `mcspLocalVerify` scans the value blocks
+sequentially; per gate it reads one gate code and checks one fixed equation on a bounded window, then
+compares one bit. No recursive evaluator, no branching over `n`. Soundness is not lost:
+`evalList_of_local` shows the local equations uniquely determine the evaluation list, so a passing
+certificate is a genuine trace. `PolyTime2 mcspLocalVerify` is still a named hypothesis — no
+`Machine 2` is constructed — but its content is a bounded-window checker rather than an interpreter.
+
+Footprints: `evalList_of_local`, `localCheck_sound`, `localCheck_complete`, `mcspLocal_verify_spec`
+are `[propext, Quot.sound]`; `mcspLocal_iff_witness`, `mcspLocalLang_iff_verify`,
+`mcspLocal_inNP_of_verifier` add `Classical.choice`. No `sorry`, no user axioms.
