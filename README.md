@@ -73,7 +73,7 @@ On that model:
 | P closed under complement in the explicit model | proved in Lean |
 | P ⊆ Σ_k and P ⊆ Π_k | proved in Lean |
 | P = NP ⟹ Σ_k ⊆ P (collapse of the hierarchy) | proved at level 1; general `k` from `PairBridge` |
-| Cook–Levin reduction to SAT | proved conditional on `MachineToCircuit` |
+| Cook–Levin reduction to SAT | proved over netlists (joint form; x-only under padding) |
 | P ⊆ P/poly in circuit form (`InP L → PPoly L`) | proved in Lean, unconditional |
 | verifier compute-circuit (`PolyTime2 → polynomial-size netlists`) | proved in Lean |
 | tableau circuit: satisfiable ⇔ accepting run | proved in Lean |
@@ -154,6 +154,8 @@ lean/
   PVNP/Complexity.lean   explicit machine model, absorbing halts, P and NP
   PVNP/PH.lean           Σ/Π hierarchy and the P = NP collapse
   PVNP/CookLevin.lean    Cook–Levin fragment over the Tseitin encoding
+  PVNP/ArithCircuit.lean arithmetic circuits, VP/VNP, closure, and the permanent verifier
+  PVNP/CookLevinNet.lean Cook–Levin over netlists: joint reduction and MachineToCircuitNet
   PVNP/Resolution.lean   resolution refutations, soundness, completeness, PHP_2, DPLL extraction
   PVNP/MCSP.lean         MCSP over formulas: definition, codec, verifier, conditional InNP
   PVNP/MCSPDAG.lean      MCSP over netlists, with MCSP → MCSPDAG and a refuted converse

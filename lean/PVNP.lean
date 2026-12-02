@@ -5,6 +5,7 @@ import PVNP.Ladner
 import PVNP.AbelianSquares
 import PVNP.Complexity
 import PVNP.CookLevin
+import PVNP.ArithCircuit
 import PVNP.Resolution
 import PVNP.Tableau
 import PVNP.MCSP
@@ -15,6 +16,7 @@ import PVNP.DPLL
 import PVNP.Williamson
 import PVNP.Tseitin
 import PVNP.TseitinNet
+import PVNP.CookLevinNet
 import PVNP.CooperWallis
 import PVNP.Legendre
 import PVNP.PH

@@ -456,3 +456,56 @@ ten minutes, and no new milestones since 29 Nov (203 total).
 
 The audit's reading holds: the machinery is working and the counters keep rising, but the units are
 finite and local, and nothing in the stream is on a separation path.
+
+## Arithmetic circuits and VP/VNP
+
+`PVNP/ArithCircuit.lean` (822 lines) supplies the algebraic substrate, with no Mathlib: a minimal
+`CommSemiring` class and instances for `Int` and `Rat`; `ArithCircuit R` with `const`/`var`/`add`/`mul`,
+`size`, `formalDegree`, `VarsBelow`, `eval`; families `Fam R := (n : Nat) → (Nat → R) → R`; and
+`InVP` (one exponent bounds size, formal degree and relevant variables) and `InVNP` (polynomial
+witness length plus one VP verifier; `witnessSum` over Boolean witnesses with a padded `combine`).
+
+Proved: `InVP.add`, `InVP.mul`, `InVP.zero`, `InVP.one`, `InVP.proj`, and `VP_subset_VNP` (zero-length
+witnesses, so no advice is needed in that direction). The permanent is defined as a sum over functions
+`Fin n → Fin n` filtered by `IsPerm`, with `perm_zero`; the VP verifier `permVerifier` (product of row
+sums) is proved in VP with an explicit exponent 12. Footprints are `[propext, Quot.sound]`.
+
+**The gap, isolated.** Literal `perm ∈ VNP` is not proved. The natural summand is
+`permIndicator(y) · permVerifier(x,y)`, and the permutation indicator is not a polynomial over an
+arbitrary field: over `F₂` with `n ≥ 3`, a univariate `δ` with `δ(1)=1` and `δ(0)=δ(2)=0` cannot
+exist because `3 ≡ 1`. Over characteristic 0 it exists by Lagrange interpolation, but the
+interpolation circuits and the `2^{n²}`-term identity are substantial extra infrastructure.
+
+The Boolean-side relationship is stated in the module: VP/VNP are non-uniform algebraic classes, not
+P/NP, and neither settles the other.
+
+## Cook–Levin over netlists, and a second input-binding correction
+
+`PVNP/CookLevinNet.lean` (839 lines) assembles the reduction, and it found a second statement-level
+error.
+
+**Correction.** `V x w = true ↔ SAT (tseitinNet (tapeNetlist2 M T |x| |w|))` is **false as stated**.
+`tseitinNet N` leaves the external inputs free — input `i` is CNF variable `N.gates.length + i` — so
+`SAT (tseitinNet N) ↔ ∃σ, N.eval σ = true`, which does not pin the intended word `x ++ w`.
+Counterexample: `V x w = w₀`; then `SAT (tseitinNet (tapeNetlist2 …))` holds for every `x,w` by
+choosing an assignment with `w₀ = true`, while `V x [] = false`.
+
+Two fixes are implemented and proved:
+
+* **closed netlists** — `fixInput`/`fixPrefix` substitute constants for the input block, so the
+  literal shape becomes true;
+* **pinned CNF** — `pinInputs` adds unit clauses for the input bits, convenient when the witness
+  variables must stay explicit.
+
+With those, the module proves the joint form
+`joint_sat_iff : PolyTime2 V → ∃ C, ∀ x w, V x w = true ↔ SAT (C x w)` (and the literal closed-netlist
+version), the existential form, the padded `x`-only form under the padding-invariance hypothesis
+`hpad : ∀ x w pad, |w| ≤ B x → V x (w ++ pad) = V x w`, the structure `CircVerifierNet`, and the
+statement `MachineToCircuitNet`.
+
+Footprints: encoding lemmas are `[propext, Quot.sound]`; the capstones add `Classical.choice`, inherited
+from the library.
+
+**Caveat.** No polynomial clause-count bound is proved for the pinned CNF. The netlist gate bound is
+there; the CNF length is `tseitinNet.length + pins ≤ 3·gates.length + 1 + b`, but a polynomial bound
+on `gates.length` (input leaves count as free gates) was not added.
