@@ -386,4 +386,21 @@ The weights are proved, with `K = Q + T + 2`: the read gadgets `≤ 6K`, `cellAt
 `tapeNetlist2_numGates_poly : ∃ a d, ∀ n1 n2, numGates ≤ a*(n1+n2+1)^d` holds with
 `a = 5,000,000*(27*(Q+c+2))^6` and `d = 6*max(deg,1)`.
 
-What remains: the two-tape `wellFormed`/`inputsBelow` analogues and the `PolyTime2` capstone. 
+The construction is complete. `buildLayers2_wellFormed`, `buildLayers2_inputsBelow`,
+`tapeNetlist2_wellFormed` and `tapeNetlist2_inputsBelow` are proved, and the capstone is
+
+```
+polyTime2_to_PPoly (V : BinStr → BinStr → Bool) (h : PolyTime2 V) :
+    ∃ a d : Nat, ∀ x w : BinStr, ∃ N : Netlist,
+      N.WellFormed ∧ N.inputsBelow ((x.length + w.length) + 1) ∧
+      N.numGates ≤ a * ((x.length + w.length) + 1) ^ d ∧
+      N.eval (bitOf (x ++ w)) = V x w
+```
+
+with `a = 5,000,000*(27*(Q+c+2))^6` and `d = 6*max(deg,1)`. So every polynomial-time verifier has
+a polynomial-size netlist family over the pair `x ++ w`.
+
+This is the verifier-side compute-circuit that Cook–Levin's `MachineToCircuit` needs. The remaining
+mismatch is syntactic: `MachineToCircuit` is stated over the fanout-free `Circuit`, while this
+construction is a fanout `Netlist`. Restating the Cook–Levin reduction over netlists is the natural
+next step; converting a DAG to a formula can blow up, so the netlist statement is the right one. 

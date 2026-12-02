@@ -2494,6 +2494,189 @@ theorem tapeNetlist2_numGates_poly (M : Machine 2) (c deg : Nat) :
     _ = (5000000 * (27 * (M.Q + c + 2)) ^ 6) * (n1 + n2 + 1) ^ (6 * Nat.max deg 1) :=
         (Nat.mul_assoc _ _ _).symm
 
+/-! ## Stage 4: well-formedness and input-boundedness -/
+
+theorem buildLayers2_wellFormed (M : Machine 2) (T n1 n2 : Nat) :
+    ∀ (fuel k : Nat) (env : List Nat),
+      (∀ j, j < regCount2 M.Q T → ∃ r, env[j]? = some r ∧ r < k) →
+      Netlist.WellFormedFrom k (buildLayers2 M T n1 n2 fuel k env).1 := by
+  intro fuel
+  induction fuel with
+  | zero => intro k env henvok; trivial
+  | succ fuel ih =>
+      intro k env henvok
+      dsimp only [buildLayers2]
+      have hsub : ∀ e ∈ stepVec2Expr M T n1 n2, e.SubEnv env k :=
+        stepVec2_subEnv M T n1 n2 env k henvok
+      have hwf : Netlist.WellFormedFrom k (emitAll (stepVec2Expr M T n1 n2) env k).1 :=
+        emitAll_wellFormed _ _ _ hsub
+      have henvok' : ∀ j, j < regCount2 M.Q T →
+          ∃ r, (emitAll (stepVec2Expr M T n1 n2) env k).2[j]? = some r
+            ∧ r < k + (emitAll (stepVec2Expr M T n1 n2) env k).1.length := by
+        intro j hj
+        have hrelen : (emitAll (stepVec2Expr M T n1 n2) env k).2.length = regCount2 M.Q T := by
+          rw [emitAll_length, stepVec2Expr_length]
+        have houti : (emitAll (stepVec2Expr M T n1 n2) env k).2[j]?
+            = some (emitAll (stepVec2Expr M T n1 n2) env k).2[j] :=
+          List.getElem?_eq_getElem (by rw [hrelen]; exact hj)
+        obtain ⟨e, he, hb, _⟩ := emitAll_correct (stepVec2Expr M T n1 n2) env k
+          (List.replicate k false) (fun _ => false) hsub
+          (by simp) j (emitAll (stepVec2Expr M T n1 n2) env k).2[j] houti
+        exact ⟨_, houti, hb⟩
+      rw [Netlist.wellFormedFrom_append]
+      exact ⟨hwf, ih (k + (emitAll (stepVec2Expr M T n1 n2) env k).1.length)
+        (emitAll (stepVec2Expr M T n1 n2) env k).2 henvok'⟩
+
+theorem buildAll2_wellFormed (M : Machine 2) (T n1 n2 : Nat) :
+    Netlist.WellFormedFrom (regCount2 M.Q T) (buildAll2 M T n1 n2).1 := by
+  unfold buildAll2
+  exact buildLayers2_wellFormed M T n1 n2 T (regCount2 M.Q T) (initOuts2 M T)
+    (fun j hj => ⟨j, by unfold initOuts2; exact List.getElem?_range hj, hj⟩)
+
+theorem buildAll2_envok (M : Machine 2) (T n1 n2 : Nat) :
+    ∀ j, j < regCount2 M.Q T →
+      ∃ r, (buildAll2 M T n1 n2).2[j]? = some r
+        ∧ r < regCount2 M.Q T + (buildAll2 M T n1 n2).1.length := by
+  intro j hj
+  have hσ1 : ∀ i, i < n1 → (fun _ => false) i = (List.replicate n1 false).getD i false := by
+    intro i hi
+    rw [List.getD_eq_getElem?_getD, List.getElem?_replicate]
+    simp [hi]
+  have hσ2 : ∀ i, i < n2 → (fun _ => false) (n1 + i) = (List.replicate n2 false).getD i false := by
+    intro i hi
+    rw [List.getD_eq_getElem?_getD, List.getElem?_replicate]
+    simp [hi]
+  obtain ⟨r, hr, hb, _⟩ := buildAll2_correct M T n1 n2
+    (List.replicate n1 false) (List.replicate n2 false) (fun _ => false) hσ1 hσ2
+    (by simp) (by simp) j hj
+  exact ⟨r, hr, hb⟩
+
+theorem initGates2_wellFormed (M : Machine 2) (T : Nat) :
+    Netlist.WellFormedFrom 0 (initGates2 M T) := by
+  unfold initGates2
+  rw [show (List.range (regCount2 M.Q T)).map
+        (fun j => Gate.const (enc2At T (startAbs2 M [] [] T) j))
+      = List.map Gate.const
+          ((List.range (regCount2 M.Q T)).map (enc2At T (startAbs2 M [] [] T)))
+      from (List.map_map (g := Gate.const)
+              (f := fun j => enc2At T (startAbs2 M [] [] T) j)
+              (l := List.range (regCount2 M.Q T))).symm]
+  exact constGates_wellFormed _ _
+
+theorem tapeNetlist2_wellFormed (M : Machine 2) (T n1 n2 : Nat) :
+    (tapeNetlist2 M T n1 n2).WellFormed := by
+  unfold tapeNetlist2 Netlist.WellFormed
+  rw [show initGates2 M T ++ (buildAll2 M T n1 n2).1 ++ acceptGates2 M T n1 n2
+        = initGates2 M T ++ ((buildAll2 M T n1 n2).1 ++ acceptGates2 M T n1 n2) from
+      (List.append_assoc _ _ _)]
+  rw [Netlist.wellFormedFrom_append]
+  refine ⟨initGates2_wellFormed M T, ?_⟩
+  rw [Netlist.wellFormedFrom_append]
+  simp only [initGates2_length, Nat.zero_add]
+  have hsub : (acceptExpr2 M T).SubEnv (buildAll2 M T n1 n2).2
+      (regCount2 M.Q T + (buildAll2 M T n1 n2).1.length) :=
+    regsBelow_subEnv (acceptExpr2_regsBelow M T) (buildAll2_envok M T n1 n2)
+  refine ⟨buildAll2_wellFormed M T n1 n2, ?_⟩
+  show Netlist.WellFormedFrom (regCount2 M.Q T + (buildAll2 M T n1 n2).1.length)
+    (acceptGates2 M T n1 n2)
+  exact emitEnv_wellFormed (acceptExpr2 M T) (buildAll2 M T n1 n2).2
+    (regCount2 M.Q T + (buildAll2 M T n1 n2).1.length) hsub
+
+theorem initGates2_inputsBelow (M : Machine 2) (T b : Nat) :
+    ∀ g ∈ (initGates2 M T), g.inputsBelow b := by
+  intro g hg
+  unfold initGates2 at hg
+  rcases List.mem_map.mp hg with ⟨j, hj, rfl⟩
+  exact trivial
+
+theorem acceptExpr2_hasInpLt (M : Machine 2) (T b : Nat) : HasInpLt (acceptExpr2 M T) b := by
+  unfold acceptExpr2
+  apply selExpr_hasInpLt
+  · intro i hi; exact stateBit2_hasInpLt M T b i
+  · intro i hi
+    by_cases hq : i < M.Q
+    · rw [dif_pos hq]; intro j hj; simp [PPTapeCircuit.Expr.HasInp] at hj
+    · rw [dif_neg hq]; intro j hj; simp [PPTapeCircuit.Expr.HasInp] at hj
+
+theorem buildLayers2_inputsBelow (M : Machine 2) (T n1 n2 : Nat) :
+    ∀ (fuel k : Nat) (env : List Nat) (b : Nat), n1 ≤ b → n1 + n2 ≤ b →
+      ∀ g ∈ (buildLayers2 M T n1 n2 fuel k env).1, g.inputsBelow b := by
+  intro fuel
+  induction fuel with
+  | zero => intro k env b hb1 hb2 g hg; simp [buildLayers2] at hg
+  | succ fuel ih =>
+      intro k env b hb1 hb2 g hg
+      dsimp only [buildLayers2] at hg
+      rw [List.mem_append] at hg
+      rcases hg with hg | hg
+      · exact emitAll_inputsBelow (stepVec2Expr M T n1 n2) env k b
+          (fun e he i hi => stepVec2_hasInpLt M T n1 n2 b hb1 hb2 e he i hi) g hg
+      · exact ih (k + (emitAll (stepVec2Expr M T n1 n2) env k).1.length)
+          (emitAll (stepVec2Expr M T n1 n2) env k).2 b hb1 hb2 g hg
+
+theorem tapeNetlist2_inputsBelow (M : Machine 2) (T n1 n2 : Nat) :
+    (tapeNetlist2 M T n1 n2).inputsBelow (n1 + n2 + 1) := by
+  intro g hg
+  unfold tapeNetlist2 at hg
+  rw [List.mem_append] at hg
+  rcases hg with hg | hg
+  · rw [List.mem_append] at hg
+    rcases hg with hg | hg
+    · exact initGates2_inputsBelow M T (n1 + n2 + 1) g hg
+    · exact buildLayers2_inputsBelow M T n1 n2 T (regCount2 M.Q T) (initOuts2 M T)
+        (n1 + n2 + 1) (by omega) (by omega) g hg
+  · unfold acceptGates2 at hg
+    exact emitEnv_inputsBelow (acceptExpr2 M T) (buildAll2 M T n1 n2).2
+      (regCount2 M.Q T + (buildAll2 M T n1 n2).1.length) (n1 + n2 + 1)
+      (fun i hi => acceptExpr2_hasInpLt M T (n1 + n2 + 1) i hi) g hg
+
+/-! ## Stage 4 capstone: two-input `PolyTime` to a netlist family -/
+
+theorem polyTime2_to_PPoly (V : BinStr → BinStr → Bool) (h : PolyTime2 V) :
+    ∃ a d : Nat, ∀ x w : BinStr, ∃ N : Netlist,
+      N.WellFormed ∧ N.inputsBelow ((x.length + w.length) + 1) ∧
+      N.numGates ≤ a * ((x.length + w.length) + 1) ^ d ∧
+      N.eval (bitOf (x ++ w)) = V x w := by
+  obtain ⟨M, deg, c, hAbs, hbound⟩ := h
+  obtain ⟨a, d, hsize⟩ := tapeNetlist2_numGates_poly M c deg
+  refine ⟨a, d, fun x w => ?_⟩
+  let args : Fin 2 → BinStr := fun i => if i = 0 then x else w
+  have hargs0 : args 0 = x := by simp [args]
+  have hargs1 : args 1 = w := by simp [args]
+  have hlen : (args 0).length + (args 1).length = x.length + w.length := by
+    rw [hargs0, hargs1]
+  obtain ⟨t, htle, hhalt, hacc⟩ := hbound args
+  have htleT : t ≤ c * ((x.length + w.length) + 1) ^ deg := by
+    have hh := htle
+    dsimp only [] at hh
+    rw [hlen] at hh
+    simpa using hh
+  have hTsplit : c * ((x.length + w.length) + 1) ^ deg
+      = t + (c * ((x.length + w.length) + 1) ^ deg - t) :=
+    (Nat.add_sub_of_le htleT).symm
+  have haccT : M.accept (run M (c * ((x.length + w.length) + 1) ^ deg)
+      (startCfg M args)).state = V x w := by
+    rw [hTsplit]
+    rw [Absorbing.accept_stable hAbs (startCfg M args) t hhalt
+          (c * ((x.length + w.length) + 1) ^ deg - t)]
+    simpa [hargs0, hargs1] using hacc
+  refine ⟨tapeNetlist2 M (c * ((x.length + w.length) + 1) ^ deg) x.length w.length,
+    tapeNetlist2_wellFormed M _ _ _,
+    tapeNetlist2_inputsBelow M _ _ _, ?_, ?_⟩
+  · have hsz := hsize x.length w.length
+    simpa using hsz
+  · have hev := tapeNetlist2_eval_startCfg M
+        (c * ((x.length + w.length) + 1) ^ deg) x.length w.length args
+        (by rw [hargs0]) (by rw [hargs1])
+    rw [hargs0, hargs1] at hev
+    rw [hev, haccT]
+
+#print axioms buildLayers2_wellFormed
+#print axioms tapeNetlist2_wellFormed
+#print axioms buildLayers2_inputsBelow
+#print axioms tapeNetlist2_inputsBelow
+#print axioms polyTime2_to_PPoly
+
 #print axioms tapeNetlist2_numGates_le
 #print axioms tapeNetlist2_numGates_k6
 #print axioms tapeNetlist2_numGates_poly
