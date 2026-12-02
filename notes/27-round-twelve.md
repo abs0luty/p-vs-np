@@ -287,7 +287,18 @@ exact form and an explicit bound `tapeNetlist_numGates_le` (in terms of `layerWe
 is assembled from `tapeNetlist_wellFormed`, `tapeNetlist_inputsBelow` and
 `tapeNetlist_eval_startCfg`. `hsize` is the hypothesis that the netlist family is polynomial-size.
 
-**What remains.** One arithmetic inequality: `layerWeight M T n ≤ C·(Q+T+n+1)^k`, a structural weight
-induction on `stepVecExpr`/`stepAtExpr`. Plugging it into `tapeNetlist_numGates_le` discharges
-`hsize` and makes `machineToPPoly` unconditional for polynomial-time machines. Nothing else is
-outstanding.
+**What remains.** The nonlinear engine is proved: `weight_muxE` gives
+`(muxE s t e).weight = 2*s.weight + t.weight + e.weight + 4`, and `selExpr_weight_le` bounds a
+selector by `1 + n*(2*Bb + Bv + 4)`. Every gadget bound then reduces to a linear inequality over
+syntactic atoms.
+
+The remaining work is the gadget bounds themselves — `readNone`, `readTrue`, `cellAtHead`, `cellMux`,
+`readMux`, `transMux` — then the product arithmetic through `nextWHead = O(K³)`, the sum
+`layerWeight ≤ regCount · O(K³) ≤ O(K⁴)`, and the final plug-in giving
+`numGates ≤ 1,100,000 · K⁶` with `K = Q + T + 2`. For `T = c·(n+1)^deg` this would give
+`a = 1,100,000 · 64 · (Q+c+2)^6` and `d = 6·max(deg,1)`, making `machineToPPoly` unconditional.
+
+Those constants are the plan, not proved. One technical note worth recording: this core has no
+`ring`, `linarith` or `nlinarith`, and `omega` cannot prove `(m+1)*C = m*C + C` with symbolic `C`.
+The pattern that works is to rewrite with `Nat.succ_mul` so `m*C` becomes a single atom; `omega` is
+then purely linear over atoms and closes.

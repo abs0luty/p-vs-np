@@ -2632,20 +2632,34 @@ theorem machineToPPoly (M : Machine 1) (habs : Absorbing M)
   rw [hv, hfac]
 
 
+
+/-! ### Weight bounds for the gadget (polynomial size) -/
+
+theorem weight_muxE (s t e : Expr) :
+    (muxE s t e).weight = 2 * s.weight + t.weight + e.weight + 4 := by
+  unfold muxE
+  simp only [Expr.weight]
+  omega
+
+theorem selExpr_weight_le (n : Nat) (bits val : Nat → Expr) (Bb Bv : Nat)
+    (hb : ∀ i, i < n → (bits i).weight ≤ Bb)
+    (hv : ∀ i, i < n → (val i).weight ≤ Bv) :
+    (selExpr n bits val).weight ≤ 1 + n * (2 * Bb + Bv + 4) := by
+  induction n with
+  | zero => simp [selExpr, Expr.weight]
+  | succ m ih =>
+      show (muxE (bits m) (val m) (selExpr m bits val)).weight ≤ 1 + (m + 1) * (2 * Bb + Bv + 4)
+      rw [weight_muxE]
+      have hbm := hb m (by omega)
+      have hvm := hv m (by omega)
+      have hih := ih (fun i hi => hb i (by omega)) (fun i hi => hv i (by omega))
+      rw [show (m + 1) * (2 * Bb + Bv + 4) = m * (2 * Bb + Bv + 4) + (2 * Bb + Bv + 4) from
+        Nat.succ_mul m _]
+      have h1 : 2 * (bits m).weight ≤ 2 * Bb := Nat.mul_le_mul_left 2 hbm
+      omega
+
+
 end Expr
 
 end PPTapeCircuit
 end PVNP
-
-#print axioms PVNP.PPTapeCircuit.Expr.machineToPPoly
-
-#print axioms PVNP.PPTapeCircuit.Expr.toConfig_absStep
-#print axioms PVNP.PPTapeCircuit.Expr.toConfig_absRun
-#print axioms PVNP.PPTapeCircuit.Expr.run_padded_state_eq
-#print axioms PVNP.PPTapeCircuit.Expr.tapeNetlist_eval
-#print axioms PVNP.PPTapeCircuit.Expr.tapeNetlist_eval_startCfg
-#print axioms PVNP.PPTapeCircuit.Expr.tapeNetlist_wellFormed
-#print axioms PVNP.PPTapeCircuit.Expr.tapeNetlist_inputsBelow
-#print axioms PVNP.PPTapeCircuit.Expr.tapeNetlist_numGates
-#print axioms PVNP.PPTapeCircuit.Expr.tapeNetlist_numGates_le
-#print axioms PVNP.PPTapeCircuit.Expr.machineToPPoly
