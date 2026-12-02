@@ -306,6 +306,34 @@ the Jeřábek–Korten reduction lemma; (5) oracle/advice/prMA infrastructure; (
 stating the theorems, only (5) is missing. The real obstruction for Ren–Williams is the PCP theorem;
 the JK reduction is the most tractable piece.
 
+### The finite layer, formalised
+
+`PVNP/Avoid.lean` (323 lines) now formalises the finite core:
+
+* `CircuitVec m := Fin m → Circuit`, `evalVec`, `Range`, `AvoidSol f y := ∀ x, f x ≠ y`, and
+  `Avoid f := ∃ y, AvoidSol f y`.
+* `allAssign n : List (Fin n → Bool)` with `allAssign_length : (allAssign n).length = 2^n` and
+  `allAssign_complete : x ∈ allAssign n`.
+* `diagAssign_not_mem : ys.length < m → diagAssign ys ∉ ys` — the pigeonhole principle, proved
+  constructively by diagonalising at coordinate `i`.
+* `avoid_of_two_pow_lt : 2^n < m → Avoid f`, for every `f : (Fin n → Bool) → (Fin m → Bool)`.
+* `avoid_mono` (monotone in the output length) and `not_avoid_of_le : m ≤ n → ∃ f, ¬ Avoid f`.
+* Asymptotic vocabulary: `Eventually`, `InfinitelyOften`, `HasCircuitSize`, `InSIZE`,
+  `RequiresSize`, `nearMax`; `JKStatement` and `RWStatement` as `Prop` definitions with opaque
+  class fields, since `FP^NP`, `E^NP` and `E^{prMA}/1` are not formalised. They are statements, not
+  axioms.
+
+Footprints: `avoid_of_two_pow_lt` is `[propext, Quot.sound]`; `diagAssign_not_mem` is `[propext]`;
+`JKStatement`/`RWStatement` have none. No `sorry`, no `axiom`, no `native_decide`.
+
+**Correction to my brief.** I wrote that "if `m ≤ 2^n` nothing is forced". That is wrong. The domain
+`(Fin n → Bool)` has `2^n` elements and the codomain `(Fin m → Bool)` has `2^m`; if `n < m` then
+`2^n < 2^m`, so no function is surjective and `Avoid` holds for *every* `f`. The sharp threshold is
+`m > n`. Conversely if `m ≤ n` the projection onto the first `m` coordinates is a surjection, so
+`Avoid` fails for some `f`. The module proves the sufficient condition `m > 2^n` by diagonalisation,
+and the counterexample at `m ≤ n`; it does not formalise the sharp `m > n` case, which needs
+codomain enumeration rather than the diagonal.
+
 ## Correction: our circuit class is formulas, not P/poly
 
 The same audit found that `PVNP/Tseitin.lean`'s `Circuit` is fanout-free: `and`/`or`/`not` take

@@ -153,6 +153,7 @@ lean/
   PVNP/PH.lean           Σ/Π hierarchy and the P = NP collapse
   PVNP/CookLevin.lean    Cook–Levin fragment over the Tseitin encoding
   PVNP/MCSP.lean         Minimum Circuit Size Problem: definition and basic bounds
+  PVNP/Avoid.lean        finite range avoidance, pigeonhole, and the JK/RW statements
   PVNP/KarpLipton.lean   P/poly, the KL reduction, the isolated verification step
   PVNP/Degeneracy.lean   the old model's collapse, machine-checked
   PVNP/Tableau.lean      the Cook–Levin tableau: equivalence proved, with an explicit O(T³) gate bound
