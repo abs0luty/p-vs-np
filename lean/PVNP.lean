@@ -29,6 +29,7 @@ import PVNP.GateCount
 import PVNP.GateInp
 import PVNP.GatePass
 import PVNP.GateBudget
+import PVNP.GateRewind
 import PVNP.MCSPLocalClean
 import PVNP.CleanRun
 import PVNP.Avoid

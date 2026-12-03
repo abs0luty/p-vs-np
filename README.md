@@ -180,6 +180,7 @@ lean/
   PVNP/GateInp.lean       saturating head rewind and the lockstep index/n comparator
   PVNP/GatePass.lean      the index pass: allInpOK over the token list
   PVNP/GateBudget.lean    the budget comparator: countGate ≤ s
+  PVNP/GateRewind.lean    length measurement and saturating head rewind primitives
   PVNP/LocalGateMachine.lean doubling, a constructor-level gate evaluator, and the loop invariant
   PVNP/LocalMulMachine.lean  general fixed-numeral multiplier, increment, and unary append
   PVNP/Avoid.lean        finite range avoidance, pigeonhole, and the JK/RW statements

@@ -1320,3 +1320,31 @@ budget compare, and the single-control sequencing with the verdict bits combined
 Mg` records a deliberately weak target and is not proved; no `CleanRun` is faked.
 
 Main build: 102 jobs; no `sorryAx`.
+
+## The measure and rewind primitives
+
+`PVNP/GateRewind.lean` (353 lines).
+
+`lenM j : Machine 2` scans input `j` from position 0 and emits one `true` per symbol:
+
+```
+lenM_run : after |data| + 1 steps, halted accepting,
+  input j = ⟨data, |data|⟩, work.left = replicate |data| true
+```
+
+`rewindTo0M j : Machine 2` pops that run and moves input `j` left once per pop:
+
+```
+rewindTo0M_run : after 2k + 2 steps, input j pos = p − k (saturating), work.left = []
+rewindTo0M_pos_zero : p ≤ k → final position 0
+lenM_then_rewind : measure from 0 then rewind returns the head to 0
+```
+
+**The composition picture, updated.** The concrete open link is exactly identified: the budget compare
+leaves tape 0 at `n + (s − min)` and does not leave a matching unary count, so a position counter (or a
+`lenM`-style count of the head offset) is needed before `rewindTo0M 0`; replaying a pass over an
+already-advanced tape also cannot be measured by `lenM`, which assumes position 0. The verdict bits
+survive rewinds because each check branches to a halt/reject on failure, making the accumulated value
+the conjunction. Single-control sequencing, final erasure, and `RestOKGateClean` remain unclaimed.
+
+Main build: 104 jobs; no `sorryAx`.
