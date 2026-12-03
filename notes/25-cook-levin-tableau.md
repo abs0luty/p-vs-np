@@ -100,11 +100,14 @@ The assembly uses the helper lemmas `numGates_le_of_mem_map`, `numGates_le_of_me
 `numGates_le_of_mem_append`. The earlier blocker was substituting a `∀ c ∈ L` binder after
 `List.mem_*`; routing membership through those helpers avoids it.
 
-**2. No `MachineToCircuit` instantiation.** The tableau takes the run itself as the witness, so the
-circuit family is indexed by `args` (input plus witness) rather than by the input alone. A
-`CircVerifier` needs a circuit that *computes* `stepCfg` from the verifier's witness bits — a
-deterministic-simulation circuit, not a run-checker. That remains the real distance between this
-file and `P ⊆ P/poly`.
+**2. No `MachineToCircuit` instantiation in this file.** The tableau takes the run itself as the
+witness, so the circuit family is indexed by `args` (input plus witness) rather than by the input
+alone. A `CircVerifier` needs a circuit that *computes* `stepCfg` from the verifier's witness bits —
+a deterministic-simulation circuit, not a run-checker. That gap has since been closed elsewhere:
+`PVNP/PPTapeCircuit.lean` and `PVNP/PPTwoTapeCircuit.lean` build the compute-circuit and prove
+`P ⊆ P/poly` unconditionally, and `PVNP/CNFBound.lean` bounds the gate-list length and the CNF size.
+What remains on this thread is the `Machine 1` serialiser for the general `witnessLenCNF` family,
+named exactly as `EmitsWitnessLenCNF` in `PVNP/CNFSerial.lean`.
 
 ## Status
 
@@ -116,4 +119,4 @@ file and `P ⊆ P/poly`.
 | circuit completeness | proved |
 | `sat_iff_run` (full equivalence) | proved |
 | polynomial gate count | proved: explicit `O(T³)` bound, `[propext, Quot.sound]` |
-| `MachineToCircuit` | open, needs a compute-circuit |
+| `MachineToCircuit` | compute-circuit proved in `PPTwoTapeCircuit`; CNF size in `CNFBound`; `Machine 1` serialiser open |
