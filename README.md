@@ -182,6 +182,7 @@ lean/
   PVNP/GateBudget.lean    the budget comparator: countGate ≤ s
   PVNP/GateRewind.lean    length measurement and saturating head rewind primitives
   PVNP/GateOffset.lean    the absolute tape-0 offset emitter
+  PVNP/GateBudgetMarked.lean  the marked-layout budget and the complete tape-0 rewind leg
   PVNP/LocalGateMachine.lean doubling, a constructor-level gate evaluator, and the loop invariant
   PVNP/LocalMulMachine.lean  general fixed-numeral multiplier, increment, and unary append
   PVNP/Avoid.lean        finite range avoidance, pigeonhole, and the JK/RW statements

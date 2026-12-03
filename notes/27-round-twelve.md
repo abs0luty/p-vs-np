@@ -1378,3 +1378,32 @@ budget → counter intact → `rewindTo0M 0` → position 0.
 
 The pipeline handoff list is now written theorem by theorem (decode → scan → rewind → count → rewind →
 budget → rewind tape 0 → index). Main build: 106 jobs; no `sorryAx`; `RestOKGateClean` unclaimed.
+
+## The marked budget and the tape-0 leg
+
+`PVNP/GateBudgetMarked.lean` (470 lines) generalises the budget to the marked two-region layout
+`work.left = replicate (c−t) true ++ [false] ++ counter`:
+
+```
+MInv_run : after 2t steps (t ≤ min c s), tape 0 at n+(s−t), marked work left intact
+marked_finish_le : c ≤ s → accept, work.left = counter (marker consumed, counter exposed)
+marked_finish_gt : s < c → reject, counter intact behind the remaining run and the marker
+cmpBudgetM_verdict_marked : verdict decide (c ≤ s), tape 0 at n+(s−min), counter preserved
+```
+
+The comparator only ever inspects the head cell of the count run and its immediate tail, so the
+marker genuinely shields the counter — that is the proof's content, not an assumption.
+
+**The complete tape-0 leg.**
+
+```
+budget_marked_then_rewind : with counter = replicate (n+s+2) true,
+  accept = decide (c ≤ s), and if c ≤ s the rewindTo0M 0 handoff puts tape 0 at position 0
+  (time (2 min c s + 4) + (2(n+s+2) + 2))
+```
+
+so budget → rewind is exact, with the counter supplied by `offsetEmit_run`.
+
+**One residual remains.** The single-machine control transplant / `CleanRun` sequencing of all phases
+(and preserving the offset run across decode, or a counter-augmented decode). `RestOKGateClean Mg` is
+still unclaimed; no `CleanRun` is faked. Main build: 108 jobs; no `sorryAx`.
