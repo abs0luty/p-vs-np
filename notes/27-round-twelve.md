@@ -777,3 +777,45 @@ Until that lands, the `MCSPLocalClean` conditional is vacuous and should be read
 * `Resolution.dpll_split_lemma` — sound and the intended existential form; it does not give a
   size-preserving extraction, which the file already says.
 * `JKStatement`/`RWStatement` — `def`s with free `Prop` fields; they assert nothing.
+
+## restOK: parse, two machines, and the exact split
+
+`PVNP/RestOKParse.lean` (809 lines) lifts the MCSP local verifier from a Boolean relation to machines.
+
+**The parse.** On the encoded witness `encNat L ++ encC C ++ table`, the lemmas `takeUnary_encWitness`
+and `parseC_encWitness` recover the header and the circuit, and `restOK_encWitness` identifies
+`restOK` with the three checks `numGates ≤ s`, `inputsLt`, and `localCheck`. The general decomposition
+is `restOK_eq_of_parse`; on the honest witness, `restOK_localWitness_true` is completeness and
+`restOK_localWitness_sound` is soundness (acceptance implies the gate bound, the input range, and
+that `C` computes `tt`).
+
+**Two machines.** `unaryLeM` decides `(takeUnary w).1 ≤ (takeUnary x).1` by a lockstep scan, with
+`unaryLe_polyTime2` — this is the arithmetic core of `numGates ≤ s`. `hdrCountM` consumes the leading
+header in `L+1` steps, leaving `replicate L true` on the work tape; it is a bare phase, not yet a
+clean-run stage.
+
+**The exact split.** `restOK_eq_gate_and_local : restOK x w = restOKGateFn x w && restOKLocalFn x w`,
+with clean-run interfaces `RestOKGateClean` and `RestOKLocalClean`, and
+
+```
+RestOKClean_of_parts : RestOKGateClean Mg → RestOKLocalClean Ml → RestOKClean (seqM Mg Ml)
+MCSPLocalCorePolyTime_of_parts : ...
+```
+
+**The local-check invariant, stated exactly.** `localIterOK n gs table a j` is the single read-and-compare
+at table position `a*M + j`; `outOK` is the output equation; and
+
+```
+localCheck_eq_forall : localCheck n gs table tt = true ↔
+  ∀ a < 2^n, (∀ j < gs.length, localIterOK n gs table a j = true) ∧ outOK n gs table tt a = true
+```
+
+A local-check machine must maintain exactly this over unary `(a,j)` counters.
+
+**Remaining.** The stack-based parser machine, the local-check machine, and rewind/erase wrappers for
+`hdrCountM` and `unaryLeM`.
+
+**Caveat.** `RestOKClean_of_parts` composes through `CleanRun`, which the red-team audit found
+effectively uninhabited — `CleanCfg` demanded a syntactically blank tape, unreachable after any
+work-head move. Until the semantic-cleanliness fix lands, this packaging is provisionally vacuous.
+The parse lemmas, `unaryLe_polyTime2`, the header phase, and `localCheck_eq_forall` are not affected.
