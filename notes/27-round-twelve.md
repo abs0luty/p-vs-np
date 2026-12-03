@@ -1238,7 +1238,7 @@ emitted count to `s`; the clean-run composition. Main build: 96 jobs; no `sorryA
 
 ## The `allInpOK` core: rewind and lockstep comparison
 
-`PVNP/GateInp.lean` (282 lines).
+`PVNP/GateInp.lean` (697 lines).
 
 **Saturating left rewind.** `rewindInM k = counterMachine k Dir.N (fun j => if j = 0 then Dir.L else Dir.N)`
 moves input 0 left `k` steps with position `pos - k` (Nat subtraction, i.e. saturating at 0), input 1
@@ -1254,8 +1254,20 @@ cmpLockM_verdict : after min i n + 1 steps,
 ```
 
 and `cmpLockM_verdict_tokInpOK` identifies the accept bit with `tokInpOK n (inp i)` — exactly the
-predicate `allInpOK` uses. The reset after each comparison is `rewindInM k` with budget `k ≥ n`; it is
-a separate proved machine, not yet embedded.
+predicate `allInpOK` uses.
+
+**The self-timed reset.** A fixed `k` cannot work for a `CleanRun` machine (it may not depend on the
+input length). `cmpResetM` emits one `true` per lockstep advance and then pops that run, moving tape 0
+left once per pop, so the rewind is exactly as long as the comparison was. The verdict:
+
+```
+cmpResetM_verdict : after 4 * min i n + 3 steps,
+  accept = decide (i < n), tape 0 head back at 0 — for every input, no length parameter
+```
+
+with `cmpResetM_verdict_tokInpOK` carrying the pure predicate. Item 1 of the plan is complete; the
+pass over `encToks ts` (interleaving the tag reader with this comparator) and the clean-run
+composition remain.
 
 **Remaining.** A single comparator machine with the reset folded in; the pass over `encToks ts`
 interleaving the tag reader with the comparator and its reset, with a list iteration giving accept iff
