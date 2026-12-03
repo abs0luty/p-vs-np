@@ -559,3 +559,55 @@ halving with parity, plus the invariant that `ℓ = 2^n` iff `n` halvings reach 
 a recursive-descent parser with the stack on the work tape, gate counting, unary input checks, and the
 local check with random access into the table and `testBit` on the assignment index. Both are
 index-arithmetic heavy, not conceptually missing.
+
+## Cook–Levin at the language level, unconditional
+
+`PVNP/CookLevinLang.lean` (464 lines) proves
+
+```
+cookLevin_net (L : Language) (h : InNP L) :
+    ∃ cnf : BinStr → CNF, ∀ x : BinStr, L x ↔ SAT (cnf x)
+```
+
+with no `MachineToCircuit` hypothesis and no padding-invariance hypothesis. Footprint
+`[propext, Classical.choice, Quot.sound]`.
+
+**How the two obstructions are removed.**
+
+* *Input pinning.* Each disjunct is `padCNF`, which pins the `x`-block with unit clauses and leaves
+  the witness block free, so `SAT` means the intended word rather than some assignment.
+* *Witness length.* `InNP` gives `∃ w, |w| ≤ B x`, and `V` is not padding-invariant, so no single
+  exact-length encoding works. The family is a selector-guarded disjunction `orCNF` of the
+  exact-length encodings for `ℓ = 0, …, B x`. Each disjunct pins the same `x`, and
+  `orCNF_sat_iff : SAT (orCNF ds) ↔ ∃ C ∈ ds, SAT C` makes the disjunction exact.
+
+Key lemmas: `sat_shiftCNF`, `orCNF_sat_iff`, `exactWitnessCNF_sat_iff`,
+`witness_iff_SAT_witnessLenCNF`, and the length bounds `exactWitnessCNF_length_le`,
+`tseitinNet_length_le`.
+
+**The Karp-reduction obligation is isolated, not assumed.** The module defines `PolyTimeWord`
+(a `Machine 1` computing a word in polynomial time via `Tape.content`), `CNFMapPolyTime`,
+`CNFPolySize`, `KarpReductionCNF` and `CookLevinObligation`, and proves
+
+```
+cookLevin_net_karp_conditional (L) (h : InNP L) :
+    ∃ cnf, (∀ x, L x ↔ SAT (cnf x)) ∧ (CookLevinObligation cnf → KarpReductionCNF L)
+```
+
+The equivalence is unconditional; the obligation is an ordinary hypothesis.
+
+**Remaining.**
+
+1. `CNFPolySize` for this family: a polynomial bound on the total gate-list length of `tapeNetlist2`
+   **including `Gate.inp` leaves**. `tapeNetlist2_numGates_poly` bounds `numGates`, which does not
+   count input leaves. The missing lemma is a leaf-count bound (structurally polynomial: the read
+   gadgets emit `O(n1+n2)` input nodes and there are polynomially many steps), after which the
+   factor `B x + 1` from the disjunction has to be absorbed.
+2. `CNFMapPolyTime`: a `Machine 1` serialiser for the netlist plus the selector layer, with a
+   polynomial step bound.
+
+Discharging both turns the conditional into `KarpReductionCNF L`.
+
+The formula-based `MachineToCircuit` in `CookLevin.lean` remains a separate open gap and is not
+needed on this route: a `Netlist` is a DAG with shared subcircuits, which is why the netlist
+statement is the one that closes.

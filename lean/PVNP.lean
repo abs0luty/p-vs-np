@@ -18,6 +18,7 @@ import PVNP.Williamson
 import PVNP.Tseitin
 import PVNP.TseitinNet
 import PVNP.CookLevinNet
+import PVNP.CookLevinLang
 import PVNP.CooperWallis
 import PVNP.Legendre
 import PVNP.PH
