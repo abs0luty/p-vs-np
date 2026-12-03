@@ -1140,8 +1140,9 @@ def tagStart (ts : List UCTok) : Config 2 scanTagM :=
     inputs := fun i => if i = 0 then ⟨[], 0⟩ else ⟨encToks ts, 0⟩
     work := (⟨[true], false, []⟩ : Tape) }
 
-/-- **The full scan verdict.**  On `encToks ts` the scan accepts iff the slot
-counter run `runPend ts 1` is zero. -/
+/-- **The scan's acceptance at the horizon.**  On `encToks ts`, after `tagSum ts + 3` steps
+the accept bit is `decide (runPend ts 1 = some 0)`.  The proof fixes the halting state per branch
+(`scanTagM_end`, the underflow lemmas), but the `isHalt` conjunct is not exported here. -/
 theorem TagScanVerdict :
     ∀ ts : List UCTok,
       scanTagM.accept (run scanTagM (tagSum ts + 3) (tagStart ts)).state

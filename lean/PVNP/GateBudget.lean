@@ -476,13 +476,7 @@ theorem cmpBudgetM_verdict_countGate (n s : Nat) (ts : List UCTok) (tt : BinStr)
 def countThenBudgetTime (ts : List UCTok) (s : Nat) : Nat :=
   ((encToks ts).length + 1) + (2 * Nat.min (countGate ts) s + 4)
 
-/-- Residual composite: the five verdict machines are not yet transplanted into
-one `Machine 2`.  The transplant needs (a) a tape-1 rewind to `0` after the arity
-scan and again after the gate count, (b) a tape-0 rewind to `0` after the budget
-comparison, and (c) a `CleanRun` branch combining the five verdict bits. -/
-def GateEngineResidual (Mg : Machine 2) : Prop :=
-  ∀ (_n s : Nat) (_tt : BinStr) (ts : List UCTok),
-    Mg.isHalt (run Mg (countThenBudgetTime ts s) (startCfg Mg (fun _ => []))).state = true
+
 
 #print axioms cmpBudgetM_absorbing
 #print axioms budget_enter

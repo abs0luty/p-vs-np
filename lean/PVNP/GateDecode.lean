@@ -316,14 +316,16 @@ theorem instDecode_run (n s : Nat) (tt w : BinStr) :
       (startCfg instDecodeM (tpair (encInst n s tt) w)))).inputs 1) Dir.N = _
     rw [hi1]; rfl
 
-/-- **Correspondence to `decInst`.**  The run's staged values are the components
-`decInst` returns: `n`, `s`, and the remaining table starts at the final input
-head. -/
+/-- **Correspondence to `decInst`.**  The instance decodes to `(n,s,tt)`, and the run's
+work tape holds the two unary fields (`s` nearest the head, then `n`), with the input head at
+the start of `tt`. -/
 theorem instDecode_layout_decInst (n s : Nat) (tt w : BinStr) :
     decInst (encInst n s tt) = some (n, s, tt) ∧
-    (∃ P Q : BinStr, P = List.replicate s true ∧ Q = List.replicate n true ∧
-      P.length = s ∧ Q.length = n) :=
-  ⟨decInst_enc n s tt, ⟨_, _, rfl, rfl, by simp, by simp⟩⟩
+    (run instDecodeM (n + s + 2) (startCfg instDecodeM (tpair (encInst n s tt) w))).work
+      = (⟨List.replicate s true ++ false :: List.replicate n true, false, []⟩ : Tape) ∧
+    (run instDecodeM (n + s + 2) (startCfg instDecodeM (tpair (encInst n s tt) w))).inputs 0
+      = ⟨encInst n s tt, n + s + 2⟩ :=
+  ⟨decInst_enc n s tt, (instDecode_run n s tt w).2.1, (instDecode_run n s tt w).2.2.1⟩
 
 /-- The run time is the total encoded length of the two unary numbers. -/
 theorem instDecode_time_eq (n s : Nat) :

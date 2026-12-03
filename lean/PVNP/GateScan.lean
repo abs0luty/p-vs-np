@@ -986,8 +986,9 @@ theorem arityTwo_getElem? (ts : List UCTok) (k : Nat) :
   simp [arityTwo, List.getElem?_map]
 
 
-/-- **The full scan verdict.**  On a staged token list the scan machine halts,
-within `stepsRest ts + 1 + 3` steps, with acceptance exactly `decide (runPend ts 1 = some 0)`.
+/-- **The scan's acceptance at the horizon.**  On a staged token list, after
+`stepsRest ts + 1 + 3` steps the accept bit is exactly `decide (runPend ts 1 = some 0)`.  The halting
+state is established per branch but is not exported as a conjunct.
 The proof is `scanM_verdict_gen`: initialisation puts one slot, the induction of
 `scanM_verdict_gen` applies `scanM_token` per token and `scanM_end` at the end,
 and underflow is handled by `scanM_underflow`, `scanM_underflow1`,
