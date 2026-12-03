@@ -24,6 +24,7 @@ import PVNP.GateMachine
 import PVNP.GateParse
 import PVNP.GateScan
 import PVNP.GateDecode
+import PVNP.GateTag
 import PVNP.MCSPLocalClean
 import PVNP.CleanRun
 import PVNP.Avoid

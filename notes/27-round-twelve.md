@@ -1184,3 +1184,27 @@ a machine cannot write `arityNZ`/`arityTwo` there. The composite therefore needs
 the tag bits directly from the witness tape (allowed — reading is fine) with the arity stack on the
 work tape, and the `inp` case must skip its unary index. That is the honest next architecture; no
 staging theorem is claimed.
+
+## The tag-reading scan: reading the witness directly
+
+`PVNP/GateTag.lean` (704 lines) removes the mask-staging step entirely: `scanTagM : Machine 2`
+(17 states) reads tag bits from tape 1 (reading is allowed; the tape is read-only) and keeps the
+arity stack as `replicate p true` left of the work head. Decrement is `moveL` with the exposed cell
+revealing underflow; push is `write true`, `moveR`.
+
+**Every token cycle is exact.** `scanTagM_inp` (`i+4` steps, consumes the unary index, counter
+`p−1`), `scanTagM_not` (5 steps, counter `p`), `scanTagM_and` (7, `p+1`), `scanTagM_or` (7, `p+1`),
+unified by
+
+```
+scanTagM_token : from the read state with the input head at pre ++ tokBits t ++ suf and stack p,
+  after tagSteps t the machine is back in the read state, the head has advanced by |tokBits t|,
+  and the stack is p - 1 + tokArity t
+```
+
+**The iteration, named.** `TagScanVerdict : Prop` states that from `⟨encToks ts, 0⟩` on tape 1 with a
+one-slot stack, accept after `Σ tagSteps + 3` steps equals `decide (runToks ts [1] = some [])`. The
+per-token cycle it needs is proved; the list induction is stated exactly, not asserted.
+
+**Remaining.** The iteration; the `countGate`/`allInpOK` accumulation (the `inp` cycle consumes but
+does not check the index); the clean-run composition and `RestOKGateClean`. Main build: 94 jobs.

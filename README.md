@@ -175,6 +175,7 @@ lean/
   PVNP/GateParse.lean     tape stack, tokenisation, parser agreement, and the token-scan reduction
   PVNP/GateScan.lean      bit-per-slot arity encoding and the proved token-scan verdict
   PVNP/GateDecode.lean    the instance decoder with an exact run and `decInst` correspondence
+  PVNP/GateTag.lean       the tag-reading scan machine with exact per-token cycles
   PVNP/LocalGateMachine.lean doubling, a constructor-level gate evaluator, and the loop invariant
   PVNP/LocalMulMachine.lean  general fixed-numeral multiplier, increment, and unary append
   PVNP/Avoid.lean        finite range avoidance, pigeonhole, and the JK/RW statements
