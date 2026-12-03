@@ -814,35 +814,46 @@ namespace PVNP
 
 /-! ## The precise remaining loop obligation
 
-Everything below the input phases is now reduced to two pure statements about a
-list of pair *statuses*.  Write
-
-  `regionCells n u := driverCells n ++ sepCells ++ driverCells u`
-  `regionPairs n u := List.replicate n (true,false) ++ [(false,true)] ++ List.replicate u (true,false)`.
-
 `phases_run` proves that after the three input phases the machine is in `rw0`
-with the work tape `mkWork (sentinelCells ++ regionCells n u)`, where
-`n = (takeUnary x).1` and `u = ((takeUnary (takeUnary x).2).2).length`.
+with work tape `mkWork (sentinelCells ++ regionCells n u)`, where
+`n = (takeUnary x).1`, `u = ((takeUnary (takeUnary x).2).2).length`,
+`regionCells n u = driverCells n ++ sepCells ++ driverCells u`, and
+`regionPairs n u = replicate n (true,false) ++ [(false,true)] ++ replicate u (true,false)`.
 
-The remaining work is exactly:
+The halving sweep is fully verified (`sweep_run`).  The *abstract round
+arithmetic* is also fully verified, independently of the machine:
 
-1. **Rewind.**  From `rw0` on `mkWork (sentinelCells ++ regionCells n u)` there
-   is a run of `2 * (n + u + 2) + 2` steps reaching `seD0S0` with work tape
-   `zipper [true,false] (flatPs (regionPairs n u))`.  (The two `(false,true)`
-   cells are the left sentinel and the separator; the scan counts them.)
-2. **One round.**  `sweep_run` then performs one sweep (proven), and when the
-   resulting mode is `halveK` (`blankSt halveK = rw0`) the rewind of item 1
-   restores `seD0S0`, now with the driver statuses still of length `n` and the
-   value statuses halved.  When the mode is `fin1` the machine accepts; when it
-   is `fin0`, `fin2`, or `halveD` it rejects (and `rw0`, `acc`, `rej` behaviour
-   is already fixed by `sweep_run` and `lenOKM_absorbing`).
-3. **Count.**  With all driver and value statuses initially `true`, each round
-   consumes one driver and halves the value count (rejecting on an odd count).
-   After `n` rounds the value count is `u / 2 ^ n`, and the final sweep accepts
-   exactly when it is `1`.  Hence the machine accepts iff `u = 2 ^ n`, i.e.
-   `lenOK x`, and the horizon is `phaseTotal x + O((n+u+2)^2)`, which is
-   `≤ 100 * (|x| + |w| + 1) ^ 2`.  This yields
-   `lenOK_polyTime2 : PolyTime2 (fun x _ => lenOK x)`.
+* `foldPs_region_active`: if `countTrue ds ≠ 0`, one sweep folds the status
+  region to `halveK`/`halveD` (according to the parity of the value count) and
+  maps `(ds, vs)` to `(consumeDriver ds, (halveAux true vs).2)`.
+* `foldPs_region_empty` / `foldPs_fin0` / `blankSt_finMode` /
+  `accept_blankSt_finMode`: with no driver left, the sweep enters the final
+  counting mode and accepts exactly when the value count is `1`.
+* `halveAux_count_even`: an even value count is halved.
+* `halveIter_count`: after `k` sweeps, each finishing in keep mode,
+  `countTrue vs = 2 ^ k * countTrue (halveIter k vs)`.
+
+What is *not* yet proved is one machine-level scan and its packaging:
+
+1. **Rewind.**  The intended conclusion is: from `rw0` on
+   `mkWork (sentinelCells ++ regionCells n u ++ pad)`, for an all-`false` pad of
+   even length `2q`, the machine reaches `seD0S0` in `2 * (n + u + 2 + q) + 3`
+   steps with work tape `zipper [true,false] (flatPs (regionPairs n u) ++ pad')`
+   for some all-`false` pad'.  Two corrections to the originally sketched
+   statement are needed: the step count is `2S + 3`, not `2S + 2`, because the
+   extra `rw0` step moves left off the head cell before the first pair is read;
+   and the result carries a trailing blank, so the conclusion must be phrased
+   with an all-`false` trailing pad (the sweep `sweep_run` already tolerates
+   such a pad).  The scan counts the two `(false,true)` cells (the left
+   sentinel and the separator).
+2. **Round composition.**  Repeating the rewind and the (already proved) sweep
+   `n` times; composing `foldPs_region_active` / `halveIter_count` with
+   `halveAux_count_even` gives that, when no sweep rejects, the final value
+   count is `u / 2 ^ n`, and the final sweep accepts iff it is `1`.
+3. **Packaging.**  Accept iff `u = 2 ^ n`, i.e. `lenOK x`; the horizon is
+   `phaseTotal x + O((n+u+2)^2) ≤ 100 * (|x| + |w| + 1) ^ 2`, yielding
+   `lenOK_polyTime2 : PolyTime2 (fun x _ => lenOK x)` (the exact target is the
+   `def LenOKPolyTime2` below).
 
 No `sorry`, `axiom` or `native_decide` is used in the material above.
 -/
@@ -858,5 +869,344 @@ No `sorry`, `axiom` or `native_decide` is used in the material above.
 def LenOKPolyTime2 : Prop := PolyTime2 (fun x _ => lenOK x)
 
 #print axioms sweep_run
+
+end PVNP
+namespace PVNP
+
+/-- Status encoding of a counter pair: `true` = active `(true,false)`,
+`false` = deleted `(true,true)`. -/
+def pairOf (b : Bool) : Bool × Bool := if b then (true, false) else (true, true)
+
+def sepPair : Bool × Bool := (false, true)
+
+def regionCells (n u : Nat) : List Bool :=
+  driverCells n ++ sepCells ++ driverCells u
+
+def regionPairs (n u : Nat) : List (Bool × Bool) :=
+  List.replicate n (true, false) ++ [sepPair] ++ List.replicate u (true, false)
+
+theorem flatPs_append (a b : List (Bool × Bool)) :
+    flatPs (a ++ b) = flatPs a ++ flatPs b := by
+  induction a with
+  | nil => rfl
+  | cons p ps ih => simp [flatPs, ih]
+
+theorem flatPs_replicate_active (n : Nat) :
+    flatPs (List.replicate n (true, false)) = driverCells n := by
+  induction n with
+  | zero => rfl
+  | succ k ih =>
+      rw [List.replicate_succ]
+      show (true, false).1 :: (true, false).2 :: flatPs (List.replicate k (true, false))
+        = driverCells (k + 1)
+      rw [ih]
+      show [true, false] ++ driverCells k = driverCells (k + 1)
+      rw [← driverCells_cons]
+
+theorem flatPs_regionPairs (n u : Nat) :
+    flatPs (regionPairs n u) = regionCells n u := by
+  simp [regionPairs, regionCells, flatPs_append, flatPs_replicate_active, flatPs_cons,
+    sepCells, sepPair, List.append_assoc]
+
+def countTrue : List Bool → Nat
+  | [] => 0
+  | true :: xs => countTrue xs + 1
+  | false :: xs => countTrue xs
+
+/-- One halving sweep on a status list, starting with action `keep` for the next
+active pair.  Returns the action for the next sweep and the new statuses. -/
+def halveAux : Bool → List Bool → Bool × List Bool
+  | keep, [] => (keep, [])
+  | keep, b :: bs =>
+      if b then
+        let r := halveAux (!keep) bs
+        (r.1, keep :: r.2)
+      else
+        let r := halveAux keep bs
+        (r.1, false :: r.2)
+
+theorem foldPs_halve_gen (vs : List Bool) :
+    ∀ (keep : Bool),
+      foldPs (if keep then .halveK else .halveD) (vs.map pairOf) =
+        ((if (halveAux keep vs).1 then .halveK else .halveD),
+          (halveAux keep vs).2.map pairOf) := by
+  induction vs with
+  | nil => intro keep; cases keep <;> rfl
+  | cons b bs ih =>
+      intro keep
+      cases b with
+      | false =>
+          cases keep with
+          | false =>
+              apply Prod.ext
+              · simpa [foldPs, pairTrans, pairOf, halveAux, List.map_cons] using congrArg Prod.fst (ih false)
+              · simpa [foldPs, pairTrans, pairOf, halveAux, List.map_cons] using congrArg Prod.snd (ih false)
+          | true =>
+              apply Prod.ext
+              · simpa [foldPs, pairTrans, pairOf, halveAux, List.map_cons] using congrArg Prod.fst (ih true)
+              · simpa [foldPs, pairTrans, pairOf, halveAux, List.map_cons] using congrArg Prod.snd (ih true)
+      | true =>
+          cases keep with
+          | false =>
+              apply Prod.ext
+              · simpa [foldPs, pairTrans, pairOf, halveAux, List.map_cons] using congrArg Prod.fst (ih true)
+              · simpa [foldPs, pairTrans, pairOf, halveAux, List.map_cons] using congrArg Prod.snd (ih true)
+          | true =>
+              apply Prod.ext
+              · simpa [foldPs, pairTrans, pairOf, halveAux, List.map_cons] using congrArg Prod.fst (ih false)
+              · simpa [foldPs, pairTrans, pairOf, halveAux, List.map_cons] using congrArg Prod.snd (ih false)
+
+/-- Counting lemma for a full halving sweep started in keep mode: the number of
+active pairs after the sweep is exactly `countTrue vs / 2` when the count is
+even (equivalently, the sweep finishes in keep mode). -/
+theorem halveAux_count_gen (vs : List Bool) :
+    ∀ (s : Bool),
+      countTrue vs + (if s then (if (halveAux s vs).1 then 0 else 1) else 0)
+        = 2 * countTrue (halveAux s vs).2
+          + (if s then 0 else (if (halveAux s vs).1 then 1 else 0)) := by
+  induction vs with
+  | nil => intro s; cases s <;> simp [halveAux, countTrue]
+  | cons b bs ih =>
+      intro s
+      cases b with
+      | false =>
+          cases s with
+          | false =>
+              cases hr : (halveAux false bs).1 <;>
+                simp [halveAux, countTrue, hr] at ih ⊢ <;> omega
+          | true =>
+              cases hr : (halveAux true bs).1 <;>
+                simp [halveAux, countTrue, hr] at ih ⊢ <;> omega
+      | true =>
+          cases s with
+          | false =>
+              cases hr : (halveAux true bs).1 <;>
+                simp [halveAux, countTrue, hr] at ih ⊢ <;> omega
+          | true =>
+              cases hr : (halveAux false bs).1 <;>
+                simp [halveAux, countTrue, hr] at ih ⊢ <;> omega
+
+end PVNP
+namespace PVNP
+
+def consumeDriver : List Bool → List Bool
+  | [] => []
+  | true :: xs => false :: xs
+  | false :: xs => false :: consumeDriver xs
+
+theorem foldPs_d1s0 (ds : List Bool) :
+    foldPs .d1s0 (ds.map pairOf) = (.d1s0, ds.map pairOf) := by
+  induction ds with
+  | nil => rfl
+  | cons b bs ih =>
+      cases b <;> simp [foldPs, pairTrans, pairOf, ih]
+
+theorem foldPs_d0s0 (ds : List Bool) :
+    foldPs .d0s0 (ds.map pairOf) =
+      (if countTrue ds = 0 then .d0s0 else .d1s0, (consumeDriver ds).map pairOf) := by
+  induction ds with
+  | nil => rfl
+  | cons b bs ih =>
+      cases b with
+      | true =>
+          simp [foldPs, pairTrans, pairOf, consumeDriver, countTrue, foldPs_d1s0]
+      | false =>
+          by_cases h : countTrue bs = 0 <;>
+            simp [foldPs, pairTrans, pairOf, consumeDriver, countTrue, ih, h]
+
+theorem map_pairOf_replicate_true (n : Nat) :
+    (List.replicate n true).map pairOf = List.replicate n (true, false) := by
+  induction n with
+  | zero => rfl
+  | succ k ih => simp [List.replicate_succ, pairOf, ih]
+
+theorem countTrue_replicate_true (n : Nat) : countTrue (List.replicate n true) = n := by
+  induction n with
+  | zero => rfl
+  | succ k ih => simp [List.replicate_succ, countTrue, ih]
+
+theorem countTrue_consumeDriver (ds : List Bool) :
+    countTrue (consumeDriver ds) + (if countTrue ds = 0 then 0 else 1) = countTrue ds := by
+  induction ds with
+  | nil => rfl
+  | cons b bs ih =>
+      cases b with
+      | true =>
+          simp only [consumeDriver, countTrue]
+          have h1 : countTrue bs + 1 ≠ 0 := by omega
+          simp [h1]
+      | false =>
+          simp only [consumeDriver, countTrue] at ih ⊢
+          exact ih
+
+theorem foldPs_d0s0_active (ds : List Bool) (h : countTrue ds ≠ 0) :
+    foldPs .d0s0 (ds.map pairOf) = (.d1s0, (consumeDriver ds).map pairOf) := by
+  rw [foldPs_d0s0]
+  simp [h]
+
+theorem foldPs_d0s0_empty (ds : List Bool) (h : countTrue ds = 0) :
+    foldPs .d0s0 (ds.map pairOf) = (.d0s0, ds.map pairOf) := by
+  rw [foldPs_d0s0]
+  have hcd : consumeDriver ds = ds := by
+    induction ds with
+    | nil => rfl
+    | cons b bs ih =>
+        cases b with
+        | true => simp [countTrue] at h
+        | false =>
+            simp only [consumeDriver, countTrue] at h ⊢
+            simp [ih h]
+  rw [hcd]
+  simp [h]
+
+end PVNP
+namespace PVNP
+
+theorem foldPs_app (m : Smode) (a b : List (Bool × Bool)) :
+    foldPs m (a ++ b) =
+      ((foldPs (foldPs m a).1 b).1, (foldPs m a).2 ++ (foldPs (foldPs m a).1 b).2) := by
+  induction a generalizing m with
+  | nil => rfl
+  | cons p ps ih =>
+      simp only [List.cons_append, foldPs]
+      rw [ih (pairTrans m p).1]
+
+theorem foldPs_d1s0_sep : foldPs .d1s0 [sepPair] = (.halveK, [sepPair]) := by
+  simp [foldPs, pairTrans, sepPair]
+
+theorem foldPs_d0s0_sep : foldPs .d0s0 [sepPair] = (.fin0, [sepPair]) := by
+  simp [foldPs, pairTrans, sepPair]
+
+theorem foldPs_halve_true (vs : List Bool) :
+    foldPs .halveK (vs.map pairOf) =
+      ((if (halveAux true vs).1 then .halveK else .halveD),
+        (halveAux true vs).2.map pairOf) := by
+  simpa using foldPs_halve_gen vs true
+
+/-- One sweep on the status list: when at least one driver is still active, the
+sweep consumes the leftmost active driver and halves the value statuses. -/
+theorem foldPs_region_active (ds vs : List Bool) (h : countTrue ds ≠ 0) :
+    foldPs .d0s0 (ds.map pairOf ++ [sepPair] ++ vs.map pairOf) =
+      ((if (halveAux true vs).1 then .halveK else .halveD),
+        (consumeDriver ds).map pairOf ++ [sepPair] ++ (halveAux true vs).2.map pairOf) := by
+  rw [foldPs_app, foldPs_app, foldPs_d0s0_active ds h, foldPs_d1s0_sep]
+  dsimp only
+  rw [foldPs_halve_true vs]
+
+/-- If the sweep finishes in `halveK`, the value count was even and halves. -/
+theorem halveAux_count_even (vs : List Bool) (h : (halveAux true vs).1 = true) :
+    countTrue vs = 2 * countTrue (halveAux true vs).2 := by
+  have := halveAux_count_gen vs true
+  simpa [h] using this
+
+end PVNP
+namespace PVNP
+
+def finMode : Nat → Smode
+  | 0 => .fin0
+  | 1 => .fin1
+  | _ + 2 => .fin2
+
+theorem pairTrans_fin_true_true (n : Nat) :
+    pairTrans (finMode n) (true, true) = (finMode n, (true, true)) := by
+  cases n with
+  | zero => rfl
+  | succ k =>
+      cases k with
+      | zero => rfl
+      | succ j => rfl
+
+theorem pairTrans_fin_true_false (n : Nat) :
+    pairTrans (finMode n) (true, false) = (finMode (n + 1), (true, false)) := by
+  cases n with
+  | zero => rfl
+  | succ k =>
+      cases k with
+      | zero => rfl
+      | succ j => rfl
+
+theorem foldPs_fin_gen (vs : List Bool) :
+    ∀ (n : Nat),
+      foldPs (finMode n) (vs.map pairOf) =
+        (finMode (n + countTrue vs), vs.map pairOf) := by
+  induction vs with
+  | nil => intro n; simp [foldPs, countTrue, Nat.add_zero]
+  | cons b bs ih =>
+      intro n
+      cases b with
+      | false =>
+          rw [List.map_cons, show pairOf false = (true, true) from rfl]
+          simp only [foldPs, pairTrans_fin_true_true]
+          rw [ih n]
+          simp [countTrue, Nat.add_assoc]
+      | true =>
+          rw [List.map_cons, show pairOf true = (true, false) from rfl]
+          simp only [foldPs, pairTrans_fin_true_false]
+          rw [ih (n + 1)]
+          simp [countTrue]
+          congr 1
+          omega
+
+theorem foldPs_fin0 (vs : List Bool) :
+    foldPs .fin0 (vs.map pairOf) = (finMode (countTrue vs), vs.map pairOf) := by
+  have hf := foldPs_fin_gen vs 0
+  rwa [show (finMode 0) = (Smode.fin0) from rfl, Nat.zero_add] at hf
+
+/-- One sweep with no active driver enters the final counting mode; the statuses
+are unchanged. -/
+theorem foldPs_region_empty (ds vs : List Bool) (h : countTrue ds = 0) :
+    foldPs .d0s0 (ds.map pairOf ++ [sepPair] ++ vs.map pairOf) =
+      (finMode (countTrue vs), ds.map pairOf ++ [sepPair] ++ vs.map pairOf) := by
+  rw [foldPs_app, foldPs_app, foldPs_d0s0_empty ds h, foldPs_d0s0_sep]
+  dsimp only
+  rw [foldPs_fin0 vs]
+
+/-- The halting/terminal state selected by the final counting mode: `acc` exactly
+when a single value pair is left. -/
+theorem blankSt_finMode (c : Nat) :
+    blankSt (finMode c) = if c = 1 then LenSt.acc else LenSt.rej := by
+  cases c with
+  | zero => rfl
+  | succ k =>
+      cases k with
+      | zero => rfl
+      | succ j => rfl
+
+theorem accept_blankSt_finMode (c : Nat) :
+    lenOKM.accept (LenSt.fin (blankSt (finMode c))) = decide (c = 1) := by
+  rw [blankSt_finMode]
+  by_cases h : c = 1
+  · simp [h, lenOKM_accept_acc]
+  · simp [h, lenOKM_accept_rej]
+
+end PVNP
+namespace PVNP
+
+/-- `halveIter k vs` is the value status list after `k` halving sweeps. -/
+def halveIter : Nat → List Bool → List Bool
+  | 0, vs => vs
+  | k + 1, vs => halveIter k (halveAux true vs).2
+
+/-- If every one of the first `k` sweeps finishes in keep mode (so every value
+count is even), the count is divided by `2 ^ k`. -/
+theorem halveIter_count (k : Nat) (vs : List Bool)
+    (h : ∀ i, i < k → (halveAux true (halveIter i vs)).1 = true) :
+    countTrue vs = 2 ^ k * countTrue (halveIter k vs) := by
+  induction k generalizing vs with
+  | zero => simp [halveIter]
+  | succ k ih =>
+      have h0 : (halveAux true vs).1 = true := h 0 (Nat.succ_pos k)
+      have hc : countTrue vs = 2 * countTrue (halveAux true vs).2 :=
+        halveAux_count_even vs h0
+      have hk : countTrue (halveAux true vs).2 =
+          2 ^ k * countTrue (halveIter k (halveAux true vs).2) := by
+        apply ih
+        intro i hi
+        have := h (i + 1) (Nat.succ_lt_succ hi)
+        rwa [show halveIter (i + 1) vs = halveIter i (halveAux true vs).2 from rfl] at this
+      show countTrue vs = 2 ^ (k + 1) * countTrue (halveIter k (halveAux true vs).2)
+      rw [hc, hk, Nat.pow_succ,
+        ← Nat.mul_assoc 2 (2 ^ k) (countTrue (halveIter k (halveAux true vs).2)),
+        Nat.mul_comm 2 (2 ^ k)]
 
 end PVNP
