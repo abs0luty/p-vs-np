@@ -74,8 +74,10 @@ On that model:
 | P ⊆ Σ_k and P ⊆ Π_k | proved in Lean |
 | P = NP ⟹ Σ_k ⊆ P (collapse of the hierarchy) | proved at level 1; general `k` from `PairBridge` |
 | Cook–Levin reduction to SAT | proved over netlists, unconditional at the language level |
+| CNF family for an NP language has polynomial size | proved in Lean (`CNFPolySize`, unconditional) |
+| CNF map is a polynomial-time machine (`CNFMapPolyTime`) | **open**; serialiser + emitter proved on a test family (`cnfMapPolyTime_unitBitCNF`) |
 | P ⊆ P/poly in circuit form (`InP L → PPoly L`) | proved in Lean, unconditional |
-| verifier compute-circuit (`PolyTime2 → polynomial-size netlists`) | proved in Lean |
+| verifier compute-circuit (`PolyTime2 → polynomial-size netlists`) | proved in Lean, with explicit gate-list bound |
 | permanent ∈ VNP (characteristic 0 or > n) | proved in Lean |
 | tableau circuit: satisfiable ⇔ accepting run | proved in Lean |
 | tableau circuit gate count | proved: explicit `O(T³)` bound |
@@ -164,14 +166,17 @@ lean/
   PVNP/MCSPDAG.lean      MCSP over netlists, with MCSP → MCSPDAG and a refuted converse
   PVNP/MCSPLocal.lean    MCSP with local-consistency witnesses; InNP on a bounded-window checker
   PVNP/MCSPLocalMachine.lean two verified Machine 2 pieces and the exact remaining obligation
-  PVNP/CleanRun.lean      clean-run machines and unconditional && composition
+  PVNP/CleanRun.lean      clean-run machines (semantic blankness), && composition, and its non-vacuity witness
   PVNP/MCSPLocalClean.lean MCSP reassembly from clean-run engines
   PVNP/MCSPLenOK.lean     the lenOK machine: phases and one halving sweep
+  PVNP/RestOKParse.lean   restOK parse layer, two machines, and the exact local-check split
   PVNP/Avoid.lean        finite range avoidance, pigeonhole, and the JK/RW statements
   PVNP/CircuitDAG.lean   fanout netlists and a faithful P/poly, with PFormula ⊆ PPoly
   PVNP/KarpLiptonDAG.lean  Karp–Lipton over the faithful P/poly
   PVNP/PPTapeCircuit.lean the compute-circuit: P ⊆ P/poly in circuit form for Machine 1
-  PVNP/PPTwoTapeCircuit.lean the two-tape semantic backbone (circuit and size pending)
+  PVNP/PPTwoTapeCircuit.lean the two-tape compute-circuit, with an explicit polynomial gate bound
+  PVNP/CNFBound.lean     gate-list length and CNF size bounds; conditional Karp capstone
+  PVNP/CNFSerial.lean    prefix-free CNF serialisation and a verified emitter machine
   PVNP/KarpLipton.lean   P/poly, the KL reduction, the isolated verification step
   PVNP/Degeneracy.lean   the old model's collapse, machine-checked
   PVNP/Tableau.lean      the Cook–Levin tableau: equivalence proved, with an explicit O(T³) gate bound

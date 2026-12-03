@@ -888,3 +888,41 @@ serialising `Machine 1`) is still open:
 
 Footprints: `[propext]` for `emitEnv_gateCount`, `[propext, Quot.sound]` for the bounds,
 `[propext, Classical.choice, Quot.sound]` for the capstone. No `sorryAx`.
+
+
+## CNF serialisation and the emitter machine
+
+`PVNP/CNFSerial.lean` (588 lines) builds the machine side of the CNF map on a test family.
+
+**Encoding.** A prefix-free two-bit-tag layout, no Mathlib: formula `11 clause* 00`, clause
+`10 literal* 00`, literal `01 polarity (1^var 0)`. `encCNF` writes it and a total decoder
+`decCNF` (malformed input → `[]`) reads it, with the roundtrip
+
+```
+decCNF_encCNF : ∀ C, decCNF (encCNF C) = C
+```
+
+proved by strong induction on the remaining length (`parseLit_snd_length_lt` and friends).
+
+**The machine.** `emitMachine : Machine 1` (12 states, absorbing) streams the input and emits, per
+input bit, the 8-bit block of the unit clause `[[⟨0,b⟩]]`, serialising `unitBitCNF x`. `run_emit_aux`
+gives the exact run of `8·|rest| + 2` steps from the block loop, and
+
+```
+emitMachine_run : (run emitMachine (8|x|+4) (startCfg ...)).state = halt ∧
+                  Tape.content ... = encCNF (unitBitCNF x)
+```
+
+so `polyTimeWord_unitBitCNF` (deg 1, c = 10) and `cnfMapPolyTime_unitBitCNF : CNFMapPolyTime
+unitBitCNF`. The emitted word genuinely depends on `x`; this is a real serialiser, not a fixed
+netlist.
+
+**The general gap, named.** `EmitsWitnessLenCNF M cT degT B := PolyTimeWord (fun x => encCNF
+(witnessLenCNF M cT degT B x))`, and `cnfMapPolyTime_of_emits` shows that obligation is exactly
+sufficient for `CNFMapPolyTime (witnessLenCNF …)`. Three pieces are not built: a machine-level
+compiler emitting the gate list of `tapeNetlist2`, a counter enumerating `ℓ = 0 … B x` while the
+work tape is also the output, and the `orCNF` selector layer with the `pinInputs` block. The `unitBitCNF`
+family needs none of these, which is why it closes.
+
+Footprints: `[propext, Quot.sound]` for the roundtrip and run lemmas, `[propext]` for the
+conditional `cnfMapPolyTime_of_emits`. No `sorryAx`. Main build: 78 jobs.
