@@ -1407,3 +1407,31 @@ so budget → rewind is exact, with the counter supplied by `offsetEmit_run`.
 **One residual remains.** The single-machine control transplant / `CleanRun` sequencing of all phases
 (and preserving the offset run across decode, or a counter-augmented decode). `RestOKGateClean Mg` is
 still unclaimed; no `CleanRun` is faked. Main build: 108 jobs; no `sorryAx`.
+
+## The three-factor decomposition and the conditional assembly
+
+`PVNP/GateDecomp.lean` (134 lines) reduces the sequencing problem to three clean phases.
+
+G1/G2/G3 are defined on **arbitrary** `x, w` following `decInst → takeUnary → parseC`: G1 is the
+structural/parse factor (false on any failure), while G2 (`numGates ≤ s`) and G3 (`inputsLt n C`) are
+neutral `true` on earlier failure. Then, for every input including malformed codes,
+
+```
+gate_decomp       : ((G1 x w && G2 x w) && G3 x w) = restOKGateFn x w
+gate_decomp_token : the same conjunction = gateTokenFn x w
+```
+
+and the conditional assembly:
+
+```
+RestOKGateClean_of_three : CleanRun M1 G1 → CleanRun M2 G2 → CleanRun M3 G3 →
+  RestOKGateClean (seqM (seqM M1 M2) M3)
+```
+
+by `CleanRun.comp` twice plus the function identity. The `&&` composition is exactly the right shape
+because each phase is neutral on inputs an earlier phase rejects.
+
+**The residual is now only the three phase machines.** Each needs malformed-input rejection and an
+in-machine cleanup (heads to 0, work all-false) inside one `CleanRun`; the composition, the polynomial
+packaging, and the pure decomposition are proved. `RestOKGateClean Mg` remains unclaimed; no `CleanRun`
+is faked. Main build: 110 jobs; no `sorryAx`.
