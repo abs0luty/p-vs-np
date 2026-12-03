@@ -35,11 +35,13 @@ import PVNP.GateRewind
 import PVNP.GateOffset
 import PVNP.GateBudgetMarked
 import PVNP.GateDecomp
+import PVNP.GateBudgetPhase
 import PVNP.GateValidate
 import PVNP.GateG1
 import PVNP.GateG1Scan
 import PVNP.MCSPLocalClean
 import PVNP.CleanRun
+import PVNP.CleanRunWhen
 import PVNP.Avoid
 import PVNP.DPLL
 import PVNP.Williamson

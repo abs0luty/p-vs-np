@@ -167,6 +167,7 @@ lean/
   PVNP/MCSPLocal.lean    MCSP with local-consistency witnesses; InNP on a bounded-window checker
   PVNP/MCSPLocalMachine.lean two verified Machine 2 pieces and the exact remaining obligation
   PVNP/CleanRun.lean      clean-run machines (semantic blankness), && composition, and its non-vacuity witness
+  PVNP/CleanRunWhen.lean  guard-relative clean runs and the conditional composition
   PVNP/MCSPLocalClean.lean MCSP reassembly from clean-run engines
   PVNP/MCSPLenOK.lean     the lenOK machine: phases and one halving sweep
   PVNP/RestOKParse.lean   restOK parse layer, two machines, and the exact local-check split
@@ -184,6 +185,7 @@ lean/
   PVNP/GateOffset.lean    the absolute tape-0 offset emitter
   PVNP/GateBudgetMarked.lean  the marked-layout budget and the complete tape-0 rewind leg
   PVNP/GateDecomp.lean    the G1/G2/G3 decomposition and the three-phase assembly
+  PVNP/GateBudgetPhase.lean the G2 phase obligation and the conditional assembly
   PVNP/GateValidate.lean  the ValidTokens core and the named G1/G2/G3 phase targets
   PVNP/LocalGateMachine.lean doubling, a constructor-level gate evaluator, and the loop invariant
   PVNP/LocalMulMachine.lean  general fixed-numeral multiplier, increment, and unary append
