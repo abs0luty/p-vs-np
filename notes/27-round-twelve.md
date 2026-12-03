@@ -1356,3 +1356,25 @@ emission to be usable with the rewind.
 Single-control sequencing, final erasure, and `RestOKGateClean` remain unclaimed.
 
 Main build: 104 jobs; no `sorryAx`.
+
+## The absolute-offset emitter
+
+`PVNP/GateOffset.lean` (286 lines): `offsetEmitM : Machine 2` walks tape 0 from 0 through the n and s
+blocks and emits one `true` per traversed cell:
+
+```
+offsetEmit_run : after exactly n+s+2 steps, halted at the tt start,
+  work.left = replicate (n+s+2) true
+```
+
+Since `n+s+2 ≥ n + (s − min c s)`, that run is a valid rewind count for the post-budget tape 0
+(`rewindTo0M` saturates), so the budget's absolute-offset gap is closed at the run level.
+
+**The one remaining proof.** The budget's invariants are stated for `work.left = replicate (c−t) true`
+with no tail. Generalising them to the marked two-region layout
+`replicate (c−t) true ++ [false] ++ replicate (n+s+2) true` (the budget never reads past the marker,
+so the verdict is unchanged and the counter survives) is open. With that, the tape-0 handoff is exact:
+budget → counter intact → `rewindTo0M 0` → position 0.
+
+The pipeline handoff list is now written theorem by theorem (decode → scan → rewind → count → rewind →
+budget → rewind tape 0 → index). Main build: 106 jobs; no `sorryAx`; `RestOKGateClean` unclaimed.
