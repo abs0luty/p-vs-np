@@ -25,7 +25,7 @@ Contents
 * `InVP.add`, `InVP.mul`: `VP` is closed under pointwise sums and products.
 * `InVP.zero`, `InVP.one`, `InVP.proj`: small, constant-free examples.
 * `VP_subset_VNP`: `VP ⊆ VNP`, with the zero-witness padding.
-* `perm`, `permVerifier`, `permVerifier_in_VP`: the permanent as an exponential
+* `perm`, `permRowProduct`, `permRowProduct_in_VP`: the permanent as an exponential
   sum, and a polynomial-size verifier for the monomial indexed by a
   permutation.  The precise remaining gap for the literal `perm ∈ VNP`
   statement is recorded in the final section.
@@ -362,47 +362,57 @@ def witnessSum : (m : Nat) → ((Fin m → Bool) → R) → R
       witnessSum m (fun e => h (fun i => if hi : (i : Nat) < m then e ⟨i, hi⟩ else true)) +
       witnessSum m (fun e => h (fun i => if hi : (i : Nat) < m then e ⟨i, hi⟩ else false))
 
-/-- Combine an assignment `x` on the first `n` coordinates with a Boolean
-witness on coordinates `n, …, n+m-1`; coordinates beyond remain `x`.
+/-- Combine an assignment `x` on the first `N` coordinates with a Boolean
+witness on coordinates `N, …, N+m-1`; coordinates beyond remain `x`.
+
+`N` is the number of *input* variables read by the family at this size.  It must
+be supplied separately: a family such as the permanent of an `n × n` matrix has
+`n*n` input variables, not `n`, and the witness block must start after all of
+them.  (Forcing `N = n` would make the VNP sum independent of the input
+coordinates `n, …, n*n-1`, which the permanent is not.)
 
 The fallback to `x i` (rather than `0`) makes the zero-witness case
 definitionally an extension of `x`, which is what the `VP ⊆ VNP` proof needs. -/
-def combine (n : Nat) (x : Nat → R) {m : Nat} (e : Fin m → Bool) : Nat → R :=
+def combine (N : Nat) (x : Nat → R) {m : Nat} (e : Fin m → Bool) : Nat → R :=
   fun i =>
-    if _ : i < n then x i
-    else if hi : i - n < m then (if e ⟨i - n, hi⟩ then (1 : R) else 0)
+    if _ : i < N then x i
+    else if hi : i - N < m then (if e ⟨i - N, hi⟩ then (1 : R) else 0)
     else x i
 
-theorem combine_zero (n : Nat) (x : Nat → R) :
-    combine n x (m := 0) (fun i => Fin.elim0 i) = x := by
+theorem combine_zero (N : Nat) (x : Nat → R) :
+    combine N x (m := 0) (fun i => Fin.elim0 i) = x := by
   funext i
   simp [combine]
 
 /-- `f ∈ VNP`: `f` is an exponential sum of a `VP` verifier over polynomially
 many Boolean witnesses.
 
+`N n` is the number of input variables of `f n` (required to be polynomial),
 `r n` is the witness length, and the verifier `g ∈ VP` is a single polynomial
-family (not a different one for each witness), evaluated on the assignment
-that keeps `x` on the first `n` coordinates and puts the witness bits on
-`n, …, n + r n - 1`. -/
+family (not a different one for each witness), evaluated on the assignment that
+keeps `x` on the first `N n` coordinates and puts the witness bits on
+`N n, …, N n + r n - 1`. -/
 def InVNP (f : Fam R) : Prop :=
-  ∃ (r : Nat → Nat) (kr : Nat) (g : Fam R),
+  ∃ (N : Nat → Nat) (kN : Nat) (r : Nat → Nat) (kr : Nat) (g : Fam R),
+    (∀ n, N n ≤ (n + 2) ^ kN) ∧
     (∀ n, r n ≤ (n + 2) ^ kr) ∧
     InVP g ∧
-    ∀ n σ, f n σ = witnessSum (r n) (fun e => g n (combine n σ e))
+    ∀ n σ, f n σ = witnessSum (r n) (fun e => g n (combine (N n) σ e))
 
 /-- **`VP ⊆ VNP`.**  A family in `VP` is an exponential sum with zero
 witnesses: the sum has a single term, and `combine` with `m = 0` returns `x`
 exactly.  No padding or advice is needed in this direction. -/
 theorem VP_subset_VNP {f : Fam R} (hf : InVP f) : InVNP f := by
   obtain ⟨k, hk⟩ := hf
-  refine ⟨fun _ => 0, 0, f, ?_, ⟨k, hk⟩, ?_⟩
+  refine ⟨fun n => (n + 2) ^ k, k, fun _ => 0, 0, f, ?_, ?_, ⟨k, hk⟩, ?_⟩
+  · intro n
+    exact Nat.le_refl _
   · intro n
     show 0 ≤ (n + 2) ^ 0
     exact Nat.zero_le _
   · intro n σ
-    show f n σ = witnessSum 0 (fun e => f n (combine n σ e))
-    show f n σ = f n (combine n σ (fun i => Fin.elim0 i))
+    show f n σ = witnessSum 0 (fun e => f n (combine ((n + 2) ^ k) σ e))
+    show f n σ = f n (combine ((n + 2) ^ k) σ (fun i => Fin.elim0 i))
     rw [combine_zero]
 
 end PVNP
@@ -473,11 +483,49 @@ theorem natSum_eq_single : ∀ {k : Nat} {f : Nat → R} {a : Nat} {v : R},
           natSum_eq_single hak' hfa (fun j hj hja => hzero j (by omega) hja)
         rw [ih, hk, CommSemiring.add_zero]
 
+def natSumNat : (k : Nat) → (Nat → Nat) → Nat
+  | 0, _ => 0
+  | k + 1, f => natSumNat k f + f k
+
+theorem natSumNat_congr : ∀ {k : Nat} {f g : Nat → Nat},
+    (∀ j, j < k → f j = g j) → natSumNat k f = natSumNat k g
+  | 0, f, g, _ => rfl
+  | k + 1, f, g, h => by
+      show natSumNat k f + f k = natSumNat k g + g k
+      rw [natSumNat_congr (fun j hj => h j (by omega)), h k (by omega)]
+
+theorem natSumNat_zero (k : Nat) : natSumNat k (fun _ => 0) = 0 := by
+  induction k with
+  | zero => rfl
+  | succ k ih => simp [natSumNat, ih]
+
+theorem natSumNat_eq_single : ∀ {k : Nat} {f : Nat → Nat} {a v : Nat},
+    a < k → f a = v → (∀ j, j < k → j ≠ a → f j = 0) → natSumNat k f = v
+  | 0, f, a, v, ha, _, _ => (Nat.not_lt_zero a ha).elim
+  | Nat.succ k, f, a, v, ha, hfa, hzero => by
+      show natSumNat k f + f k = v
+      by_cases hak : a = k
+      · have hk0 : natSumNat k f = natSumNat k (fun _ => 0) :=
+          natSumNat_congr (k := k) (f := f) (g := fun _ => 0) (fun j hj => hzero j (Nat.lt_succ_of_lt hj) (by omega))
+        rw [hk0, natSumNat_zero k, ← hak, hfa, Nat.zero_add]
+      · have hak' : a < k := by omega
+        have hk : f k = 0 := hzero k (by omega) (by omega)
+        have ih : natSumNat k f = v :=
+          natSumNat_eq_single hak' hfa (fun j hj hja => hzero j (by omega) hja)
+        rw [ih, hk, Nat.add_zero]
+
+def countOnes {n : Nat} (row : Fin n → Bool) : Nat :=
+  natSumNat n (fun j => if h : j < n then (if row ⟨j, h⟩ then 1 else 0) else 0)
+
 /-! ## The permanent -/
 
-/-- `σ : Fin n → Fin n` is a permutation: injective and surjective. -/
+/-- A function `Fin n → Fin n` is a permutation when every column has exactly
+one preimage.  For finite sets this is equivalent to being injective and
+surjective; this formulation is the one the arithmetic verifier computes
+directly (it is a product of column-count indicators), so the permanent's
+summand and the verifier's column condition agree definitionally. -/
 def IsPerm {n : Nat} (σ : Fin n → Fin n) : Prop :=
-  (∀ i j : Fin n, σ i = σ j → i = j) ∧ (∀ j : Fin n, ∃ i : Fin n, σ i = j)
+  ∀ j : Fin n, countOnes (fun i => decide (σ i = j)) = 1
 
 instance isPermDecidable {n : Nat} (σ : Fin n → Fin n) : Decidable (IsPerm σ) := by
   unfold IsPerm
@@ -488,19 +536,26 @@ instance isPermDecidable {n : Nat} (σ : Fin n → Fin n) : Decidable (IsPerm σ
 def prodRows {n : Nat} (σ : Nat → R) (τ : Fin n → Fin n) : R :=
   finProd (fun i : Fin n => σ (i.val * n + (τ i).val))
 
-/-- Extend `f : Fin n → Fin n` by sending the new last coordinate to `j`. -/
-def extendFun {n : Nat} (f : Fin n → Fin n) (j : Fin (n + 1)) :
-    Fin (n + 1) → Fin (n + 1) :=
-  fun i =>
-    if h : (i : Nat) < n then
-      ⟨(f ⟨i, h⟩).val, Nat.lt_succ_of_lt (f ⟨i, h⟩).isLt⟩
-    else j
+/-- Extend `f : Fin r → Fin n` by sending the new last coordinate to `j`. -/
+def extendFunN {n r : Nat} (f : Fin r → Fin n) (j : Fin n) : Fin (r + 1) → Fin n :=
+  fun i => if h : (i : Nat) < r then f ⟨i, h⟩ else j
 
-/-- Sum over all functions `Fin n → Fin n`, by recursion on `n`. -/
-def sumFunctions : (n : Nat) → ((Fin n → Fin n) → R) → R
+/-- Sum over all functions `Fin r → Fin n`, by recursion on `r`.
+
+The recursion is on the number of *rows* while the number of columns `n` is
+fixed.  This is important: enumerating functions `Fin n → Fin n` by recursing on
+`n` and restricting earlier coordinates to `Fin (n-1)` would miss functions
+whose early values use the last column.  (The previous version of this file did
+exactly that, so `perm` was not the permanent; see the note at the end of the
+file.) -/
+def sumFunRect (n : Nat) : (r : Nat) → ((Fin r → Fin n) → R) → R
   | 0, h => h (fun i => Fin.elim0 i)
-  | n + 1, h =>
-      finSum (fun j : Fin (n + 1) => sumFunctions n (fun f => h (extendFun f j)))
+  | r + 1, h =>
+      sumFunRect n r (fun f => finSum (fun j : Fin n => h (extendFunN f j)))
+
+/-- Sum over all functions `Fin n → Fin n`. -/
+def sumFunctions (n : Nat) (h : (Fin n → Fin n) → R) : R :=
+  sumFunRect n n h
 
 /-- The permanent family, as the sum over all functions of the product over
 rows, supported on permutations:
@@ -515,10 +570,14 @@ def perm (n : Nat) (σ : Nat → R) : R :=
 /-- The permanent at size `0` is `1`. -/
 theorem perm_zero (σ : Nat → R) : perm 0 σ = 1 := by
   have hempty : IsPerm (fun i : Fin 0 => Fin.elim0 i) := by
-    constructor
-    · intro i; exact Fin.elim0 i
-    · intro j; exact Fin.elim0 j
-  simp [perm, sumFunctions, hempty, prodRows, finProd, natProd]
+    intro j
+    exact Fin.elim0 j
+  unfold perm sumFunctions
+  rw [show sumFunRect 0 0 (fun τ => if IsPerm τ then prodRows σ τ else 0)
+        = (if IsPerm (fun i : Fin 0 => Fin.elim0 i)
+            then prodRows σ (fun i : Fin 0 => Fin.elim0 i) else 0) from rfl]
+  rw [if_pos hempty]
+  simp [prodRows, finProd, natProd]
 
 /-! ## A polynomial-size verifier for the permanent's monomials
 
@@ -534,7 +593,7 @@ permutation-matrix indicator (see the final section). -/
 
 /-- The verifier polynomial for the permanent, in the coordinates described
 above. -/
-def permVerifier (n : Nat) (σ : Nat → R) : R :=
+def permRowProduct (n : Nat) (σ : Nat → R) : R :=
   natProd n (fun i => natSum n (fun j => σ (n * n + i * n + j) * σ (i * n + j)))
 
 /-- Sum of the circuits `f 0, …, f (k-1)`. -/
@@ -553,7 +612,7 @@ def rowCircuit (n i : Nat) : ArithCircuit R :=
                                         (ArithCircuit.var (i * n + j)))
 
 /-- The verifier circuit: the product over rows of `rowCircuit`. -/
-def permVerifierCircuit (n : Nat) : ArithCircuit R :=
+def permRowProductCircuit (n : Nat) : ArithCircuit R :=
   prodRange n (fun i => rowCircuit n i)
 
 /-- Evaluation of a sum of circuits. -/
@@ -708,9 +767,9 @@ theorem two_mul_le_pow_twelve (n : Nat) : 2 * n ≤ (n + 2) ^ 12 := by
     Nat.pow_le_pow_right (by omega) (by omega)
   exact Nat.le_trans h1 h2
 
-theorem size_permVerifierCircuit_le (n : Nat) :
-    (permVerifierCircuit (R := R) n).size ≤ (n + 2) ^ 12 := by
-  unfold permVerifierCircuit
+theorem size_permRowProductCircuit_le (n : Nat) :
+    (permRowProductCircuit (R := R) n).size ≤ (n + 2) ^ 12 := by
+  unfold permRowProductCircuit
   have h := size_prodRange_le (R := R) n (fun i => rowCircuit n i) (4 * (n + 1))
     (fun i _ => size_rowCircuit_le n i)
   have hm : 1 ≤ n + 1 := by omega
@@ -735,16 +794,16 @@ theorem size_permVerifierCircuit_le (n : Nat) :
     exact hm'
   exact Nat.le_trans h (Nat.le_trans hbound hpow)
 
-theorem degree_permVerifierCircuit_le (n : Nat) :
-    (permVerifierCircuit (R := R) n).formalDegree ≤ (n + 2) ^ 12 := by
-  unfold permVerifierCircuit
+theorem degree_permRowProductCircuit_le (n : Nat) :
+    (permRowProductCircuit (R := R) n).formalDegree ≤ (n + 2) ^ 12 := by
+  unfold permRowProductCircuit
   have h := degree_prodRange_le (R := R) n (fun i => rowCircuit n i) 2
     (fun i _ => degree_rowCircuit_le n i)
   exact Nat.le_trans h (two_mul_le_pow_twelve n)
 
-theorem varsBelow_permVerifierCircuit (n : Nat) :
-    (permVerifierCircuit (R := R) n).VarsBelow ((n + 2) ^ 12) := by
-  unfold permVerifierCircuit
+theorem varsBelow_permRowProductCircuit (n : Nat) :
+    (permRowProductCircuit (R := R) n).VarsBelow ((n + 2) ^ 12) := by
+  unfold permRowProductCircuit
   apply varsBelow_prodRange (R := R)
   intro i hi
   exact varsBelow_rowCircuit n i ((n + 2) ^ 12) hi (two_sq_le_pow_twelve n)
@@ -756,9 +815,9 @@ theorem eval_rowCircuit (n i : Nat) (σ : Nat → R) :
   rw [eval_sumRange]
   simp only [ArithCircuit.eval]
 
-theorem eval_permVerifierCircuit (n : Nat) (σ : Nat → R) :
-    (permVerifierCircuit (R := R) n).eval σ = permVerifier n σ := by
-  unfold permVerifierCircuit permVerifier
+theorem eval_permRowProductCircuit (n : Nat) (σ : Nat → R) :
+    (permRowProductCircuit (R := R) n).eval σ = permRowProduct n σ := by
+  unfold permRowProductCircuit permRowProduct
   rw [eval_prodRange]
   have h : (fun i => (rowCircuit n i).eval σ) =
       (fun i => natSum n (fun j => σ (n * n + i * n + j) * σ (i * n + j))) :=
@@ -766,19 +825,19 @@ theorem eval_permVerifierCircuit (n : Nat) (σ : Nat → R) :
   rw [h]
 
 /-- The verifier circuit family computes the product-over-rows polynomial. -/
-theorem permVerifier_computes (n : Nat) :
-    Computes (permVerifierCircuit (R := R) n) (permVerifier n) :=
-  fun σ => eval_permVerifierCircuit n σ
+theorem permRowProduct_computes (n : Nat) :
+    Computes (permRowProductCircuit (R := R) n) (permRowProduct n) :=
+  fun σ => eval_permRowProductCircuit n σ
 
 /-- **The product-over-rows verifier is in `VP`.**  It has size at most
 `(n+2)^12`, formal degree at most `(n+2)^12`, and reads only variables below
 `(n+2)^12` (in particular below the `2 * n * n` coordinates used by the `x` and
 `y` blocks). -/
-theorem permVerifier_in_VP : InVP (permVerifier (R := R)) := by
-  refine ⟨12, fun n => ⟨permVerifierCircuit (R := R) n, permVerifier_computes n, ?_, ?_, ?_⟩⟩
-  · exact varsBelow_permVerifierCircuit n
-  · exact size_permVerifierCircuit_le n
-  · exact degree_permVerifierCircuit_le n
+theorem permRowProduct_in_VP : InVP (permRowProduct (R := R)) := by
+  refine ⟨12, fun n => ⟨permRowProductCircuit (R := R) n, permRowProduct_computes n, ?_, ?_, ?_⟩⟩
+  · exact varsBelow_permRowProductCircuit n
+  · exact size_permRowProductCircuit_le n
+  · exact degree_permRowProductCircuit_le n
 
 /-! ## The permanent: what is proved, and the precise remaining gap
 
@@ -786,9 +845,9 @@ What is proved above:
 
 * `perm` is the sum over all functions `τ : Fin n → Fin n` of the monomial
   `∏ i, x_{i,τ(i)}`, supported on the permutations (`IsPerm`).
-* `permVerifier` is the product-over-rows polynomial
+* `permRowProduct` is the product-over-rows polynomial
   `∏ i, ∑ j, y_{i,j} * x_{i,j}` in the `x`- and Boolean-witness coordinates.
-* `permVerifier_in_VP` shows that this verifier is in `VP` (size and degree
+* `permRowProduct_in_VP` shows that this verifier is in `VP` (size and degree
   bounds, polynomially many variables).
 
 What is *not* proved, and why it is genuinely extra work rather than a missing
@@ -797,7 +856,7 @@ placeholder:
 `InVNP` requires a *single* polynomial-size circuit `g` whose Boolean sums give
 `perm`.  The natural choice is
 
-  `g(x, y) = permIndicator(y) * permVerifier(x, y)`,
+  `g(x, y) = permIndicator(y) * permRowProduct(x, y)`,
 
 where `permIndicator(y)` is `1` when `y` is the permutation matrix of some `τ`
 and `0` otherwise.  Over an arbitrary field this indicator is a polynomial in

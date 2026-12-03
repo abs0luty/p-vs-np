@@ -676,3 +676,46 @@ Footprints: `init_run` is `[propext]`; the phase and sweep lemmas `[propext, Quo
 after `n` rounds equal to `u / 2^n`, rejecting on an odd value; (3) the final packaging into
 `LenOKPolyTime2 := PolyTime2 (fun x _ => lenOK x)` with horizon `phaseTotal + O((n+u+2)²)`, bounded by
 `100*(|x|+|w|+1)²`.
+
+## perm ∈ VNP: two premise bugs, and the summation identity
+
+`PVNP/PermVNP.lean` (1169 lines) and a revision of `PVNP/ArithCircuit.lean` (881 lines). The agent
+found two genuine bugs in the premise, either of which made the target statement false.
+
+**Bug 1 — the family was not the permanent.** `sumFunctions` did not enumerate all functions
+`Fin n → Fin n`. Its `extendFun` mapped the first `n` coordinates into `Fin n` while recursing on
+`n`, so it produced only functions with `τ(0) = 0`; for `n = 2` it enumerated 2 of the 4 functions,
+and `perm 2` missed the term `x₀₁x₁₀`. It is replaced by `sumFunRect` / `sumFunctions`, and `perm`
+is now the true permanent.
+
+**Bug 2 — the VNP coordinate convention.** `InVNP`'s `combine` hard-coded the input block as the
+first `n` coordinates. With `perm`'s `n*n` variables, the VNP sum would then be independent of input
+coordinates `n, …, n*n−1`, while the permanent is not, so `perm ∈ VNP` was provably false under that
+definition. `InVNP` now carries an input-variable count `N n` and `combine` takes it;
+`VP_subset_VNP` was updated accordingly. A `Field` class (extending the project's `CommSemiring` with
+`neg`, `sub`, `inv`) and `nCast` were added.
+
+**Proved.** `permVerifier_combine`; `permPhi_matOfFun` (on a one-hot matrix, `permPhi` equals
+`if IsPerm f then prodRows σ f else 0`); and the main identity
+
+```
+witnessSum_permVerifier :
+  witnessSum (n*n) (fun e => permVerifier n (combine (n*n) σ e)) = perm n σ
+```
+
+under `hchar : ∀ k, 2 ≤ k → k ≤ n → nCast k ≠ 0`. The supporting row-by-row Boolean summation core
+(`witnessSum_split`, `witnessSum_rowDeltas`, `decode_join`, …) is also proved. `indicatorCircuit` is
+defined, and `eval_indicatorCircuit` proves `(indicatorCircuit n).eval σ = permIndicator n σ`.
+
+**Remaining.** The polynomial size/degree/variable bound for `indicatorCircuit`, i.e.
+`permIndicator_in_VP`. Then `permVerifier_in_VP` follows by `InVP.mul`, and `perm_in_VNP` packages
+with `N n = r n = n*n`. The bound arithmetic over the large circuit terms timed out and was reverted
+to keep the build green.
+
+**Characteristic condition.** `hchar` holds exactly when the characteristic is 0 or greater than `n`;
+a uniform `InVNP` statement over one field needs characteristic 0. Over `F₂` with `n ≥ 3` it genuinely
+fails: `2 = 0`, so `(n−1)! = 2! = 0`, and `delta` cannot separate row sums `1` and `3`, which are the
+same element.
+
+This is another self-correction of the first order: the earlier definitions were not merely
+incomplete, they made the target statement false.

@@ -155,6 +155,7 @@ lean/
   PVNP/PH.lean           Σ/Π hierarchy and the P = NP collapse
   PVNP/CookLevin.lean    Cook–Levin fragment over the Tseitin encoding
   PVNP/ArithCircuit.lean arithmetic circuits, VP/VNP, closure, and the permanent verifier
+  PVNP/PermVNP.lean      the permanent summation identity over characteristic zero
   PVNP/CookLevinNet.lean Cook–Levin over netlists: joint reduction and MachineToCircuitNet
   PVNP/CookLevinLang.lean Cook–Levin at the language level: InNP L → ∃ cnf, L x ↔ SAT (cnf x)
   PVNP/Resolution.lean   resolution refutations, soundness, completeness, PHP_2, DPLL extraction
