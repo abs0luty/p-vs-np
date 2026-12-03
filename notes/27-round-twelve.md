@@ -1298,3 +1298,25 @@ All three checks now have separate machine proofs: the arity scan (`TagScanVerdi
 composition with clean handoffs, and the comparison of the emitted gate count against `s`.
 
 Main build: 100 jobs; no `sorryAx`.
+
+## The budget comparator
+
+`PVNP/GateBudget.lean` (496 lines): `cmpBudgetM : Machine 2` compares the count pass's emitted run
+against the unary `s` block on tape 0, locked against the s-terminator.
+
+```
+cmpBudgetM_verdict : after 2 * min c s + 4 steps,
+  accept = decide (c ≤ s), tape 0 head at n + (s − min c s), tape 1 untouched
+cmpBudgetM_verdict_countGate : the instance form, accept = decide (countGate ts ≤ s)
+```
+
+The three branch lemmas state the exact work taper after the final phase (`budget_finish_lt/eq/gt`),
+including the head cell, which is `false` in every branch.
+
+**The composition picture, stated exactly.** `instDecode_run` → arity scan needs no rewind; the count
+pass depends only on tape 1 and the work tape, so the tape-0 budget staging survives it. Open: a
+self-timed rewind of tape 1 to 0 between passes, a rewind of tape 0 from `n + (s − min)` after the
+budget compare, and the single-control sequencing with the verdict bits combined. `GateEngineResidual
+Mg` records a deliberately weak target and is not proved; no `CleanRun` is faked.
+
+Main build: 102 jobs; no `sorryAx`.
