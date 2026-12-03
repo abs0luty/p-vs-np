@@ -341,8 +341,69 @@ theorem lenM_then_rewind (j : Fin 2) (data : BinStr) (cfg : Config 2 (lenM j))
       = List.replicate data.length true := hl.2.2.2.2.1
   exact rewindTo0M_pos_zero j data data.length data.length _ rfl hin2 hw2 (Nat.le_refl _)
 
+/-! ## Route A: counter-augmented scan + rewind on tape 1 -/
+
+/-- The counter-augmented scan pass on tape 1: `lenM 1` emits one `true` per
+consumed tape-1 bit, so at the end the emitted counter is exactly
+`replicate (encToks rest).length true`; the handoff to `rewindTo0M 1` consumes
+that counter and returns tape 1 to `0`. -/
+theorem counter_scan_rewind (rest : List UCTok) (cfg : Config 2 (lenM 1))
+    (hs : cfg.state = 0) (hin : cfg.inputs 1 = ⟨encToks rest, 0⟩)
+    (hwl : cfg.work.left = []) (hwc : cfg.work.cell = false) (hwr : cfg.work.right = []) :
+    (run (lenM 1) ((encToks rest).length + 1) cfg).work.left
+        = List.replicate (encToks rest).length true ∧
+    ((run (rewindTo0M 1) (2 * (encToks rest).length + 2)
+        ({ state := (0 : Fin 3),
+           inputs := (run (lenM 1) ((encToks rest).length + 1) cfg).inputs,
+           work := (run (lenM 1) ((encToks rest).length + 1) cfg).work }
+          : Config 2 (rewindTo0M 1))).inputs 1).pos = 0 := by
+  refine ⟨(lenM_run 1 (encToks rest) cfg hs hin hwl hwc hwr).2.2.2.2.1, ?_⟩
+  exact lenM_then_rewind 1 (encToks rest) cfg hs hin hwl hwc hwr
+
+/-! ## Budget tape-0 offset -/
+
+/-- The number of tape-0 left moves during the budget compare is `2 + min c s`;
+with the start `n+s+2`, the final offset `n + (s − min)` is recoverable. -/
+theorem budget_offset_arith (n s c : Nat) :
+    n + s + 2 - (n + (s - Nat.min c s)) = 2 + Nat.min c s := by
+  have h1 : Nat.min c s ≤ s := Nat.min_le_right _ _
+  omega
+
+theorem budget_offset_arith2 (n s c : Nat) :
+    n + s + 2 - (2 + Nat.min c s) = n + (s - Nat.min c s) := by
+  have h1 : Nat.min c s ≤ s := Nat.min_le_right _ _
+  omega
+
+/-- If a unary run of length `n + (s − min)` is supplied on the work tape, then
+`rewindTo0M 0` on the budget's final tape 0 returns its head to `0`.  Producing
+that run from the budget's own state is the remaining link. -/
+theorem budget_rewind_zero (n s c : Nat) (tt : BinStr) (cfg : Config 2 cmpBudgetM)
+    (hc : cfg.state = 0)
+    (h0 : cfg.inputs 0 = ⟨encNat n ++ encNat s ++ tt, n + s + 2⟩)
+    (hw : cfg.work.left = List.replicate c true)
+    (cnt : BinStr) (hcnt : cnt = List.replicate (n + (s - Nat.min c s)) true) :
+    ((run (rewindTo0M 0) (2 * (n + (s - Nat.min c s)) + 2)
+        ({ state := (0 : Fin 3),
+           inputs := (run cmpBudgetM (2 * Nat.min c s + 4) cfg).inputs,
+           work := { left := cnt, cell := false, right := [] } }
+          : Config 2 (rewindTo0M 0))).inputs 0).pos = 0 := by
+  have hv := cmpBudgetM_verdict n s c tt cfg hc h0 hw
+  have hp := hv.2.2.1
+  have hd := hv.2.2.2.1
+  have hin0 : (run cmpBudgetM (2 * Nat.min c s + 4) cfg).inputs 0
+      = ⟨encNat n ++ encNat s ++ tt, n + (s - Nat.min c s)⟩ := by
+    cases hx : (run cmpBudgetM (2 * Nat.min c s + 4) cfg).inputs 0 with
+    | mk d p => simp_all
+  exact rewindTo0M_pos_zero 0 (encNat n ++ encNat s ++ tt)
+    (n + (s - Nat.min c s)) (n + (s - Nat.min c s)) _ rfl hin0
+    (by rw [hcnt]) (Nat.le_refl _)
+
 /-! ### Axiom footprints -/
 
+#print axioms counter_scan_rewind
+#print axioms budget_offset_arith
+#print axioms budget_offset_arith2
+#print axioms budget_rewind_zero
 #print axioms lenM_absorbing
 #print axioms lenM_run
 #print axioms rewindTo0M_absorbing

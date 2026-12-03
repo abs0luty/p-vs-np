@@ -1323,7 +1323,7 @@ Main build: 102 jobs; no `sorryAx`.
 
 ## The measure and rewind primitives
 
-`PVNP/GateRewind.lean` (353 lines).
+`PVNP/GateRewind.lean` (414 lines).
 
 `lenM j : Machine 2` scans input `j` from position 0 and emits one `true` per symbol:
 
@@ -1345,6 +1345,14 @@ leaves tape 0 at `n + (s − min)` and does not leave a matching unary count, so
 `lenM`-style count of the head offset) is needed before `rewindTo0M 0`; replaying a pass over an
 already-advanced tape also cannot be measured by `lenM`, which assumes position 0. The verdict bits
 survive rewinds because each check branches to a halt/reject on failure, making the accumulated value
-the conjunction. Single-control sequencing, final erasure, and `RestOKGateClean` remain unclaimed.
+the conjunction. **Counter addendum.** `counter_scan_rewind` packages `lenM 1` as the representative counter pass: on
+`encToks rest` it emits exactly `|encToks rest|` trues, and handing that run to `rewindTo0M 1` lands
+the head at `0`. `budget_offset_arith`/`budget_offset_arith2` record that the budget's left moves are
+`2 + min c s` and recover the final offset `n + (s − min)` from the start; `budget_rewind_zero` is
+conditional on a unary run of the *absolute* offset, which no machine yet emits. The budget therefore
+still needs a counter-augmented variant (item open), and the other passes need the same one-true-per-bit
+emission to be usable with the rewind.
+
+Single-control sequencing, final erasure, and `RestOKGateClean` remain unclaimed.
 
 Main build: 104 jobs; no `sorryAx`.
