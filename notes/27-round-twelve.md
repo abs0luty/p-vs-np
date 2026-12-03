@@ -1235,3 +1235,29 @@ with `countLen_eq_encToks` identifying the step count with the token-region leng
 
 **Remaining.** `allInpOK` (the `inp` cycle consumes but does not check the index); comparing the
 emitted count to `s`; the clean-run composition. Main build: 96 jobs; no `sorryAx`.
+
+## The `allInpOK` core: rewind and lockstep comparison
+
+`PVNP/GateInp.lean` (282 lines).
+
+**Saturating left rewind.** `rewindInM k = counterMachine k Dir.N (fun j => if j = 0 then Dir.L else Dir.N)`
+moves input 0 left `k` steps with position `pos - k` (Nat subtraction, i.e. saturating at 0), input 1
+fixed, halting at `k`; `rewindInM_to_zero` resets a head whose position is `≤ k`.
+
+**Lockstep comparator.** `cmpLockM` advances tape 0 (the unary `n` block at position 0) and tape 1
+(the unary index of an `inp` token) together while both read `true`:
+
+```
+cmpLockM_verdict : after min i n + 1 steps,
+  state = accept iff i < n, tape 0 head at min i n,
+  tape 1 head past the index terminator on acceptance
+```
+
+and `cmpLockM_verdict_tokInpOK` identifies the accept bit with `tokInpOK n (inp i)` — exactly the
+predicate `allInpOK` uses. The reset after each comparison is `rewindInM k` with budget `k ≥ n`; it is
+a separate proved machine, not yet embedded.
+
+**Remaining.** A single comparator machine with the reset folded in; the pass over `encToks ts`
+interleaving the tag reader with the comparator and its reset, with a list iteration giving accept iff
+`allInpOK n ts` (static budget `k = |instance| + 1` suffices since `min i n ≤ n ≤ |x|`); then the
+accumulation, count comparison, and clean-run composition. Main build: 98 jobs; no `sorryAx`.
