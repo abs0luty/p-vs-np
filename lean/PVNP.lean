@@ -22,6 +22,7 @@ import PVNP.LocalCheckMachine
 import PVNP.LocalGateMachine
 import PVNP.LocalMulMachine
 import PVNP.MulVariable
+import PVNP.PowMachine
 import PVNP.GateMachine
 import PVNP.GateParse
 import PVNP.GateScan
