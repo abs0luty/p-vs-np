@@ -1112,3 +1112,36 @@ append gives `a·M + j`. The nested local-check loops and `RestOKLocalClean` rea
 from the baseline gap list.
 
 Main build: 88 jobs; footprints `[propext]` / `[propext, Quot.sound]`, no `sorryAx`.
+
+## The token-scan skeleton: one bit per slot
+
+`PVNP/GateScan.lean` (795 lines) resolves the arity-encoding blocker and builds the scan machine's
+core.
+
+**One bit per slot suffices.** `runToks`' stack only ever holds `1` and `2` (`pushArity` pushes
+those; `consume` maps `2 ↦ 1` or pops a `1`), so `1 ↦ false`, `2 ↦ true` is a faithful encoding:
+`consume_bits`, `pushArity_bits`, `StackOk_consume`, `StackOk_pushArity`, `runToks_stackOk`,
+`sum_stepTok`. The slot count is exactly the nonnegative counter `runPend` (`p ↦ p − 1 + arity`,
+`none` at `p = 0`), and
+
+```
+runToks_eq_runPend : runToks ts s = runPend ts (sumStack s)
+runPend_one_iff   : runPend ts 1 = some 0 ↔ runToks ts [1] = some []
+```
+
+**The scan machine.** `scanM : Machine 2` (15 states) reads one staged token per cell (tape 0: arity
+nonzero, tape 1: arity two) and drives the slot counter. Exact phases: `scanM_start_one`
+(initialise to one slot), `scanM_token` (read / decrement / check / increment, returning to the read
+state with counter `p − 1 + tokArityB b0 b1` in `3/4/5` steps), `scanM_underflow` (arity-zero
+underflow rejects in three steps), `scanM_end` (accepts iff the counter is zero).
+
+**The remaining iteration, named.** `ScanMachineVerdict : Prop` states that accept after
+`Σ tokStepsB + 1 + 3` steps equals `decide (runPend ts 1 = some 0)`; its proof is the list induction on
+`scanM_token` with the alignment lemmas `arityNZ_getElem?` / `arityTwo_getElem?`.
+
+**Honest deviation.** Tokens are staged on the input tapes, not a work-tape region: a single work head
+cannot read a token region while the stack grows toward it. Recorded in the file. The full engine
+(`GateTokenScanEngine`) still needs the decoder, the block staging, and the `countGate`/`allInpOK`
+folds.
+
+Main build: 90 jobs; footprints `[propext]` / `[propext, Quot.sound]`, no `sorryAx`.
