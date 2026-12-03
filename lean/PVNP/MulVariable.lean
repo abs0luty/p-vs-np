@@ -29,6 +29,7 @@ No time bound is claimed (none is needed for the existence statement).  There is
 no `sorry`, no `axiom`, no `native_decide`.
 -/
 import PVNP.LocalMulMachine
+import PVNP.CookLevinLang
 
 namespace PVNP
 
@@ -517,6 +518,45 @@ theorem mulVM_halt_and_len (a m : Nat) :
       List.length_singleton]
     omega
 
+private theorem rep_true_snoc (s : Nat) :
+    List.replicate s true ++ [true, false]
+      = true :: (List.replicate s true ++ [false]) := by
+  induction s with
+  | zero => rfl
+  | succ s ih =>
+      rw [List.replicate_succ]
+      simp only [List.cons_append]
+      rw [ih]
+
+/-- **The halted work tape is the product in unary.**  `work.left` also counts the sentinel
+`false`, so the semantic statement is about the tape content: a sentinel, then `a * m` trues,
+then the sentinel on the east side. -/
+theorem mulVM_halt_content (a m : Nat) :
+    Tape.content (run mulVM (T m a + 1)
+      (startCfg mulVM (tpair (List.replicate a true) (List.replicate m true)))).work
+      = [false] ++ List.replicate (a * m) true ++ [false] := by
+  have hloop := loop_run a m a (Nat.le_refl a)
+  have hrun : run mulVM (T m a + 1)
+        (startCfg mulVM (tpair (List.replicate a true) (List.replicate m true)))
+      = stepCfg mulVM (Bnd a m a (a * m) 0) := by
+    rw [run_add mulVM (T m a) 1, hloop]
+    rfl
+  rw [hrun]
+  unfold Bnd C
+  simp only [stepCfg, mulVM, mulVStep, mvOUT, mvHALT, Fin.val_mk, InTape.read,
+    List.getElem?_replicate, Nat.lt_irrefl, if_true, if_false, Tape.write, Tape.move,
+    Tape.moveL, InTape.move, Tape.content]
+  cases h : a * m with
+  | zero => simp
+  | succ s =>
+      rw [show (List.replicate (s + 1) true ++ [false]).tail
+            = List.replicate s true ++ [false] from by
+          rw [List.replicate_succ, List.cons_append, List.tail_cons]]
+      rw [show (List.replicate (s + 1) true ++ [false]).headD false = true from by
+          rw [List.replicate_succ, List.cons_append]; rfl]
+      simp [List.reverse_append, rep_true_snoc, List.append_assoc]
+      rw [List.replicate_succ, List.cons_append]
+
 /-- **The variable unary product exists.**  An explicit `Machine 2` computes
 `a * m` in unary on its work tape and halts. -/
 theorem UnaryMulVariableExists_proof : UnaryMulVariableExists := by
@@ -527,6 +567,7 @@ theorem UnaryMulVariableExists_proof : UnaryMulVariableExists := by
 /-! ### Axiom footprints -/
 
 #print axioms mulVM_halt_and_len
+#print axioms mulVM_halt_content
 #print axioms UnaryMulVariableExists_proof
 #print axioms emit_total
 #print axioms west_run

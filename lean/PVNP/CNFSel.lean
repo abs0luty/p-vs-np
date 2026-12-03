@@ -60,6 +60,10 @@ def selSt (n : Nat) (h : n < 18) : Fin 18 := ⟨n, h⟩
 16  pending-copy, pending=`false`: write it; read next    -> 15/16, or 17 on `none`
 17  halt
 ```
+
+The `none` arms at states 2, 11, and 14 also lead to 17 (halt). They are unreachable on the
+canonical inputs `selIn p v cl` and `encLit y ++ encClause c`, and no step lemmas are proved for
+them; the chart lists only the reachable canonical transitions.
 -/
 @[reducible] def selClauseM : Machine 1 where
   Q := 18

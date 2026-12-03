@@ -320,8 +320,9 @@ theorem RawParse_replay : ∀ {F : Nat} {bs : BinStr} {C : Circuit} {r : BinStr}
       have hb : depthOf b ≤ f' := by simp only [depthOf] at hF; omega
       exact RawParse.or f' a b r1 r2 rs (iha f' ha) (ihb f' hb)
 
-/-- **"Fuel at least the block length is enough".**  If some fuel parses `bs`,
-then fuel `bs.length + 1` parses it. -/
+/-- **Fuel `|bs| + 1` is enough.**  If some fuel parses `bs`, then fuel `bs.length + 1`
+parses it.  (`RawParse_depth_le_length` would give `|bs|`, but the extra unit is the form used
+downstream.) -/
 theorem parseC_large (F : Nat) (bs : BinStr)
     (h : (parseC F bs).isSome) : (parseC (bs.length + 1) bs).isSome = true := by
   cases hp : parseC F bs with
