@@ -33,6 +33,7 @@ import PVNP.GateRewind
 import PVNP.GateOffset
 import PVNP.GateBudgetMarked
 import PVNP.GateDecomp
+import PVNP.GateValidate
 import PVNP.MCSPLocalClean
 import PVNP.CleanRun
 import PVNP.Avoid

@@ -1435,3 +1435,24 @@ because each phase is neutral on inputs an earlier phase rejects.
 in-machine cleanup (heads to 0, work all-false) inside one `CleanRun`; the composition, the polynomial
 packaging, and the pure decomposition are proved. `RestOKGateClean Mg` remains unclaimed; no `CleanRun`
 is faked. Main build: 110 jobs; no `sorryAx`.
+
+## The G1 core and the named phase targets
+
+`PVNP/GateValidate.lean` (83 lines) is a specification round, not a machine round. It proves the
+arity side of validation:
+
+```
+ValidTokens toks := decide (runToks toks [1] = some [])
+valid_encTokList : ValidTokens (encTokList C) = true
+valid_nil        : ValidTokens [] = false
+```
+
+and re-states the assembly as `RestOKGateClean_of_targets`. The unproved obligations are named as
+`Prop`s — `G1ValidatorTarget` (accept = `(parseC fuel bs).isSome` for arbitrary bit regions),
+`G1HeaderTarget`, and `G1CleanTarget`/`G2CleanTarget`/`G3CleanTarget` — with the exact rejection cases
+listed (malformed tag patterns, index running off the end, stack underflow, non-empty final stack,
+trailing bits). No machine is claimed and no `CleanRun` is faked.
+
+This is the honest state: the arity core is proved, the machines that must meet these targets are not.
+
+Main build: 112 jobs; no `sorryAx`.

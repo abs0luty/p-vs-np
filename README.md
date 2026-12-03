@@ -184,6 +184,7 @@ lean/
   PVNP/GateOffset.lean    the absolute tape-0 offset emitter
   PVNP/GateBudgetMarked.lean  the marked-layout budget and the complete tape-0 rewind leg
   PVNP/GateDecomp.lean    the G1/G2/G3 decomposition and the three-phase assembly
+  PVNP/GateValidate.lean  the ValidTokens core and the named G1/G2/G3 phase targets
   PVNP/LocalGateMachine.lean doubling, a constructor-level gate evaluator, and the loop invariant
   PVNP/LocalMulMachine.lean  general fixed-numeral multiplier, increment, and unary append
   PVNP/Avoid.lean        finite range avoidance, pigeonhole, and the JK/RW statements
