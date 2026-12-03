@@ -187,6 +187,7 @@ lean/
   PVNP/GateBudgetMarked.lean  the marked-layout budget and the complete tape-0 rewind leg
   PVNP/GateDecomp.lean    the G1/G2/G3 decomposition and the three-phase assembly
   PVNP/GateBudgetPhase.lean the G2 phase obligation and the conditional assembly
+  PVNP/GateG3Phase.lean   the conditional G3 phase, term delimiter, and the unsoundness obstruction
   PVNP/GateValidate.lean  the ValidTokens core and the named G1/G2/G3 phase targets
   PVNP/GateG1.lean        the exact G1 semantics, fuel/depth theory, and permissive counterexamples
   PVNP/GateG1Machine.lean the proven G1 decision algorithm and the verified header phase
