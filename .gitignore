@@ -158,3 +158,9 @@ avg_sens
 /polytycomp/
 /hadamard_t127/
 /mcsp_experiment4/
+
+# round-fifteen agent working directories
+/cnfbound/
+/cnfserial/
+/mcsp_restok/
+/audit_new/
