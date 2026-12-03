@@ -1040,3 +1040,45 @@ so a loop machine establishing it computes `localCheck`. No loop machine is buil
 offset/seek/evaluator/comparator; the witness decoder and global two-directional cleanup from the
 baseline file's list. Main build: 84 jobs; footprints `[propext]` / `[propext, Quot.sound]`, no
 `sorryAx`.
+
+## The parser round: stack, tokens, and the agreement theorem
+
+`PVNP/GateParse.lean` (693 lines) reduces the gate stage to a single named machine obligation.
+
+**A tape stack.** `StackOp` (`push b`, `pop`, `peek`) with `stackM op : Machine 2`; the stack is the
+cells strictly left of the work head, the head cell is scratch. Exact one- and two-step run lemmas
+`stackM_push_run`, `stackM_pop_run`, `stackM_peek_run`, with `stackM_absorbing`.
+
+**Tokenisation.** `UCTok` (`inp i`, `not`, `and`, `or`), `tokArity`, `tokBits`, `encTokList`, and
+
+```
+encC_eq_encToks      : encC C = encToks (encTokList C)
+numGates_eq_countGate : C.numGates = countGate (encTokList C)
+inputsLt_eq_allInpOK : inputsLt n C = allInpOK n (encTokList C)
+```
+
+**The agreement theorem.** An arity stack `consume`/`pushArity`/`stepTok`/`runToks` consumes a term
+exactly as recursive descent does: `runToks_encTokList` (one slot consumed, no zero left) and
+`runToks_encTokList_nil`. The token descent `parseToks` agrees with the bit parser:
+
+```
+parseC_parseToks_agree :
+  parseC ((encC C).length + 1) (encC C) = some (C, []) ∧
+  parseToks ((encTokList C).length + 1) (encTokList C) = some (C, [])
+```
+
+**The reduction.** `gateTokenFn` computes the gate stage through the token folds, and
+`gateTokenFn_eq : gateTokenFn x w = restOKGateFn x w` for all inputs. The residual is the named
+
+```
+GateTokenScanClean M := CleanRun M len2 (fun a => gateTokenFn (a 0) (a 1))
+GateTokenScanEngine  := ∃ M, GateTokenScanClean M
+RestOKGateClean_of_engine : GateTokenScanEngine → ∃ Mg, RestOKGateClean Mg
+```
+
+**What remains.** The monolithic scan machine: decode the instance, consume unary `L`, tokenise the
+`L+1`-bit circuit block, drive the arity stack, accumulate `countGate` and `allInpOK`, rewind with
+`rewindEraseM`. A concrete technical gap is that the tape stack stores one bit per cell, so the arity
+values 0/1/2 need a two-cell tag or unary slot encoding. Every sub-obligation around it is proved.
+
+Main build: 86 jobs; footprints `[propext]` / `[propext, Quot.sound]`, no `sorryAx`.
