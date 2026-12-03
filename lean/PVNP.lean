@@ -15,6 +15,7 @@ import PVNP.MCSPLocal
 import PVNP.MCSPLocalMachine
 import PVNP.MCSPLenOK
 import PVNP.RestOKParse
+import PVNP.CNFBound
 import PVNP.MCSPLocalClean
 import PVNP.CleanRun
 import PVNP.Avoid

@@ -18,13 +18,13 @@ input tuple within a polynomial number of steps, and that at the *first*
 halting time `t`
 
 * the verdict is `f args`,
-* the work tape is literally `Tape.blank`, and
+* every work-tape cell is `false` (the zipper shape is irrelevant), and
 * every input head is back at position `0`.
 
 The predicate folds the "reset" into the hypothesis on `M`: a clean-run machine
 is responsible for leaving a clean-start configuration behind.  Consequently
-the sequencer below needs *no* clearing gadget — the tape is already blank at
-the handoff — only a one-step state handoff.  This is the honest reading of
+the sequencer below needs *no* clearing gadget — every work-tape cell is already
+`false` at the handoff — only a one-step state handoff.  This is the honest reading of
 option (a): a reset primitive that clears an arbitrary tape is not expressible
 in this model (the machine cannot detect the left end of the work tape), so the
 tape-clearing obligation must be met by the component machines themselves.
@@ -42,8 +42,16 @@ the theorem sequences any finite pipeline of clean-run stages.
 
 Main results
 ------------
+* `Tape.AllFalse` / `Tape.Agree` — semantic blankness and equality of tapes up
+  to the zipper representation.
+* `run_agree` — a machine cannot distinguish two `Tape.Agree` work tapes, so the
+  run from an all-false tape matches the run from `Tape.blank`.
+* `CleanCfg.of_blank` — exact `Tape.blank` cleanliness is a special case of the
+  semantic notion (`CleanCfg.startCfg` is consequently still available).
 * `CleanRun` — the predicate.
 * `CleanRun.toPolyTimeK` — a clean run is in particular polynomial time.
+* `moveCleanM_cleanRun` — a concrete clean run whose work head moves; the old
+  exact-blank condition could never have such a witness.
 * `CleanRun.mono` — relaxation of the length measure.
 * `CleanRun.lift12` — a clean `Machine 1` lifts to a clean `Machine 2`.
 * `seqM` — the sequencer.
@@ -88,20 +96,246 @@ theorem run_inputs_data {k : Nat} (M : Machine k) (t : Nat) (c : Config k M)
       show ((stepCfg M (run M n c)).inputs i).data = (c.inputs i).data
       rw [stepCfg_inputs_data, ih]
 
+/-! ### Semantic blankness of the work tape
+
+`Tape` is a zipper: `moveR` conses the old cell onto `left` and drops the head of
+`right`, and `moveL` is dual.  Hence `left.length + right.length` never
+decreases (it grows when the head moves off an end), so `Tape.blank` — the
+zipper with both lists empty — is **unreachable once the work head has moved**.
+Requiring `c.work = Tape.blank` would therefore exclude every machine that
+touches its work tape.
+
+The right notion is semantic: a work tape is blank when every cell is `false`,
+whatever the zipper shape.  Two such tapes are also indistinguishable to a
+machine when compared up to the zipper representation (`Tape.Agree`: same cell
+and the same value at every offset on either side).  `Tape.agree_stepTape`
+shows this relation is preserved by any step, and `run_agree` lifts it to whole
+runs: a machine's state and input tapes are the same from any two `Agree` work
+tapes. -/
+
+namespace Tape
+
+/-- Value at offset `n` to the left of the head (`n = 0` is the adjacent cell),
+`false` past the stored prefix. -/
+def relLeft (t : Tape) (n : Nat) : Bool := (t.left[n]?).getD false
+
+/-- Value at offset `n` to the right of the head, `false` past the stored
+suffix. -/
+def relRight (t : Tape) (n : Nat) : Bool := (t.right[n]?).getD false
+
+/-- **A blank work tape**: every stored cell is `false`.  (Cells past the stored
+lists read `false` by definition, so this really is "all cells false".) -/
+def AllFalse (t : Tape) : Prop :=
+  t.cell = false ∧ (∀ b ∈ t.left, b = false) ∧ (∀ b ∈ t.right, b = false)
+
+/-- Two work tapes are **equivalent** when they agree on the head cell and at
+every offset on both sides — the same tape in different zipper shapes. -/
+def Agree (t1 t2 : Tape) : Prop :=
+  t1.cell = t2.cell ∧
+    (∀ n, relLeft t1 n = relLeft t2 n) ∧
+    (∀ n, relRight t1 n = relRight t2 n)
+
+/-- The work-tape half of `stepCfg`: write `b`, then move in direction `d`. -/
+def stepTape (t : Tape) (b : Bool) (d : Dir) : Tape := Tape.move (Tape.write t b) d
+
+theorem allFalse_blank : AllFalse blank :=
+  ⟨rfl, fun b hb => absurd hb List.not_mem_nil, fun b hb => absurd hb List.not_mem_nil⟩
+
+/-- Exact blankness implies semantic blankness. -/
+theorem allFalse_of_eq_blank {t : Tape} (h : t = blank) : AllFalse t := by
+  rw [h]; exact allFalse_blank
+
+theorem headD_false {l : List Bool} (h : ∀ b ∈ l, b = false) : l.headD false = false := by
+  cases l with
+  | nil => rfl
+  | cons a as => exact h a List.mem_cons_self
+
+theorem headD_eq_relLeft (t : Tape) : t.left.headD false = relLeft t 0 := by
+  unfold relLeft
+  cases t.left <;> rfl
+theorem headD_eq_relRight (t : Tape) : t.right.headD false = relRight t 0 := by
+  unfold relRight
+  cases t.right <;> rfl
+
+theorem allFalse_relLeft (t : Tape) (h : AllFalse t) (n : Nat) : relLeft t n = false := by
+  unfold relLeft
+  cases hg : t.left[n]? with
+  | none => rfl
+  | some b => exact h.2.1 b (List.mem_of_getElem? hg)
+
+theorem allFalse_relRight (t : Tape) (h : AllFalse t) (n : Nat) : relRight t n = false := by
+  unfold relRight
+  cases hg : t.right[n]? with
+  | none => rfl
+  | some b => exact h.2.2 b (List.mem_of_getElem? hg)
+
+/-- Writing `false` preserves blankness. -/
+theorem allFalse_write (t : Tape) (h : AllFalse t) : AllFalse (t.write false) := by
+  obtain ⟨_, hl, hr⟩ := h
+  exact ⟨rfl, hl, hr⟩
+
+/-- Moving the work head preserves blankness (moves only shift stored `false`s,
+and the cell behind an end is `false`). -/
+theorem allFalse_move (t : Tape) (h : AllFalse t) (d : Dir) : AllFalse (t.move d) := by
+  obtain ⟨hc, hl, hr⟩ := h
+  cases d
+  · refine ⟨?_, ?_, ?_⟩
+    · show t.left.headD false = false
+      exact headD_false hl
+    · intro b hb
+      exact hl b (List.mem_of_mem_tail hb)
+    · intro b hb
+      rcases List.mem_cons.mp hb with rfl | hb
+      · exact hc
+      · exact hr b hb
+  · refine ⟨?_, ?_, ?_⟩
+    · show t.right.headD false = false
+      exact headD_false hr
+    · intro b hb
+      rcases List.mem_cons.mp hb with rfl | hb
+      · exact hc
+      · exact hl b hb
+    · intro b hb
+      exact hr b (List.mem_of_mem_tail hb)
+  · exact ⟨hc, hl, hr⟩
+
+/-- An all-false tape is `Agree` with `Tape.blank`. -/
+theorem agree_blank_of_allFalse (t : Tape) (h : AllFalse t) : Agree t blank := by
+  refine ⟨h.1, ?_, ?_⟩
+  · intro n
+    rw [allFalse_relLeft t h n]
+    rfl
+  · intro n
+    rw [allFalse_relRight t h n]
+    rfl
+
+theorem agree_refl (t : Tape) : Agree t t := ⟨rfl, fun _ => rfl, fun _ => rfl⟩
+
+theorem agree_symm {t1 t2 : Tape} (h : Agree t1 t2) : Agree t2 t1 :=
+  ⟨h.1.symm, fun n => (h.2.1 n).symm, fun n => (h.2.2 n).symm⟩
+
+/-- If one tape of an `Agree` pair is blank, so is the other. -/
+theorem agree_allFalse_left {t1 t2 : Tape} (h : Agree t1 t2) (h2 : AllFalse t2) :
+    AllFalse t1 := by
+  obtain ⟨hc12, hl, hr⟩ := h
+  refine ⟨?_, ?_, ?_⟩
+  · rw [hc12]; exact h2.1
+  · intro b hb
+    obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hb
+    have hthis : relLeft t1 i = b := by unfold relLeft; rw [hi]; rfl
+    rw [← hthis, hl i]
+    exact allFalse_relLeft t2 h2 i
+  · intro b hb
+    obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hb
+    have hthis : relRight t1 i = b := by unfold relRight; rw [hi]; rfl
+    rw [← hthis, hr i]
+    exact allFalse_relRight t2 h2 i
+
+/-- **One step preserves tape equivalence.** -/
+theorem agree_stepTape {t1 t2 : Tape} (h : Agree t1 t2) (b : Bool) (d : Dir) :
+    Agree (stepTape t1 b d) (stepTape t2 b d) := by
+  obtain ⟨hc, hl, hr⟩ := h
+  have hcw : (Tape.write t1 b).cell = (Tape.write t2 b).cell := rfl
+  have hlw : ∀ n, relLeft (Tape.write t1 b) n = relLeft (Tape.write t2 b) n := hl
+  have hrw : ∀ n, relRight (Tape.write t1 b) n = relRight (Tape.write t2 b) n := hr
+  cases d
+  · show Agree (Tape.moveL (Tape.write t1 b)) (Tape.moveL (Tape.write t2 b))
+    refine ⟨?_, ?_, ?_⟩
+    · show (Tape.write t1 b).left.headD false = (Tape.write t2 b).left.headD false
+      rw [headD_eq_relLeft, headD_eq_relLeft]
+      exact hlw 0
+    · intro n
+      simpa only [Tape.moveL, relLeft, List.getElem?_tail] using hlw (n + 1)
+    · intro n
+      cases n with
+      | zero =>
+          show (Tape.write t1 b).cell = (Tape.write t2 b).cell
+          exact hcw
+      | succ k => simpa only [Tape.moveL, relRight, List.getElem?_cons_succ] using hrw k
+  · show Agree (Tape.moveR (Tape.write t1 b)) (Tape.moveR (Tape.write t2 b))
+    refine ⟨?_, ?_, ?_⟩
+    · show (Tape.write t1 b).right.headD false = (Tape.write t2 b).right.headD false
+      rw [headD_eq_relRight, headD_eq_relRight]
+      exact hrw 0
+    · intro n
+      cases n with
+      | zero =>
+          show (Tape.write t1 b).cell = (Tape.write t2 b).cell
+          exact hcw
+      | succ k => simpa only [Tape.moveR, relLeft, List.getElem?_cons_succ] using hlw k
+    · intro n
+      simpa only [Tape.moveR, relRight, List.getElem?_tail] using hrw (n + 1)
+  · exact ⟨hcw, hlw, hrw⟩
+
+end Tape
+
+/-- **One step cannot distinguish `Agree` work tapes.** -/
+theorem stepCfg_agree {k : Nat} (M : Machine k) (c1 c2 : Config k M)
+    (hstate : c1.state = c2.state) (hinputs : c1.inputs = c2.inputs)
+    (hwork : Tape.Agree c1.work c2.work) :
+    (stepCfg M c1).state = (stepCfg M c2).state ∧
+    (stepCfg M c1).inputs = (stepCfg M c2).inputs ∧
+    Tape.Agree (stepCfg M c1).work (stepCfg M c2).work := by
+  have hσ : (fun i : Fin k => InTape.read (c1.inputs i))
+      = (fun i : Fin k => InTape.read (c2.inputs i)) := by rw [hinputs]
+  have hcell : c1.work.cell = c2.work.cell := hwork.1
+  have hstep : M.step c1.state (fun i : Fin k => InTape.read (c1.inputs i)) c1.work.cell
+      = M.step c2.state (fun i : Fin k => InTape.read (c2.inputs i)) c2.work.cell := by
+    rw [hstate, hσ, hcell]
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [stepCfg]; rw [hstep]
+  · simp only [stepCfg]; rw [hstep, hinputs]
+  · simp only [stepCfg]; rw [hstep]
+    exact Tape.agree_stepTape hwork _ _
+
+/-- **A machine cannot distinguish `Agree` work tapes.**  Runs from two
+configurations with the same input tapes and `Agree` work tapes have the same
+state and the same input tapes at every time. -/
+theorem run_agree {k : Nat} (M : Machine k) (t : Nat) :
+    ∀ c1 c2 : Config k M, c1.state = c2.state → c1.inputs = c2.inputs →
+      Tape.Agree c1.work c2.work →
+      (run M t c1).state = (run M t c2).state ∧
+      (run M t c1).inputs = (run M t c2).inputs ∧
+      Tape.Agree (run M t c1).work (run M t c2).work := by
+  induction t with
+  | zero => intro c1 c2 hst hi hw; exact ⟨hst, hi, hw⟩
+  | succ n ih =>
+      intro c1 c2 hst hi hw
+      obtain ⟨hst', hinp, hwk⟩ := ih c1 c2 hst hi hw
+      exact stepCfg_agree M _ _ hst' hinp hwk
+
+/-- **The blank start can be replaced by any all-false work tape.**  A run from
+an all-false tape has the same state — hence the same halting and acceptance
+bits — as the run from `Tape.blank`. -/
+theorem run_agree_blank_of_allFalse {k : Nat} (M : Machine k) (t : Nat)
+    (args : Fin k → BinStr) (w : Tape) (hw : Tape.AllFalse w) :
+    (run M t { startCfg M args with work := w }).state
+      = (run M t (startCfg M args)).state := by
+  have h := run_agree M t { startCfg M args with work := w } (startCfg M args)
+    rfl rfl (Tape.agree_blank_of_allFalse w hw)
+  exact h.1
+
 /-! ### Clean configurations and clean runs -/
 
-/-- A configuration is **clean** when the work tape is the canonical blank tape
-and every input head sits at position `0`.  This is exactly the shape of
-`startCfg`, apart from the control state. -/
+/-- A configuration is **clean** when every work-tape cell is `false` and every
+input head sits at `0`.  This is the semantic version of "starts like
+`startCfg`"; see the section above for why exact equality with `Tape.blank` is
+unattainable. -/
 def CleanCfg {k : Nat} {M : Machine k} (c : Config k M) : Prop :=
-  c.work = Tape.blank ∧ ∀ i : Fin k, (c.inputs i).pos = 0
+  Tape.AllFalse c.work ∧ ∀ i : Fin k, (c.inputs i).pos = 0
+
+/-- Exact blankness is a special case of (semantic) cleanliness. -/
+theorem CleanCfg.of_blank {k : Nat} {M : Machine k} (c : Config k M)
+    (hw : c.work = Tape.blank) (hpos : ∀ i : Fin k, (c.inputs i).pos = 0) :
+    CleanCfg c := by
+  refine ⟨?_, hpos⟩
+  rw [hw]
+  exact Tape.allFalse_blank
 
 /-- The initial configuration is clean. -/
 theorem CleanCfg.startCfg {k : Nat} (M : Machine k) (args : Fin k → BinStr) :
-    CleanCfg (startCfg M args) := by
-  refine ⟨rfl, ?_⟩
-  intro i
-  rfl
+    CleanCfg (startCfg M args) :=
+  ⟨Tape.allFalse_blank, fun _ => rfl⟩
 
 /-- **A clean run.**  `M` decides `f` within `c * (len args + 1) ^ deg` steps,
 and at its *first* halting time the verdict is `f args`, the work tape is blank
@@ -203,13 +437,13 @@ theorem CleanRun.lift12 {M : Machine 1} {len : (Fin 1 → BinStr) → Nat}
     rw [lift12_run_state]
     exact hfirst s hs
   · -- clean
-    obtain ⟨hw, hpos⟩ := hclean
+    obtain ⟨haf, hpos⟩ := hclean
     have hL := LAgree.run M args t
     obtain ⟨_hst, hLw, hLi⟩ := hL
     refine ⟨?_, ?_⟩
-    · show (run (PVNP.lift12 M) t (startCfg (PVNP.lift12 M) args)).work = Tape.blank
+    · show Tape.AllFalse (run (PVNP.lift12 M) t (startCfg (PVNP.lift12 M) args)).work
       rw [hLw]
-      exact hw
+      exact haf
     · intro i
       have hcases : i = 0 ∨ i = 1 := by
         have := i.isLt
@@ -253,6 +487,94 @@ theorem acceptNowM_cleanRun (k : Nat) (len : (Fin k → BinStr) → Nat) :
   · intro s hs
     omega
   · exact CleanCfg.startCfg _ _
+
+/-! ### Non-vacuity: moved work heads and semantic blankness
+
+The old exact-blank condition is unreachable after a work-head move; the
+semantic one is not.  `moved_blank_ne_blank` records the former obstruction and
+`moveCleanM` is a concrete clean-run machine whose work head moves, so it could
+never have been a witness for the old predicate.
+-/
+
+/-- Moving the work head off the end of `Tape.blank` produces a non-blank
+zipper, even though every cell is still `false`. -/
+theorem moved_blank_ne_blank :
+    Tape.move (Tape.write Tape.blank false) Dir.R ≠ Tape.blank := by
+  intro h
+  have hleft := congrArg (fun t : Tape => t.left.length) h
+  simp only [Tape.move, Tape.moveR, Tape.write, Tape.blank, List.length_cons,
+    List.length_nil] at hleft
+  omega
+
+/-- The same moved tape is semantically blank. -/
+theorem moved_blank_allFalse :
+    Tape.AllFalse (Tape.move (Tape.write Tape.blank false) Dir.R) :=
+  Tape.allFalse_move _ (Tape.allFalse_write _ Tape.allFalse_blank) Dir.R
+
+/-- A two-state machine whose work head moves once to the right (writing
+`false`) and then halts accepting.  The final work tape is
+`{ left := [false], cell := false, right := [] }`, not `Tape.blank`, but blank
+in the semantic sense.  Its input head never moves. -/
+def moveCleanM : Machine 1 where
+  Q      := 2
+  start  := 0
+  isHalt q := decide (q = (1 : Fin 2))
+  accept _ := true
+  step q _ _ :=
+    if q = (0 : Fin 2) then ((1 : Fin 2), false, Dir.R, fun _ => Dir.N)
+    else (q, false, Dir.N, fun _ => Dir.N)
+
+theorem moveCleanM_absorbing : Absorbing moveCleanM := by
+  intro q σ w hq
+  have hq1 : q = (1 : Fin 2) := by
+    have h := hq
+    simp [moveCleanM] at h
+    exact h
+  rw [hq1]
+  show (moveCleanM.step (1 : Fin 2) σ w).1 = (1 : Fin 2)
+  unfold moveCleanM
+  simp
+
+/-- The first (and only) step: state `1`, work tape `{ left := [false], … }`,
+input head still at `0`. -/
+theorem moveCleanM_run1 (args : Fin 1 → BinStr) :
+    (run moveCleanM 1 (startCfg moveCleanM args)).state = (1 : Fin 2) ∧
+    (run moveCleanM 1 (startCfg moveCleanM args)).work
+      = ({ left := [false], cell := false, right := [] } : Tape) ∧
+    (run moveCleanM 1 (startCfg moveCleanM args)).inputs
+      = (fun i : Fin 1 => ⟨args i, 0⟩) := by
+  refine ⟨?_, ?_, ?_⟩ <;>
+    simp only [run, stepCfg, moveCleanM, startCfg, Tape.blank, Tape.write,
+      Tape.move, Tape.moveR, InTape.move] <;>
+    simp
+
+/-- `moveCleanM` is a clean run, with horizon `1`.  This is a machine that moves
+its work head, so it is a witness that the semantic definition is not vacuous. -/
+theorem moveCleanM_cleanRun (len : (Fin 1 → BinStr) → Nat) :
+    CleanRun moveCleanM (fun _ => 0) (fun _ => true) := by
+  refine ⟨0, 1, moveCleanM_absorbing, ?_⟩
+  intro args
+  obtain ⟨hst, hwk, hinp⟩ := moveCleanM_run1 args
+  refine ⟨1, ?_, ?_, ?_, ?_, ?_⟩
+  · simp
+  · rw [hst]; rfl
+  · rw [hst]; rfl
+  · intro s hs
+    have hs0 : s = 0 := by omega
+    subst hs0
+    show moveCleanM.isHalt (startCfg moveCleanM args).state = false
+    show moveCleanM.isHalt (0 : Fin 2) = false
+    decide
+  · refine ⟨?_, ?_⟩
+    · rw [hwk]
+      refine ⟨rfl, ?_, ?_⟩
+      · intro b hb
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+        exact hb
+      · intro b hb
+        exact absurd hb List.not_mem_nil
+    · intro i
+      rw [hinp]
 
 /-! ### The sequencer machine
 
@@ -559,7 +881,7 @@ def Sim1 (M1 M2 : Machine k) (c1 : Config k M1) (c : Config k (seqM M1 M2)) : Pr
 in the block selected by `b`. -/
 def Sim2 (M1 M2 : Machine k) (b : Bool) (c2 : Config k M2)
     (c : Config k (seqM M1 M2)) : Prop :=
-  c.state = seqInr M1 M2 b c2.state ∧ c.work = c2.work ∧ c.inputs = c2.inputs
+  c.state = seqInr M1 M2 b c2.state ∧ Tape.Agree c.work c2.work ∧ c.inputs = c2.inputs
 
 theorem sim1_start (M1 M2 : Machine k) (args : Fin k → BinStr) :
     Sim1 M1 M2 (startCfg M1 args) (startCfg (seqM M1 M2) args) := by
@@ -583,28 +905,26 @@ theorem sim1_step (M1 M2 : Machine k) (c1 : Config k M1) (c : Config k (seqM M1 
     rw [seqM_step_apply, hs, hσ,
       seqStep_inl M1 M2 c1.state (fun i => InTape.read (c1.inputs i)) c.work.cell hnh, hi, hw]
 
-/-- At an `M1` halting state with a blank work tape, the sequencer hands off to
-the block selected by `M1`'s verdict, leaves the clean configuration intact and
+/-- At an `M1` halting state with a blank (all-false) work tape, the sequencer
+hands off to the block selected by `M1`'s verdict, keeps the work tape blank and
 does not move any input head. -/
 theorem sim1_handoff (M1 M2 : Machine k) (c1 : Config k M1) (c : Config k (seqM M1 M2))
     (h : Sim1 M1 M2 c1 c) (hh : M1.isHalt c1.state = true)
-    (hclean : c.work = Tape.blank) :
+    (hclean : Tape.AllFalse c.work) :
     (stepCfg (seqM M1 M2) c).state = seqInr M1 M2 (M1.accept c1.state) M2.start ∧
-    (stepCfg (seqM M1 M2) c).work = Tape.blank ∧
+    Tape.AllFalse (stepCfg (seqM M1 M2) c).work ∧
     (stepCfg (seqM M1 M2) c).inputs = c.inputs := by
   obtain ⟨hs, hw, hi⟩ := h
   have hσ : (fun i : Fin k => InTape.read (c.inputs i))
       = (fun i : Fin k => InTape.read (c1.inputs i)) := by rw [hi]
-  have hcell : c.work.cell = false := by rw [hclean]; rfl
   refine ⟨?_, ?_, ?_⟩
   · simp only [stepCfg]
     rw [seqM_step_apply, hs, hσ,
       seqStep_handoff M1 M2 c1.state (fun i => InTape.read (c1.inputs i)) c.work.cell hh]
   · simp only [stepCfg]
     rw [seqM_step_apply, hs, hσ,
-      seqStep_handoff M1 M2 c1.state (fun i => InTape.read (c1.inputs i)) c.work.cell hh,
-      hclean]
-    rfl
+      seqStep_handoff M1 M2 c1.state (fun i => InTape.read (c1.inputs i)) c.work.cell hh]
+    exact Tape.allFalse_move (Tape.write c.work false) (Tape.allFalse_write c.work hclean) Dir.N
   · simp only [stepCfg]
     rw [seqM_step_apply, hs, hσ,
       seqStep_handoff M1 M2 c1.state (fun i => InTape.read (c1.inputs i)) c.work.cell hh]
@@ -617,17 +937,18 @@ theorem sim2_step (M1 M2 : Machine k) (b : Bool) (c2 : Config k M2)
   obtain ⟨hs, hw, hi⟩ := h
   have hσ : (fun i : Fin k => InTape.read (c.inputs i))
       = (fun i : Fin k => InTape.read (c2.inputs i)) := by rw [hi]
-  have hcell : c.work.cell = c2.work.cell := by rw [hw]
+  have hcell : c.work.cell = c2.work.cell := hw.1
   refine ⟨?_, ?_, ?_⟩
   · simp only [stepCfg]
     rw [seqM_step_apply, hs, hσ,
-      seqStep_inr M1 M2 b c2.state (fun i => InTape.read (c2.inputs i)) c.work.cell, hw]
+      seqStep_inr M1 M2 b c2.state (fun i => InTape.read (c2.inputs i)) c.work.cell, hcell]
   · simp only [stepCfg]
     rw [seqM_step_apply, hs, hσ,
-      seqStep_inr M1 M2 b c2.state (fun i => InTape.read (c2.inputs i)) c.work.cell, hw]
+      seqStep_inr M1 M2 b c2.state (fun i => InTape.read (c2.inputs i)) c.work.cell, hcell]
+    exact Tape.agree_stepTape hw _ _
   · simp only [stepCfg]
     rw [seqM_step_apply, hs, hσ,
-      seqStep_inr M1 M2 b c2.state (fun i => InTape.read (c2.inputs i)) c.work.cell, hi, hw]
+      seqStep_inr M1 M2 b c2.state (fun i => InTape.read (c2.inputs i)) c.work.cell, hcell, hi]
 
 /-- The `M1` block is simulated up to the first halting time. -/
 theorem sim1_run (M1 M2 : Machine k) (args : Fin k → BinStr) (t1 : Nat)
@@ -664,7 +985,7 @@ theorem seqM_base2 (M1 M2 : Machine k) (args : Fin k → BinStr) (t1 : Nat)
     Sim2 M1 M2 (M1.accept (run M1 t1 (startCfg M1 args)).state) (startCfg M2 args)
       (run (seqM M1 M2) (t1 + 1) (startCfg (seqM M1 M2) args)) := by
   have hsim := sim1_run M1 M2 args t1 hfirst t1 (Nat.le_refl t1)
-  have hcleanSeq : (run (seqM M1 M2) t1 (startCfg (seqM M1 M2) args)).work = Tape.blank := by
+  have hcleanSeq : Tape.AllFalse (run (seqM M1 M2) t1 (startCfg (seqM M1 M2) args)).work := by
     rw [hsim.2.1]
     exact hclean.1
   have hhand := sim1_handoff M1 M2 _ _ hsim hhalt hcleanSeq
@@ -674,10 +995,11 @@ theorem seqM_base2 (M1 M2 : Machine k) (args : Fin k → BinStr) (t1 : Nat)
     show (stepCfg (seqM M1 M2)
       (run (seqM M1 M2) t1 (startCfg (seqM M1 M2) args))).state = _
     exact hhand.1
-  · show (run (seqM M1 M2) (t1 + 1) (startCfg (seqM M1 M2) args)).work = Tape.blank
-    show (stepCfg (seqM M1 M2)
-      (run (seqM M1 M2) t1 (startCfg (seqM M1 M2) args))).work = Tape.blank
-    exact hhand.2.1
+  · show Tape.Agree (run (seqM M1 M2) (t1 + 1) (startCfg (seqM M1 M2) args)).work
+      Tape.blank
+    show Tape.Agree (stepCfg (seqM M1 M2)
+      (run (seqM M1 M2) t1 (startCfg (seqM M1 M2) args))).work Tape.blank
+    exact Tape.agree_blank_of_allFalse _ hhand.2.1
   · show (run (seqM M1 M2) (t1 + 1) (startCfg (seqM M1 M2) args)).inputs
       = (fun i : Fin k => ⟨args i, 0⟩)
     show (stepCfg (seqM M1 M2)
@@ -769,7 +1091,7 @@ theorem seqM_run_clean (M1 M2 : Machine k) (args : Fin k → BinStr) (t1 t2 : Na
   rw [show t1 + 1 + t2 = (t1 + 1) + t2 from rfl, run_add]
   obtain ⟨_hst, hwk, hinp⟩ := hsim
   refine ⟨?_, ?_⟩
-  · rw [hwk]; exact h2clean.1
+  · exact Tape.agree_allFalse_left hwk h2clean.1
   · intro i
     rw [hinp]
     exact h2clean.2 i
@@ -830,6 +1152,12 @@ theorem CleanRun.comp_polyTimeK {M1 M2 : Machine k} {len : (Fin k → BinStr) �
 #print axioms CleanRun.lift12
 #print axioms acceptNowM_cleanRun
 #print axioms seqM_absorbing
+#print axioms Tape.agree_stepTape
+#print axioms stepCfg_agree
+#print axioms run_agree
+#print axioms run_agree_blank_of_allFalse
+#print axioms moved_blank_ne_blank
+#print axioms moveCleanM_cleanRun
 #print axioms CleanRun.comp
 #print axioms CleanRun.comp_polyTimeK
 

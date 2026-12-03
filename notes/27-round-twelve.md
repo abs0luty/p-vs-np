@@ -815,7 +815,76 @@ A local-check machine must maintain exactly this over unary `(a,j)` counters.
 **Remaining.** The stack-based parser machine, the local-check machine, and rewind/erase wrappers for
 `hdrCountM` and `unaryLeM`.
 
-**Caveat.** `RestOKClean_of_parts` composes through `CleanRun`, which the red-team audit found
-effectively uninhabited — `CleanCfg` demanded a syntactically blank tape, unreachable after any
-work-head move. Until the semantic-cleanliness fix lands, this packaging is provisionally vacuous.
-The parse lemmas, `unaryLe_polyTime2`, the header phase, and `localCheck_eq_forall` are not affected.
+**Caveat, now resolved.** `RestOKClean_of_parts` composes through `CleanRun`, which the red-team
+audit found effectively uninhabited — `CleanCfg` demanded a syntactically blank tape, unreachable
+after any work-head move. The semantic fix has landed (next section), so the packaging is no longer
+vacuous. The parse lemmas, `unaryLe_polyTime2`, the header phase, and `localCheck_eq_forall` were
+never affected.
+
+
+## Cleaning `CleanRun`: semantic blankness instead of syntactic
+
+The red-team audit was right: `Tape` is a zipper that only grows (`moveR` conses onto `left`,
+`moveL` conses onto `right`), so `left.length + right.length` never decreases and `c.work = Tape.blank`
+is unreachable after any work-head move. Every `CleanRun` obligation was therefore vacuous. The fix
+replaces the definition, not the obligation:
+
+* `Tape.AllFalse t` — head cell `false` and every cell of both sides `false`;
+* `Tape.Agree t1 t2` — the same tape in a different zipper shape (head cell and every offset value equal);
+* `run_agree` — a machine cannot distinguish `Agree` work tapes: same state and input tapes at every
+  time, with `Agree` preserved (`agree_stepTape`, `stepCfg_agree`);
+* `run_agree_blank_of_allFalse` — a run from any all-false tape has the same state as the run from
+  `Tape.blank`;
+* `CleanCfg c := Tape.AllFalse c.work ∧ ∀ i, (c.inputs i).pos = 0`.
+
+`moved_blank_ne_blank` records the old obstruction, and `moved_blank_allFalse` shows the same moved
+tape is semantically blank. Non-vacuity is a theorem: `moveCleanM` writes `false` and moves right,
+and `moveCleanM_cleanRun : CleanRun moveCleanM (fun _ => 0) (fun _ => true)` is a moved-head clean
+run. `CleanCfg.of_blank` keeps exact blankness as a special case.
+
+The composition is re-derived through the agreement simulation (`Sim2` weakened to `Tape.Agree`,
+`sim1_handoff` producing an all-false handoff, `seqM_base2` bridging to `Tape.blank`), with
+`CleanRun.comp` and `CleanRun.comp_polyTimeK` unchanged in statement. 1164 lines, main build 76 jobs,
+footprints `[propext]` / `[propext, Quot.sound]`, no `sorryAx`.
+
+One part of `CleanRun` is not addressed by the work-tape fix: the handoff starts `M2` at
+`startCfg` with every head at `0`, so a component must *end* with its input heads rewound. A plain
+left-to-right scanner cannot do that without a counting/rewind phase, which remains future work and
+is intrinsic to the sequencer, not an artefact of the tape representation.
+
+## The gate-list length and CNF size bounds
+
+`PVNP/CNFBound.lean` (680 lines) closes the polynomial-size half of the netlist Cook–Levin reduction.
+
+**Gate lists, leaves included.** `gatesLength N := N.gates.length` counts input leaves as well as
+gates. `Expr.emitEnv_gateCount` shows `(emitEnv env k).1.length = e.gateCount` with
+`gateCount = weight + inpCount`, `inpCount ≤ (N+1)*(weight+1)`, hence `gateCount ≤ (N+2)*(weight+1)`.
+Layer induction gives the exact `buildLayers2` length, `regCount2 + T*layerGateCount + acceptGateCount`,
+and therefore
+
+```
+tapeNetlist2_gatesLength_poly :
+  ∃ a d, 1 ≤ d ∧ ∀ n1 n2,
+    gatesLength (tapeNetlist2 M (c*(n1+n2+1)^deg) n1 n2) ≤ a*(n1+n2+1)^d
+```
+
+with `a = 5e6 * (27*(M.Q+c+2))^6` and `d = 6*max deg 1 + 1`.
+
+**CNF size.** `orCNF_length_le` and the disjunct bound `3*a*(|x|+ℓ+1)^d + 1 + |x|` feed the arithmetic
+in `witnessLenCNF_polySize`:
+
+```
+CNFPolySize (witnessLenCNF M cT degT (witnessBound cW degW))
+```
+with exponent `max degW 1 + (6*max degT 1 + 1)*max degW 1`, and `verifierCNF_polySize` follows.
+
+**The capstone, strengthened.** `cookLevin_net_karp_conditional_polySize` now yields, for `L ∈ NP`,
+a `cnf` with the equivalence and `CNFPolySize` *unconditional*; only `CNFMapPolyTime` (building the
+serialising `Machine 1`) is still open:
+
+```
+∃ cnf, (∀ x, L x ↔ SAT (cnf x)) ∧ CNFPolySize cnf ∧ (CNFMapPolyTime cnf → KarpReductionCNF L)
+```
+
+Footprints: `[propext]` for `emitEnv_gateCount`, `[propext, Quot.sound]` for the bounds,
+`[propext, Classical.choice, Quot.sound]` for the capstone. No `sorryAx`.
