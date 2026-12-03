@@ -961,3 +961,50 @@ with `localCheckMachineExists_iff` unfolding it. No axiom, no `sorry`; it is a s
 (4) the two nested loops `a < 2^n`, `j < M` with the per-block `outOK`; (5) global two-directional
 cleanup. The file states this list and claims none of it. Main build: 80 jobs; footprints
 `[propext]` / `[propext, Quot.sound]`.
+
+
+## The gate stage: counter, rewinder, and a complete unary comparator
+
+`PVNP/GateMachine.lean` (893 lines) does not prove `RestOKGateClean` — the prefix-code parser is still
+missing — but it proves the gate bound's engine outright and the machine toolkit around it.
+
+**Cleanliness by discipline.** `WritesOnlyFalse M` (every transition writes `false`) is preserved:
+`allFalse_run_of_writesOnlyFalse` shows an all-false work tape stays all-false at every horizon. This
+is the cheap way to keep `CleanCfg`'s work half without tracking tape contents cell by cell.
+
+**Bounded counter.** `counterMachine k wdir idirs` (`Q = k+1`, state value = steps done) moves the
+work head `wdir` and the input heads `idirs` for exactly `k` steps, writes only `false`, is absorbing,
+and `counterMachine_first` proves first halt at `k`. Instances `moveLeftM k`, `eraseM k`,
+`rewindEraseM k`. `rewindEraseM_cleanCfg`: from input heads at positions `≤ k` and an all-false work
+tape, after exactly `k` steps the heads are at `0`, the work tape is all-false, and the control is the
+halt state — the linear rewind that `CleanRun` demands.
+
+**The unary comparator is a genuine clean run.**
+
+```
+unaryCmpM_cleanRun :
+  CleanRun unaryCmpM len2 (fun a => decide ((takeUnary (a 1)).1 ≤ (takeUnary (a 0)).1))
+```
+
+It scans both unary runs in lockstep (recording a `true` per cell to find the left end), rewinds,
+erases, and ends clean; horizon `2·min+2`, first halt at that horizon. On unary blocks the acceptance
+is exactly the gate-budget test:
+
+```
+unaryCmpM_accept_encNat : unaryCmpM.accept (run … ) = decide (s ≤ g)
+```
+
+so `unaryCmpM_polyTime2 : PolyTime2 (fun x w => decide ((takeUnary w).1 ≤ (takeUnary x).1))`.
+
+**Interface.** `restOKGateFn_honest_true_iff` restates the gate stage on the honest witness as
+`C.numGates ≤ s ∧ inputsLt n C`, and `RestOKGateClean.toPolyTime2` records that any future
+`RestOKGateClean M` yields `PolyTime2 restOKGateFn` — the remaining input to
+`MCSPLocalCorePolyTime_of_parts`.
+
+**What remains for `RestOKGateClean`.** Decode `x = encInst n s tt`; rewind/erase after `hdrCountM`;
+parse `C` from the next `L+1` bits — a pushdown store on the single work tape, the hard part, not
+attempted; transplant the unary comparison to the work-tape block; fold `inputsLt n C`; finish with
+`rewindEraseM`. Steps 1–2 and 4–6 are covered by components in this file.
+
+Main build: 82 jobs; footprints `[propext]` / `[propext, Quot.sound]` (`Classical.choice` only on
+`restOKGateFn_honest_true_iff`, inherited from `restOKFn_localWitness`). No `sorryAx`.
