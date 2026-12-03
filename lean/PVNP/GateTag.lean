@@ -676,20 +676,7 @@ theorem scanTagM_token (t : UCTok) (pre suf : BinStr) (p : Nat) (hp : 1 ≤ p)
       have hp2 : p - 1 + 2 = p + 1 := by omega
       simpa [tagSteps, tokArity, hp2] using scanTagM_or pre suf p hp c hc hin hw
 
-/-- **The remaining iteration obligation, stated exactly.**  Starting from the
-read state with the counter at one, the input holding `encToks ts` and tape 0
-unused, the machine after `Σ tagSteps + 3` steps accepts iff the arity stack run
-`runToks ts [1]` ends empty.  The per-token cycle is `scanTagM_token`; the proof
-of this statement is the list induction over `ts` (with the input-suffix
-alignment), which is not done in this round. -/
-def TagScanVerdict : Prop :=
-  ∀ ts : List UCTok,
-    scanTagM.accept
-      (run scanTagM ((ts.map tagSteps).sum + 3)
-        { state := (0 : Fin 17)
-          inputs := fun i => if i = 0 then ⟨[], 0⟩ else ⟨encToks ts, 0⟩
-          work := (⟨[true], false, []⟩ : Tape) }).state
-      = decide (runToks ts [1] = some [])
+
 
 /-! ### Axiom footprints -/
 
@@ -700,5 +687,492 @@ def TagScanVerdict : Prop :=
 #print axioms scanTagM_or
 #print axioms scanTagM_inp
 #print axioms scanTagM_token
+
+/-! ## End phase and underflow -/
+
+/-- **End phase.**  Read state, input exhausted, counter `p`: after 3 steps the
+state is accept iff `p = 0`. -/
+theorem scanTagM_end (c : Config 2 scanTagM) (hc : c.state = 0)
+    (h0 : (fun i : Fin 2 => InTape.read (c.inputs i)) 1 = none)
+    (p : Nat) (hw : c.work.left = List.replicate p true) :
+    (run scanTagM 3 c).state = (if p = 0 then (15 : Fin 17) else (16 : Fin 17)) := by
+  have hs1 : tagStep c.state (fun i => InTape.read (c.inputs i)) c.work.cell
+      = ((13 : Fin 17), false, Dir.N, fun _ => Dir.N) := by rw [hc]; simp [tagStep, h0]
+  have hc1 : (run scanTagM 1 c).state = (13 : Fin 17) := by
+    show (stepCfg scanTagM c).state = _; simp only [stepCfg]; rw [hs1]
+  have hw1 : (run scanTagM 1 c).work.left = List.replicate p true := by
+    show (stepCfg scanTagM c).work.left = _; simp only [stepCfg]; rw [hs1]
+    simp [Tape.move, Tape.write, hw]
+  have hs2 : tagStep (run scanTagM 1 c).state
+        (fun i => InTape.read ((run scanTagM 1 c).inputs i)) (run scanTagM 1 c).work.cell
+      = ((14 : Fin 17), false, Dir.L, fun _ => Dir.N) := by rw [hc1]; rfl
+  have hc2 : (run scanTagM 2 c).state = (14 : Fin 17) := by
+    show (stepCfg scanTagM (run scanTagM 1 c)).state = _; simp only [stepCfg]; rw [hs2]
+  have hcell2 : (run scanTagM 2 c).work.cell = decide (0 < p) := by
+    show (stepCfg scanTagM (run scanTagM 1 c)).work.cell = decide (0 < p)
+    simp only [stepCfg]; rw [hs2]
+    simp only [Tape.move, Tape.moveL, Tape.write]; rw [hw1]
+    exact replicate_true_headD p
+  have hs3 : tagStep (run scanTagM 2 c).state
+        (fun i => InTape.read ((run scanTagM 2 c).inputs i)) (run scanTagM 2 c).work.cell
+      = (if p = 0 then ((15 : Fin 17), false, Dir.N, fun _ => Dir.N)
+          else ((16 : Fin 17), false, Dir.N, fun _ => Dir.N)) := by
+    rw [hc2, hcell2]
+    by_cases hp : p = 0
+    · have hnp : ¬ (0 < p) := by omega
+      rw [show decide (0 < p) = false from by simp [hnp]]
+      simp [tagStep, hp]
+    · have hp0 : 0 < p := Nat.pos_of_ne_zero hp
+      rw [show decide (0 < p) = true from by simp [hp0]]
+      simp [tagStep, hp]
+  show (tagStep (run scanTagM 2 c).state
+    (fun i => InTape.read ((run scanTagM 2 c).inputs i)) (run scanTagM 2 c).work.cell).1 = _
+  rw [hs3]
+  by_cases hp : p = 0 <;> simp [hp]
+
+/-- Underflow, `not`: 4 steps to the reject state. -/
+theorem scanTagM_underflow_not (pre suf : BinStr) (c : Config 2 scanTagM)
+    (hc : c.state = 0) (hin : c.inputs 1 = ⟨pre ++ tokBits UCTok.not ++ suf, pre.length⟩)
+    (hw : c.work.left = []) :
+    (run scanTagM 4 c).state = (16 : Fin 17) ∧
+      scanTagM.accept (run scanTagM 4 c).state = false := by
+  have hbit0 : (pre ++ tokBits UCTok.not ++ suf)[pre.length + 0]? = some true := by
+    rw [read_mid pre (tokBits UCTok.not) suf 0 (by simp [tokBits])]; rfl
+  have hr0 : (fun i : Fin 2 => InTape.read (c.inputs i)) 1 = some true := by
+    show InTape.read (c.inputs 1) = some true; rw [hin]; exact hbit0
+  have hs1 : tagStep c.state (fun i => InTape.read (c.inputs i)) c.work.cell
+      = ((1 : Fin 17), false, Dir.N, dir1R) := by rw [hc]; simp [tagStep, hr0]
+  have hc1 : (run scanTagM 1 c).state = (1 : Fin 17) := by
+    show (stepCfg scanTagM c).state = _; simp only [stepCfg]; rw [hs1]
+  have hi1 : (run scanTagM 1 c).inputs 1 = ⟨pre ++ tokBits UCTok.not ++ suf, pre.length + 1⟩ := by
+    show (stepCfg scanTagM c).inputs 1 = _; simp only [stepCfg]; rw [hs1]
+    show InTape.move (c.inputs 1) Dir.R = _; rw [hin]; rfl
+  have hw1 : (run scanTagM 1 c).work.left = [] := by
+    show (stepCfg scanTagM c).work.left = _; simp only [stepCfg]; rw [hs1]
+    simp [Tape.move, Tape.write, hw]
+  have hbit1 : (pre ++ tokBits UCTok.not ++ suf)[pre.length + 1]? = some false := by
+    rw [read_mid pre (tokBits UCTok.not) suf 1 (by simp [tokBits])]; rfl
+  have hr1 : (fun i => InTape.read ((run scanTagM 1 c).inputs i)) 1 = some false := by
+    show InTape.read ((run scanTagM 1 c).inputs 1) = some false; rw [hi1]; exact hbit1
+  have hs2 : tagStep (run scanTagM 1 c).state
+        (fun i => InTape.read ((run scanTagM 1 c).inputs i)) (run scanTagM 1 c).work.cell
+      = ((5 : Fin 17), false, Dir.N, dir1R) := by rw [hc1]; simp [tagStep, hr1]
+  have hc2 : (run scanTagM 2 c).state = (5 : Fin 17) := by
+    show (stepCfg scanTagM (run scanTagM 1 c)).state = _; simp only [stepCfg]; rw [hs2]
+  have hi2 : (run scanTagM 2 c).inputs 1 = ⟨pre ++ tokBits UCTok.not ++ suf, pre.length + 2⟩ := by
+    show (stepCfg scanTagM (run scanTagM 1 c)).inputs 1 = _; simp only [stepCfg]; rw [hs2]
+    show InTape.move ((run scanTagM 1 c).inputs 1) Dir.R = _; rw [hi1]; rfl
+  have hw2 : (run scanTagM 2 c).work.left = [] := by
+    show (stepCfg scanTagM (run scanTagM 1 c)).work.left = _; simp only [stepCfg]; rw [hs2]
+    simp [Tape.move, Tape.write, hw1]
+  have hs3 : tagStep (run scanTagM 2 c).state
+        (fun i => InTape.read ((run scanTagM 2 c).inputs i)) (run scanTagM 2 c).work.cell
+      = ((8 : Fin 17), false, Dir.L, fun _ => Dir.N) := by rw [hc2]; rfl
+  have hc3 : (run scanTagM 3 c).state = (8 : Fin 17) := by
+    show (stepCfg scanTagM (run scanTagM 2 c)).state = _; simp only [stepCfg]; rw [hs3]
+  have hw3 : (run scanTagM 3 c).work.left = [] := by
+    show (stepCfg scanTagM (run scanTagM 2 c)).work.left = _; simp only [stepCfg]; rw [hs3]
+    simp only [Tape.move, Tape.moveL, Tape.write]; rw [hw2]; rfl
+  have hcell3 : (run scanTagM 3 c).work.cell = false := by
+    show (stepCfg scanTagM (run scanTagM 2 c)).work.cell = false; simp only [stepCfg]; rw [hs3]
+    simp only [Tape.move, Tape.moveL, Tape.write]; rw [hw2]; rfl
+  have hs4 : tagStep (run scanTagM 3 c).state
+        (fun i => InTape.read ((run scanTagM 3 c).inputs i)) (run scanTagM 3 c).work.cell
+      = ((16 : Fin 17), false, Dir.N, fun _ => Dir.N) := by rw [hc3, hcell3]; rfl
+  have hc4 : (run scanTagM 4 c).state = (16 : Fin 17) := by
+    show (stepCfg scanTagM (run scanTagM 3 c)).state = _; simp only [stepCfg]; rw [hs4]
+  refine ⟨hc4, ?_⟩
+  show scanTagM.accept (run scanTagM 4 c).state = false
+  rw [hc4]; decide
+
+/-- Underflow, `and`: 5 steps to the reject state. -/
+theorem scanTagM_underflow_and (pre suf : BinStr) (c : Config 2 scanTagM)
+    (hc : c.state = 0) (hin : c.inputs 1 = ⟨pre ++ tokBits UCTok.and ++ suf, pre.length⟩)
+    (hw : c.work.left = []) :
+    (run scanTagM 5 c).state = (16 : Fin 17) ∧
+      scanTagM.accept (run scanTagM 5 c).state = false := by
+  have hbit0 : (pre ++ tokBits UCTok.and ++ suf)[pre.length + 0]? = some true := by
+    rw [read_mid pre (tokBits UCTok.and) suf 0 (by simp [tokBits])]; rfl
+  have hr0 : (fun i : Fin 2 => InTape.read (c.inputs i)) 1 = some true := by
+    show InTape.read (c.inputs 1) = some true; rw [hin]; exact hbit0
+  have hs1 : tagStep c.state (fun i => InTape.read (c.inputs i)) c.work.cell
+      = ((1 : Fin 17), false, Dir.N, dir1R) := by rw [hc]; simp [tagStep, hr0]
+  have hc1 : (run scanTagM 1 c).state = (1 : Fin 17) := by
+    show (stepCfg scanTagM c).state = _; simp only [stepCfg]; rw [hs1]
+  have hi1 : (run scanTagM 1 c).inputs 1 = ⟨pre ++ tokBits UCTok.and ++ suf, pre.length + 1⟩ := by
+    show (stepCfg scanTagM c).inputs 1 = _; simp only [stepCfg]; rw [hs1]
+    show InTape.move (c.inputs 1) Dir.R = _; rw [hin]; rfl
+  have hw1 : (run scanTagM 1 c).work.left = [] := by
+    show (stepCfg scanTagM c).work.left = _; simp only [stepCfg]; rw [hs1]
+    simp [Tape.move, Tape.write, hw]
+  have hbit1 : (pre ++ tokBits UCTok.and ++ suf)[pre.length + 1]? = some true := by
+    rw [read_mid pre (tokBits UCTok.and) suf 1 (by simp [tokBits])]; rfl
+  have hr1 : (fun i => InTape.read ((run scanTagM 1 c).inputs i)) 1 = some true := by
+    show InTape.read ((run scanTagM 1 c).inputs 1) = some true; rw [hi1]; exact hbit1
+  have hs2 : tagStep (run scanTagM 1 c).state
+        (fun i => InTape.read ((run scanTagM 1 c).inputs i)) (run scanTagM 1 c).work.cell
+      = ((2 : Fin 17), false, Dir.N, dir1R) := by rw [hc1]; simp [tagStep, hr1]
+  have hc2 : (run scanTagM 2 c).state = (2 : Fin 17) := by
+    show (stepCfg scanTagM (run scanTagM 1 c)).state = _; simp only [stepCfg]; rw [hs2]
+  have hi2 : (run scanTagM 2 c).inputs 1 = ⟨pre ++ tokBits UCTok.and ++ suf, pre.length + 2⟩ := by
+    show (stepCfg scanTagM (run scanTagM 1 c)).inputs 1 = _; simp only [stepCfg]; rw [hs2]
+    show InTape.move ((run scanTagM 1 c).inputs 1) Dir.R = _; rw [hi1]; rfl
+  have hw2 : (run scanTagM 2 c).work.left = [] := by
+    show (stepCfg scanTagM (run scanTagM 1 c)).work.left = _; simp only [stepCfg]; rw [hs2]
+    simp [Tape.move, Tape.write, hw1]
+  have hbit2 : (pre ++ tokBits UCTok.and ++ suf)[pre.length + 2]? = some false := by
+    rw [read_mid pre (tokBits UCTok.and) suf 2 (by simp [tokBits])]; rfl
+  have hr2 : (fun i => InTape.read ((run scanTagM 2 c).inputs i)) 1 = some false := by
+    show InTape.read ((run scanTagM 2 c).inputs 1) = some false; rw [hi2]; exact hbit2
+  have hs3 : tagStep (run scanTagM 2 c).state
+        (fun i => InTape.read ((run scanTagM 2 c).inputs i)) (run scanTagM 2 c).work.cell
+      = ((6 : Fin 17), false, Dir.N, dir1R) := by rw [hc2]; simp [tagStep, hr2]
+  have hc3 : (run scanTagM 3 c).state = (6 : Fin 17) := by
+    show (stepCfg scanTagM (run scanTagM 2 c)).state = _; simp only [stepCfg]; rw [hs3]
+  have hi3 : (run scanTagM 3 c).inputs 1 = ⟨pre ++ tokBits UCTok.and ++ suf, pre.length + 3⟩ := by
+    show (stepCfg scanTagM (run scanTagM 2 c)).inputs 1 = _; simp only [stepCfg]; rw [hs3]
+    show InTape.move ((run scanTagM 2 c).inputs 1) Dir.R = _; rw [hi2]; rfl
+  have hw3 : (run scanTagM 3 c).work.left = [] := by
+    show (stepCfg scanTagM (run scanTagM 2 c)).work.left = _; simp only [stepCfg]; rw [hs3]
+    simp [Tape.move, Tape.write, hw2]
+  have hs4 : tagStep (run scanTagM 3 c).state
+        (fun i => InTape.read ((run scanTagM 3 c).inputs i)) (run scanTagM 3 c).work.cell
+      = ((9 : Fin 17), false, Dir.L, fun _ => Dir.N) := by rw [hc3]; rfl
+  have hc4 : (run scanTagM 4 c).state = (9 : Fin 17) := by
+    show (stepCfg scanTagM (run scanTagM 3 c)).state = _; simp only [stepCfg]; rw [hs4]
+  have hw4 : (run scanTagM 4 c).work.left = [] := by
+    show (stepCfg scanTagM (run scanTagM 3 c)).work.left = _; simp only [stepCfg]; rw [hs4]
+    simp only [Tape.move, Tape.moveL, Tape.write]; rw [hw3]; rfl
+  have hcell4 : (run scanTagM 4 c).work.cell = false := by
+    show (stepCfg scanTagM (run scanTagM 3 c)).work.cell = false; simp only [stepCfg]; rw [hs4]
+    simp only [Tape.move, Tape.moveL, Tape.write]; rw [hw3]; rfl
+  have hs5 : tagStep (run scanTagM 4 c).state
+        (fun i => InTape.read ((run scanTagM 4 c).inputs i)) (run scanTagM 4 c).work.cell
+      = ((16 : Fin 17), false, Dir.N, fun _ => Dir.N) := by rw [hc4, hcell4]; rfl
+  have hc5 : (run scanTagM 5 c).state = (16 : Fin 17) := by
+    show (stepCfg scanTagM (run scanTagM 4 c)).state = _; simp only [stepCfg]; rw [hs5]
+  refine ⟨hc5, ?_⟩
+  show scanTagM.accept (run scanTagM 5 c).state = false
+  rw [hc5]; decide
+
+/-- Underflow, `or`: 5 steps to the reject state. -/
+theorem scanTagM_underflow_or (pre suf : BinStr) (c : Config 2 scanTagM)
+    (hc : c.state = 0) (hin : c.inputs 1 = ⟨pre ++ tokBits UCTok.or ++ suf, pre.length⟩)
+    (hw : c.work.left = []) :
+    (run scanTagM 5 c).state = (16 : Fin 17) ∧
+      scanTagM.accept (run scanTagM 5 c).state = false := by
+  have hbit0 : (pre ++ tokBits UCTok.or ++ suf)[pre.length + 0]? = some true := by
+    rw [read_mid pre (tokBits UCTok.or) suf 0 (by simp [tokBits])]; rfl
+  have hr0 : (fun i : Fin 2 => InTape.read (c.inputs i)) 1 = some true := by
+    show InTape.read (c.inputs 1) = some true; rw [hin]; exact hbit0
+  have hs1 : tagStep c.state (fun i => InTape.read (c.inputs i)) c.work.cell
+      = ((1 : Fin 17), false, Dir.N, dir1R) := by rw [hc]; simp [tagStep, hr0]
+  have hc1 : (run scanTagM 1 c).state = (1 : Fin 17) := by
+    show (stepCfg scanTagM c).state = _; simp only [stepCfg]; rw [hs1]
+  have hi1 : (run scanTagM 1 c).inputs 1 = ⟨pre ++ tokBits UCTok.or ++ suf, pre.length + 1⟩ := by
+    show (stepCfg scanTagM c).inputs 1 = _; simp only [stepCfg]; rw [hs1]
+    show InTape.move (c.inputs 1) Dir.R = _; rw [hin]; rfl
+  have hw1 : (run scanTagM 1 c).work.left = [] := by
+    show (stepCfg scanTagM c).work.left = _; simp only [stepCfg]; rw [hs1]
+    simp [Tape.move, Tape.write, hw]
+  have hbit1 : (pre ++ tokBits UCTok.or ++ suf)[pre.length + 1]? = some true := by
+    rw [read_mid pre (tokBits UCTok.or) suf 1 (by simp [tokBits])]; rfl
+  have hr1 : (fun i => InTape.read ((run scanTagM 1 c).inputs i)) 1 = some true := by
+    show InTape.read ((run scanTagM 1 c).inputs 1) = some true; rw [hi1]; exact hbit1
+  have hs2 : tagStep (run scanTagM 1 c).state
+        (fun i => InTape.read ((run scanTagM 1 c).inputs i)) (run scanTagM 1 c).work.cell
+      = ((2 : Fin 17), false, Dir.N, dir1R) := by rw [hc1]; simp [tagStep, hr1]
+  have hc2 : (run scanTagM 2 c).state = (2 : Fin 17) := by
+    show (stepCfg scanTagM (run scanTagM 1 c)).state = _; simp only [stepCfg]; rw [hs2]
+  have hi2 : (run scanTagM 2 c).inputs 1 = ⟨pre ++ tokBits UCTok.or ++ suf, pre.length + 2⟩ := by
+    show (stepCfg scanTagM (run scanTagM 1 c)).inputs 1 = _; simp only [stepCfg]; rw [hs2]
+    show InTape.move ((run scanTagM 1 c).inputs 1) Dir.R = _; rw [hi1]; rfl
+  have hw2 : (run scanTagM 2 c).work.left = [] := by
+    show (stepCfg scanTagM (run scanTagM 1 c)).work.left = _; simp only [stepCfg]; rw [hs2]
+    simp [Tape.move, Tape.write, hw1]
+  have hbit2 : (pre ++ tokBits UCTok.or ++ suf)[pre.length + 2]? = some true := by
+    rw [read_mid pre (tokBits UCTok.or) suf 2 (by simp [tokBits])]; rfl
+  have hr2 : (fun i => InTape.read ((run scanTagM 2 c).inputs i)) 1 = some true := by
+    show InTape.read ((run scanTagM 2 c).inputs 1) = some true; rw [hi2]; exact hbit2
+  have hs3 : tagStep (run scanTagM 2 c).state
+        (fun i => InTape.read ((run scanTagM 2 c).inputs i)) (run scanTagM 2 c).work.cell
+      = ((6 : Fin 17), false, Dir.N, dir1R) := by rw [hc2]; simp [tagStep, hr2]
+  have hc3 : (run scanTagM 3 c).state = (6 : Fin 17) := by
+    show (stepCfg scanTagM (run scanTagM 2 c)).state = _; simp only [stepCfg]; rw [hs3]
+  have hi3 : (run scanTagM 3 c).inputs 1 = ⟨pre ++ tokBits UCTok.or ++ suf, pre.length + 3⟩ := by
+    show (stepCfg scanTagM (run scanTagM 2 c)).inputs 1 = _; simp only [stepCfg]; rw [hs3]
+    show InTape.move ((run scanTagM 2 c).inputs 1) Dir.R = _; rw [hi2]; rfl
+  have hw3 : (run scanTagM 3 c).work.left = [] := by
+    show (stepCfg scanTagM (run scanTagM 2 c)).work.left = _; simp only [stepCfg]; rw [hs3]
+    simp [Tape.move, Tape.write, hw2]
+  have hs4 : tagStep (run scanTagM 3 c).state
+        (fun i => InTape.read ((run scanTagM 3 c).inputs i)) (run scanTagM 3 c).work.cell
+      = ((9 : Fin 17), false, Dir.L, fun _ => Dir.N) := by rw [hc3]; rfl
+  have hc4 : (run scanTagM 4 c).state = (9 : Fin 17) := by
+    show (stepCfg scanTagM (run scanTagM 3 c)).state = _; simp only [stepCfg]; rw [hs4]
+  have hw4 : (run scanTagM 4 c).work.left = [] := by
+    show (stepCfg scanTagM (run scanTagM 3 c)).work.left = _; simp only [stepCfg]; rw [hs4]
+    simp only [Tape.move, Tape.moveL, Tape.write]; rw [hw3]; rfl
+  have hcell4 : (run scanTagM 4 c).work.cell = false := by
+    show (stepCfg scanTagM (run scanTagM 3 c)).work.cell = false; simp only [stepCfg]; rw [hs4]
+    simp only [Tape.move, Tape.moveL, Tape.write]; rw [hw3]; rfl
+  have hs5 : tagStep (run scanTagM 4 c).state
+        (fun i => InTape.read ((run scanTagM 4 c).inputs i)) (run scanTagM 4 c).work.cell
+      = ((16 : Fin 17), false, Dir.N, fun _ => Dir.N) := by rw [hc4, hcell4]; rfl
+  have hc5 : (run scanTagM 5 c).state = (16 : Fin 17) := by
+    show (stepCfg scanTagM (run scanTagM 4 c)).state = _; simp only [stepCfg]; rw [hs5]
+  refine ⟨hc5, ?_⟩
+  show scanTagM.accept (run scanTagM 5 c).state = false
+  rw [hc5]; decide
+
+/-- Underflow during an `inp` index loop: state `3`, offset `r`, empty stack. -/
+def TagIdxInvU (pre suf : BinStr) (i r : Nat) (c : Config 2 scanTagM) : Prop :=
+  c.state = (3 : Fin 17) ∧
+    c.inputs 1 = ⟨pre ++ tokBits (UCTok.inp i) ++ suf, pre.length + 1 + r⟩ ∧
+    c.work.left = []
+
+/-- Underflow, `inp`: `i + 4` steps to the reject state (the index is skipped,
+then the empty-stack check rejects). -/
+theorem scanTagM_underflow_inp (i : Nat) (pre suf : BinStr) (c : Config 2 scanTagM)
+    (hc : c.state = 0)
+    (hin : c.inputs 1 = ⟨pre ++ tokBits (UCTok.inp i) ++ suf, pre.length⟩)
+    (hw : c.work.left = []) :
+    (run scanTagM (i + 4) c).state = (16 : Fin 17) ∧
+      scanTagM.accept (run scanTagM (i + 4) c).state = false := by
+  have hbit0 : (pre ++ tokBits (UCTok.inp i) ++ suf)[pre.length + 0]? = some false := by
+    rw [read_mid pre (tokBits (UCTok.inp i)) suf 0 (by rw [tokBits_inp_len]; omega)]; rfl
+  have hr0 : (fun j : Fin 2 => InTape.read (c.inputs j)) 1 = some false := by
+    show InTape.read (c.inputs 1) = some false; rw [hin]; exact hbit0
+  have hs1 : tagStep c.state (fun j => InTape.read (c.inputs j)) c.work.cell
+      = ((3 : Fin 17), false, Dir.N, dir1R) := by rw [hc]; simp [tagStep, hr0]
+  have hc1 : (run scanTagM 1 c).state = (3 : Fin 17) := by
+    show (stepCfg scanTagM c).state = _; simp only [stepCfg]; rw [hs1]
+  have hi1 : (run scanTagM 1 c).inputs 1 = ⟨pre ++ tokBits (UCTok.inp i) ++ suf, pre.length + 1 + 0⟩ := by
+    show (stepCfg scanTagM c).inputs 1 = _; simp only [stepCfg]; rw [hs1]
+    show InTape.move (c.inputs 1) Dir.R = _; rw [hin]; rfl
+  have hw1 : (run scanTagM 1 c).work.left = [] := by
+    show (stepCfg scanTagM c).work.left = _; simp only [stepCfg]; rw [hs1]
+    simp [Tape.move, Tape.write, hw]
+  have idx_step : ∀ r, r < i → TagIdxInvU pre suf i r
+      (run scanTagM r (run scanTagM 1 c)) → TagIdxInvU pre suf i (r + 1) (run scanTagM (r + 1) (run scanTagM 1 c)) := by
+    intro r hr h
+    obtain ⟨hst, hidx, hwl⟩ := h
+    have hbit : (pre ++ tokBits (UCTok.inp i) ++ suf)[pre.length + 1 + r]? = some true :=
+      inp_true_read pre suf i r hr
+    have hr1 : (fun j => InTape.read ((run scanTagM r (run scanTagM 1 c)).inputs j)) 1 = some true := by
+      show InTape.read ((run scanTagM r (run scanTagM 1 c)).inputs 1) = some true
+      rw [hidx]; exact hbit
+    have hs : tagStep (run scanTagM r (run scanTagM 1 c)).state
+          (fun j => InTape.read ((run scanTagM r (run scanTagM 1 c)).inputs j))
+          (run scanTagM r (run scanTagM 1 c)).work.cell
+        = ((3 : Fin 17), false, Dir.N, dir1R) := by
+      rw [hst]; simp [tagStep, hr1]
+    refine ⟨?_, ?_, ?_⟩
+    · show (stepCfg scanTagM (run scanTagM r (run scanTagM 1 c))).state = (3 : Fin 17)
+      simp only [stepCfg]; rw [hs]
+    · show (stepCfg scanTagM (run scanTagM r (run scanTagM 1 c))).inputs 1 = _
+      simp only [stepCfg]; rw [hs]
+      show InTape.move ((run scanTagM r (run scanTagM 1 c)).inputs 1) Dir.R = _
+      rw [hidx]
+      show ({ data := pre ++ tokBits (UCTok.inp i) ++ suf, pos := pre.length + 1 + r } : InTape).move Dir.R
+        = ⟨pre ++ tokBits (UCTok.inp i) ++ suf, pre.length + 1 + (r + 1)⟩
+      simp only [InTape.move, InTape.moveR]
+      congr 1
+    · show (stepCfg scanTagM (run scanTagM r (run scanTagM 1 c))).work.left = _
+      simp only [stepCfg]; rw [hs]
+      simp [Tape.move, Tape.write, hwl]
+  have idx_run : ∀ r, r ≤ i → TagIdxInvU pre suf i r (run scanTagM r (run scanTagM 1 c)) := by
+    intro r
+    induction r with
+    | zero => intro _; exact ⟨hc1, hi1, hw1⟩
+    | succ r ih =>
+        intro hr
+        show TagIdxInvU pre suf i (r + 1) (run scanTagM (r + 1) (run scanTagM 1 c))
+        exact idx_step r (by omega) (ih (by omega))
+  obtain ⟨hstI, hidxI, hwlI⟩ := idx_run i (Nat.le_refl i)
+  have hbitI : (pre ++ tokBits (UCTok.inp i) ++ suf)[pre.length + 1 + i]? = some false :=
+    inp_false_read pre suf i
+  have hrI : (fun j => InTape.read ((run scanTagM i (run scanTagM 1 c)).inputs j)) 1 = some false := by
+    show InTape.read ((run scanTagM i (run scanTagM 1 c)).inputs 1) = some false
+    rw [hidxI]; exact hbitI
+  have hsI : tagStep (run scanTagM i (run scanTagM 1 c)).state
+        (fun j => InTape.read ((run scanTagM i (run scanTagM 1 c)).inputs j))
+        (run scanTagM i (run scanTagM 1 c)).work.cell
+      = ((4 : Fin 17), false, Dir.N, dir1R) := by rw [hstI]; simp [tagStep, hrI]
+  have hrunDec : run scanTagM (i + 2) c = run scanTagM 1 (run scanTagM i (run scanTagM 1 c)) := by
+    rw [show i + 2 = 1 + (i + 1) by omega, run_add]; rfl
+  have hDecState : (run scanTagM (i + 2) c).state = (4 : Fin 17) := by
+    rw [hrunDec]; show (stepCfg scanTagM (run scanTagM i (run scanTagM 1 c))).state = _
+    simp only [stepCfg]; rw [hsI]
+  have hDecWl : (run scanTagM (i + 2) c).work.left = [] := by
+    rw [hrunDec]; show (stepCfg scanTagM (run scanTagM i (run scanTagM 1 c))).work.left = _
+    simp only [stepCfg]; rw [hsI]
+    simp [Tape.move, Tape.write, hwlI]
+  have hsD : tagStep (run scanTagM (i + 2) c).state
+        (fun j => InTape.read ((run scanTagM (i + 2) c).inputs j))
+        (run scanTagM (i + 2) c).work.cell
+      = ((7 : Fin 17), false, Dir.L, fun _ => Dir.N) := by rw [hDecState]; rfl
+  have hDec2State : (run scanTagM (i + 3) c).state = (7 : Fin 17) := by
+    show (stepCfg scanTagM (run scanTagM (i + 2) c)).state = _
+    simp only [stepCfg]; rw [hsD]
+  have hDec2Wl : (run scanTagM (i + 3) c).work.left = [] := by
+    show (stepCfg scanTagM (run scanTagM (i + 2) c)).work.left = _
+    simp only [stepCfg]; rw [hsD]
+    simp only [Tape.move, Tape.moveL, Tape.write]; rw [hDecWl]; rfl
+  have hDec2Cell : (run scanTagM (i + 3) c).work.cell = false := by
+    show (stepCfg scanTagM (run scanTagM (i + 2) c)).work.cell = false
+    simp only [stepCfg]; rw [hsD]
+    simp only [Tape.move, Tape.moveL, Tape.write]; rw [hDecWl]; rfl
+  have hsC : tagStep (run scanTagM (i + 3) c).state
+        (fun j => InTape.read ((run scanTagM (i + 3) c).inputs j))
+        (run scanTagM (i + 3) c).work.cell
+      = ((16 : Fin 17), false, Dir.N, fun _ => Dir.N) := by rw [hDec2State, hDec2Cell]; rfl
+  have hCState : (run scanTagM (i + 4) c).state = (16 : Fin 17) := by
+    show (stepCfg scanTagM (run scanTagM (i + 3) c)).state = _
+    simp only [stepCfg]; rw [hsC]
+  refine ⟨hCState, ?_⟩
+  show scanTagM.accept (run scanTagM (i + 4) c).state = false
+  rw [hCState]; decide
+
+
+/-! ## The iteration and the full verdict -/
+
+/-- Total steps of a token list. -/
+def tagSum (ts : List UCTok) : Nat := (ts.map tagSteps).sum
+
+theorem tagSum_cons (t : UCTok) (ts : List UCTok) :
+    tagSum (t :: ts) = tagSteps t + tagSum ts := by simp [tagSum]
+
+/-- Underflow step count of one token. -/
+def tagUnderSteps : UCTok → Nat
+  | .inp i => i + 4
+  | .not   => 4
+  | .and   => 5
+  | .or    => 5
+
+/-- **Underflow of any token.**  From the read state with an empty stack, the
+machine reaches the reject state in `tagUnderSteps t` steps. -/
+theorem scanTagM_underflow_token (t : UCTok) (pre suf : BinStr) (c : Config 2 scanTagM)
+    (hc : c.state = 0) (hin : c.inputs 1 = ⟨pre ++ tokBits t ++ suf, pre.length⟩)
+    (hw : c.work.left = []) :
+    (run scanTagM (tagUnderSteps t) c).state = (16 : Fin 17) ∧
+      scanTagM.accept (run scanTagM (tagUnderSteps t) c).state = false := by
+  cases t with
+  | inp i => exact scanTagM_underflow_inp i pre suf c hc hin hw
+  | not => exact scanTagM_underflow_not pre suf c hc hin hw
+  | and => exact scanTagM_underflow_and pre suf c hc hin hw
+  | or => exact scanTagM_underflow_or pre suf c hc hin hw
+
+/-- **The iteration invariant.**  From the read state at the start of
+`pre ++ encToks rest`, with counter `p`, the accept bit after `tagSum rest + 3`
+steps is `machineVerdict rest p`. -/
+theorem scanTagM_verdict_gen (rest : List UCTok) :
+    ∀ (p : Nat) (pre : BinStr) (c : Config 2 scanTagM),
+      c.state = 0 →
+      c.inputs 1 = ⟨pre ++ encToks rest, pre.length⟩ →
+      c.work.left = List.replicate p true →
+      scanTagM.accept (run scanTagM (tagSum rest + 3) c).state
+        = machineVerdict rest p := by
+  induction rest with
+  | nil =>
+      intro p pre c hc hin hw
+      have h0none : (fun i : Fin 2 => InTape.read (c.inputs i)) 1 = none := by
+        show InTape.read (c.inputs 1) = none
+        rw [hin]
+        rw [show encToks ([] : List UCTok) = [] from rfl, List.append_nil]
+        exact List.getElem?_eq_none (by simp)
+      show scanTagM.accept (run scanTagM (tagSum [] + 3) c).state = machineVerdict [] p
+      show scanTagM.accept (run scanTagM 3 c).state = machineVerdict [] p
+      rw [scanTagM_end c hc h0none p hw]
+      by_cases hp : p = 0
+      · rw [if_pos hp]
+        show scanTagM.accept (15 : Fin 17) = machineVerdict [] p
+        have h1 : scanTagM.accept (15 : Fin 17) = true := by decide
+        have h2 : machineVerdict [] p = true := by
+          rw [show machineVerdict [] p = decide (p = 0) from rfl]; simp [hp]
+        rw [h1, h2]
+      · rw [if_neg hp]
+        show scanTagM.accept (16 : Fin 17) = machineVerdict [] p
+        have h1 : scanTagM.accept (16 : Fin 17) = false := by decide
+        have h2 : machineVerdict [] p = false := by
+          rw [show machineVerdict [] p = decide (p = 0) from rfl]; simp [hp]
+        rw [h1, h2]
+  | cons t ts ih =>
+      intro p pre c hc hin hw
+      have hin' : c.inputs 1 = ⟨pre ++ tokBits t ++ encToks ts, pre.length⟩ := by
+        rw [hin]; simp [encToks, List.append_assoc]
+      by_cases hp : p = 0
+      · have hleft : c.work.left = [] := by rw [hw, hp]; rfl
+        have hu := scanTagM_underflow_token t pre (encToks ts) c hc hin' hleft
+        have hhalt : scanTagM.isHalt (run scanTagM (tagUnderSteps t) c).state = true := by
+          rw [hu.1]; decide
+        show scanTagM.accept (run scanTagM (tagSum (t :: ts) + 3) c).state = machineVerdict (t :: ts) p
+        rw [hp]
+        show scanTagM.accept (run scanTagM (tagSum (t :: ts) + 3) c).state = machineVerdict (t :: ts) 0
+        rw [show machineVerdict (t :: ts) 0 = false by simp [machineVerdict]]
+        have hle : tagUnderSteps t ≤ tagSum (t :: ts) + 3 := by
+          rw [tagSum_cons]
+          cases t <;> simp [tagUnderSteps, tagSteps] <;> omega
+        rw [show tagSum (t :: ts) + 3
+              = tagUnderSteps t + (tagSum (t :: ts) + 3 - tagUnderSteps t) by omega]
+        rw [Absorbing.accept_stable scanTagM_absorbing c (tagUnderSteps t) hhalt
+          (tagSum (t :: ts) + 3 - tagUnderSteps t)]
+        exact hu.2
+      · have hpk : 1 ≤ p := Nat.pos_of_ne_zero hp
+        have htok := scanTagM_token t pre (encToks ts) p hpk c hc hin' hw
+        have hc' : (run scanTagM (tagSteps t) c).state = (0 : Fin 17) := htok.1
+        have hi' : (run scanTagM (tagSteps t) c).inputs 1
+            = ⟨(pre ++ tokBits t) ++ encToks ts, (pre ++ tokBits t).length⟩ := by
+          rw [htok.2.1, List.length_append]
+        have hw' : (run scanTagM (tagSteps t) c).work.left
+            = List.replicate (p - 1 + tokArity t) true := htok.2.2
+        have hIH := ih (p - 1 + tokArity t) (pre ++ tokBits t) (run scanTagM (tagSteps t) c)
+          hc' hi' hw'
+        show scanTagM.accept (run scanTagM (tagSum (t :: ts) + 3) c).state = machineVerdict (t :: ts) p
+        rw [show machineVerdict (t :: ts) p = machineVerdict ts (p - 1 + tokArity t) by
+              simp only [machineVerdict, if_neg hp]]
+        rw [tagSum_cons, Nat.add_assoc, run_add]
+        exact hIH
+
+/-- The starting configuration of the scan on `encToks ts`. -/
+def tagStart (ts : List UCTok) : Config 2 scanTagM :=
+  { state := (0 : Fin 17)
+    inputs := fun i => if i = 0 then ⟨[], 0⟩ else ⟨encToks ts, 0⟩
+    work := (⟨[true], false, []⟩ : Tape) }
+
+/-- **The full scan verdict.**  On `encToks ts` the scan accepts iff the slot
+counter run `runPend ts 1` is zero. -/
+theorem TagScanVerdict :
+    ∀ ts : List UCTok,
+      scanTagM.accept (run scanTagM (tagSum ts + 3) (tagStart ts)).state
+        = decide (runPend ts 1 = some 0) := by
+  intro ts
+  have hgen := scanTagM_verdict_gen ts 1 [] (tagStart ts) rfl (by rfl) (by rfl)
+  rw [machineVerdict_eq ts 1] at hgen
+  simpa [tagSum, tagStart] using hgen
+
+/-- **Machine verdict is the arity-stack verdict.** -/
+theorem scanTagM_verdict_eq_runToks (ts : List UCTok) :
+    scanTagM.accept (run scanTagM (tagSum ts + 3) (tagStart ts)).state
+      = decide (runToks ts [1] = some []) := by
+  rw [TagScanVerdict ts]
+  have hiff := runPend_one_iff ts
+  by_cases h : runPend ts 1 = some 0
+  · have h' : runToks ts [1] = some [] := hiff.mp h
+    simp [h, h']
+  · have h' : ¬ (runToks ts [1] = some []) := fun hh => h (hiff.mpr hh)
+    simp [h, h']
+
+/-! ### Axiom footprints (verdict) -/
+
+#print axioms scanTagM_end
+#print axioms scanTagM_underflow_not
+#print axioms scanTagM_underflow_and
+#print axioms scanTagM_underflow_or
+#print axioms scanTagM_underflow_inp
+#print axioms scanTagM_underflow_token
+#print axioms scanTagM_verdict_gen
+#print axioms TagScanVerdict
+#print axioms scanTagM_verdict_eq_runToks
 
 end PVNP

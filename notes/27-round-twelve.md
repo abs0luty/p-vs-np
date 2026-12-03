@@ -1187,7 +1187,7 @@ staging theorem is claimed.
 
 ## The tag-reading scan: reading the witness directly
 
-`PVNP/GateTag.lean` (704 lines) removes the mask-staging step entirely: `scanTagM : Machine 2`
+`PVNP/GateTag.lean` (1178 lines) removes the mask-staging step entirely: `scanTagM : Machine 2`
 (17 states) reads tag bits from tape 1 (reading is allowed; the tape is read-only) and keeps the
 arity stack as `replicate p true` left of the work head. Decrement is `moveL` with the exposed cell
 revealing underflow; push is `write true`, `moveR`.
@@ -1202,9 +1202,17 @@ scanTagM_token : from the read state with the input head at pre ++ tokBits t ++ 
   and the stack is p - 1 + tokArity t
 ```
 
-**The iteration, named.** `TagScanVerdict : Prop` states that from `⟨encToks ts, 0⟩` on tape 1 with a
-one-slot stack, accept after `Σ tagSteps + 3` steps equals `decide (runToks ts [1] = some [])`. The
-per-token cycle it needs is proved; the list induction is stated exactly, not asserted.
+**The iteration, proved.** `TagScanVerdict` is a theorem: from `⟨encToks ts, 0⟩` on tape 1 with a
+one-slot stack, accept after `tagSum ts + 3` steps equals `decide (runPend ts 1 = some 0)`, by
+`scanTagM_verdict_gen` (induction; positive case via `scanTagM_token`, `p = 0` via the unified
+underflow `scanTagM_underflow_token` plus `Absorbing.accept_stable`, empty case via `scanTagM_end`).
+Composing with `runPend_one_iff`:
 
-**Remaining.** The iteration; the `countGate`/`allInpOK` accumulation (the `inp` cycle consumes but
-does not check the index); the clean-run composition and `RestOKGateClean`. Main build: 94 jobs.
+```
+scanTagM_verdict_eq_runToks : accept = decide (runToks ts [1] = some [])
+```
+
+so the tag-reading architecture is verified from one token through the whole-list verdict.
+
+**Remaining.** The `countGate`/`allInpOK` accumulation (the `inp` cycle consumes but does not check
+the index); the clean-run composition and `RestOKGateClean`. Main build: 94 jobs.
