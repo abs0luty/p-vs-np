@@ -194,6 +194,7 @@ lean/
   PVNP/PPTwoTapeCircuit.lean the two-tape compute-circuit, with an explicit polynomial gate bound
   PVNP/CNFBound.lean     gate-list length and CNF size bounds; conditional Karp capstone
   PVNP/CNFSerial.lean    prefix-free CNF serialisation and a verified emitter machine
+  PVNP/CNFSel.lean       the selector-clause machine for the orCNF guard layer
   PVNP/KarpLipton.lean   P/poly, the KL reduction, the isolated verification step
   PVNP/Degeneracy.lean   the old model's collapse, machine-checked
   PVNP/Tableau.lean      the Cook–Levin tableau: equivalence proved, with an explicit O(T³) gate bound
