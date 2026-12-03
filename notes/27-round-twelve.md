@@ -1273,3 +1273,28 @@ composition remain.
 interleaving the tag reader with the comparator and its reset, with a list iteration giving accept iff
 `allInpOK n ts` (static budget `k = |instance| + 1` suffices since `min i n ≤ n ≤ |x|`); then the
 accumulation, count comparison, and clean-run composition. Main build: 98 jobs; no `sorryAx`.
+
+## The index pass: `allInpOK` over the list
+
+`PVNP/GatePass.lean` (770 lines) builds `inpPassM : Machine 2`, a single 9-state control that
+interleaves the tag reader with the self-timed comparator. Non-`inp` tokens consume their tag and
+return; `inp i` enters the lockstep, compares against the private copy of `n` at tape 0 position 0,
+runs the probe/pop reset, and continues; `i ≥ n` halts rejecting; end of input accepts.
+
+The iteration lemma is exact:
+
+```
+inpPass_verdict_gen : from the read state at pre ++ encToks rest on tape 1,
+  tape 0 = ⟨encNat n ++ r0, 0⟩, blank work,
+  after passSum n rest + 1 steps, accept = allInpOK n rest
+```
+
+with `passSteps n (inp i) = 4·min i n + 4`, `not ↦ 2`, `and/or ↦ 3`. Failing indices are held
+false by `Absorbing.accept_stable` at their earlier halt. `pass_inp_ok` and `pass_inp_fail` give the
+per-token phase facts, and `inpPass_start` is the `startCfg` form.
+
+All three checks now have separate machine proofs: the arity scan (`TagScanVerdict`), the gate count
+(`countGateM_run_start`), and the index range (`inpPass_verdict_gen`). What remains is their sequential
+composition with clean handoffs, and the comparison of the emitted gate count against `s`.
+
+Main build: 100 jobs; no `sorryAx`.

@@ -178,6 +178,7 @@ lean/
   PVNP/GateTag.lean       the tag-reading scan machine with exact per-token cycles
   PVNP/GateCount.lean     the gate-count emission pass over the token region
   PVNP/GateInp.lean       saturating head rewind and the lockstep index/n comparator
+  PVNP/GatePass.lean      the index pass: allInpOK over the token list
   PVNP/LocalGateMachine.lean doubling, a constructor-level gate evaluator, and the loop invariant
   PVNP/LocalMulMachine.lean  general fixed-numeral multiplier, increment, and unary append
   PVNP/Avoid.lean        finite range avoidance, pigeonhole, and the JK/RW statements
