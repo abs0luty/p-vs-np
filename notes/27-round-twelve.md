@@ -1113,6 +1113,16 @@ from the baseline gap list.
 
 Main build: 88 jobs; footprints `[propext]` / `[propext, Quot.sound]`, no `sorryAx`.
 
+**Honest null result on the variable product.** A follow-up round attempted both Props and closed
+neither. The concrete obstacle is now recorded in the file: the model's input tapes are read-only
+(`InTape` carries only `data` and `pos`), so tape 1 cannot serve as scratch and the single writable
+work tape must shuttle. The attempted counted-rewind machine (`rewStep`/`rewindM`, per-state
+transitions clean, `rwS_succ_step`/`rwS1_succ_step` proved) did not converge on the whole-run lemma:
+closing the `Config` equality needed a `funext` plus truncated-subtraction argument on the input
+vector that `simp` either skipped or closed prematurely. The unfinished file was withdrawn, the
+baseline restored, and the design written into the gap note. This is an engineering failure in one
+round, not an impossibility claim; `UnaryMulVariableExists` and `PowBoundExists` remain open.
+
 ## The token-scan skeleton: one bit per slot
 
 `PVNP/GateScan.lean` (1086 lines) resolves the arity-encoding blocker and builds the scan machine's

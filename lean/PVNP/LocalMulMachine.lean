@@ -430,6 +430,28 @@ def PowBoundExists : Prop :=
 /-- The full offset with variable `M`. -/
 def UnaryOffsetFullExists : Prop := UnaryMulVariableExists ∧ PowBoundExists
 
+/-! ### Gap note: why `UnaryMulVariableExists` and `PowBoundExists` are open
+
+Both Props require driving the single work head, because the model's input tapes
+are **read-only** (`InTape` carries only `data` and `pos`; `moveL`/`moveR` change
+only `pos`), so neither tape can serve as writable scratch — the only read/write
+store is the one work tape with one head.
+
+The sub-step a repeated-emission product needs is a *counted rewind*: after an
+emission pass the witness head sits at position `m` and the work tape holds a run
+of emitted `true`s; walking the work head back across that run while dragging the
+witness head left (left moves saturate at `0`) returns the witness to `0` once
+the run is at least as long as `m`.  A machine realising exactly this
+(`rewStep`/`rewindM`, with entry `⟨rep K true, false, R⟩`, halt on the base
+`false`, `K+1` witness-left moves) has clean per-state transitions; the exact
+whole-run lemma requires shuttling the input-head positions through a
+`List`/`Function` extensionality argument that did not converge in this round.
+
+`PowBoundExists` additionally needs in-place doubling of a unary run on that one
+head (or a second writable tape, which the model lacks); the same extensionality
+cost applies.  Both Props therefore remain stated-but-unproved; no machine for
+them is claimed here. -/
+
 /-! ### Axiom footprints -/
 
 #print axioms mulNumeralM_absorbing
