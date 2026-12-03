@@ -174,6 +174,7 @@ lean/
   PVNP/GateMachine.lean   counter/rewind toolkit and a complete clean-run unary comparator
   PVNP/GateParse.lean     tape stack, tokenisation, parser agreement, and the token-scan reduction
   PVNP/LocalGateMachine.lean doubling, a constructor-level gate evaluator, and the loop invariant
+  PVNP/LocalMulMachine.lean  general fixed-numeral multiplier, increment, and unary append
   PVNP/Avoid.lean        finite range avoidance, pigeonhole, and the JK/RW statements
   PVNP/CircuitDAG.lean   fanout netlists and a faithful P/poly, with PFormula ⊆ PPoly
   PVNP/KarpLiptonDAG.lean  Karp–Lipton over the faithful P/poly

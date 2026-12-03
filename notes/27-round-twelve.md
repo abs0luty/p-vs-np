@@ -1082,3 +1082,33 @@ RestOKGateClean_of_engine : GateTokenScanEngine → ∃ Mg, RestOKGateClean Mg
 values 0/1/2 need a two-cell tag or unary slot encoding. Every sub-obligation around it is proved.
 
 Main build: 86 jobs; footprints `[propext]` / `[propext, Quot.sound]`, no `sorryAx`.
+
+## The multiplier round: general k, the increment, and the `+j` append
+
+`PVNP/LocalMulMachine.lean` (446 lines).
+
+**Fixed-numeral multiplication, all `k`.** `mulNumeralM k : Machine 2` (`Q = k+2`) reads tape 0 once
+and writes `k` trues per input symbol, with
+
+```
+mulNumeralM_run : (run (mulNumeralM k) ((k+1)*|x|+1) …).state = halt ∧
+                  … .work = ⟨replicate (k*|x|) true, false, []⟩
+mulNumeralM_inv : every symbol boundary, state R, head at t, k*t trues
+```
+
+supporting `mE_chain` (the downward emission chain `E_j →(k−j) E_k`), `mulNumeralM_symbol_pos`
+(one symbol in `k+1` steps), and `mulNumeralM_two` re-deriving the baseline `doubleM` as `k=2`.
+
+**Block increment.** `incrM_step`: one step appends a `true` to a unary run when the head sits on the
+blank past it — the `a ↦ a+1` primitive for the outer loop.
+
+**The `+j` append.** `emitTape1M_run`: reading tape 1 emits one `true` per symbol onto the work tape,
+appending unary `|y|` to the block left of the head, in `|y|+1` steps.
+
+**Precisely what is not built.** The variable-multiplier product `a*M` is stated as the `Prop`
+`UnaryMulVariableExists` (needs a nested re-scan of a variable-length run); the `2^n` outer bound as
+`PowBoundExists`; together they are `UnaryOffsetFullExists`. Fixed `M` is complete: product plus
+append gives `a·M + j`. The nested local-check loops and `RestOKLocalClean` reassembly are unchanged
+from the baseline gap list.
+
+Main build: 88 jobs; footprints `[propext]` / `[propext, Quot.sound]`, no `sorryAx`.
