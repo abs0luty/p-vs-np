@@ -722,3 +722,47 @@ same element.
 
 This is another self-correction of the first order: the earlier definitions were not merely
 incomplete, they made the target statement false.
+
+## Red-team audit: `CleanRun` is effectively uninhabited
+
+An adversarial vacuity audit of the new modules found one serious problem, and confirmed the rest.
+
+**The defect.** `Tape` is a zipper: `moveR` sets `left := cell :: left` and `right := right.tail`,
+and `moveL` is dual. Hence `left.length + right.length` never decreases — it is preserved when moving
+into existing cells and increases by one when moving off an end. `Tape.blank` has
+`left = right = []`, so **after any work-head move it is unreachable**. Since
+`CleanCfg c := c.work = Tape.blank ∧ heads at 0`, only machines that never move their work head can
+satisfy it.
+
+The composition itself is sound. The audit checked `seqStep_handoff` (control enters exactly one
+block), `seqAccept_inr` (the false copy cannot accept), and `seqM_run_first` (first halt at
+`t1 + 1 + t2`); the two `M2` copies cannot interact because control is single and the handoff bit is
+fixed. But the *use* is vacuous: `MCSPLenOK` ends with a non-blank tape, `ttNonemptyM` leaves heads
+forward, so no `LenOKClean` or `RestOKClean` witness exists, and `MCSPLocalVerifierPolyTime_of_clean`
+rests on an empty hypothesis.
+
+This is the failure mode of [note 23](23-model-degeneracy.md) **inverted**: the conditional is true
+because its hypothesis is uninhabited, not because its conclusion is empty.
+
+**The fix.** Redefine cleanliness semantically: the work tape is clean when every cell is `false` (the
+zipper structure is irrelevant — any all-false tape behaves extensionally like a blank one), and all
+input heads are at 0. Prove the tape-equivalence lemma ("any two all-false tapes are indistinguishable
+to any machine") and re-derive `CleanRun.comp` and the MCSP reassembly under the semantic notion.
+Until that lands, the `MCSPLocalClean` conditional is vacuous and should be read that way.
+
+**The rest of the audit.**
+
+* `InVNP` — sound. `InVP` is inhabited; `combine` overwrites only `[N, N+r)` and falls back to `x i`
+  (that fallback is exactly why `VP ⊆ VNP` works); a huge `N` cannot shoehorn an arbitrary family,
+  because the identity forces `f = 2^r · g` with `g ∈ VP`.
+* `CookLevinLang` — sound equivalence. The selector gadget pins correctly (`orCNF_sat_iff`), `padCNF`
+  pins `x`, and `witness_iff_SAT_witnessLenCNF` is real. It is not yet a Karp reduction:
+  `CNFPolySize` and `CNFMapPolyTime` are honestly named obligations, and the family may be
+  exponentially large.
+* `TseitinNet` — sound. `tseitinNet_sat` is stated at the fixed assignment `netAssign N σ`, not
+  existentially, so a model cannot ignore the inputs; `pinnedCNF_sat_iff` recovers agreement with `σ`.
+* `MCSPLenOK` — sound as far as it goes, but it proves no `lenOK_polyTime2`; the headline is a
+  `def : Prop`, and the phase machine is non-clean, so it cannot feed `LenOKClean`.
+* `Resolution.dpll_split_lemma` — sound and the intended existential form; it does not give a
+  size-preserving extraction, which the file already says.
+* `JKStatement`/`RWStatement` — `def`s with free `Prop` fields; they assert nothing.
