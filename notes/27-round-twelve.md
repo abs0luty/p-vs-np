@@ -926,3 +926,38 @@ family needs none of these, which is why it closes.
 
 Footprints: `[propext, Quot.sound]` for the roundtrip and run lemmas, `[propext]` for the
 conditional `cnfMapPolyTime_of_emits`. No `sorryAx`. Main build: 78 jobs.
+
+
+## The local-check machine: toolkit delivered, composite honestly open
+
+`PVNP/LocalCheckMachine.lean` (496 lines) does not prove `RestOKLocalClean`. It delivers the phase
+toolkit with exact run lemmas, which is the right granularity for this composite.
+
+**Random-access seek.** `seekM_run`: from a work tape `⟨L, true, replicate k true ++ false :: R⟩`,
+after `k+2` steps the head halts on the terminating `false` with the run preserved to the left and
+the input tapes untouched (`seekM_inputs`). This is the primitive a counter needs to walk to a
+computed offset.
+
+**Atomic comparator.** `eqCleanM` accepts exactly when the first bits of its two input tapes agree,
+in one step, heads never moving, work tape blank — so it is a genuine
+
+```
+eqCleanM_cleanRun : CleanRun eqCleanM len2 (fun a => decide (bitOf (a 0) 0 = bitOf (a 1) 0))
+```
+
+and it bridges to the specification: `eqCleanM_decides_localIterOK` (given the staged bits are the
+stored table value at `a*M+j` and the gate equation) and `eqCleanM_decides_outOK`.
+
+**Erase/rewind.** `clearM_run` overwrites a unary run with `false` in `k+2` steps; `clearM_allFalse`
+and `clearM_cleanCfg` turn that into a full clean handoff when the surrounding tape and the input
+heads are already clean.
+
+**The residual, named.** `LocalCheckMachineExists : Prop := ∃ Ml : Machine 2, RestOKLocalClean Ml`,
+with `localCheckMachineExists_iff` unfolding it. No axiom, no `sorry`; it is a statement.
+
+**What is missing, precisely.** (1) the witness decoder recovering `(n,s,tt)` and `(L,C,table)`;
+(2) unary multiplication building `a*M+j` (`seekM` advances across a run, it does not multiply);
+(3) the gate evaluator over `valBlock … .take j` and `assignOf n a` with counted child lookups;
+(4) the two nested loops `a < 2^n`, `j < M` with the per-block `outOK`; (5) global two-directional
+cleanup. The file states this list and claims none of it. Main build: 80 jobs; footprints
+`[propext]` / `[propext, Quot.sound]`.
