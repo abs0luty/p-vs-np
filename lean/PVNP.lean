@@ -12,6 +12,9 @@ import PVNP.MCSP
 import PVNP.MCSPDAG
 import PVNP.MCSPLocal
 import PVNP.MCSPLocalMachine
+import PVNP.MCSPLenOK
+import PVNP.MCSPLocalClean
+import PVNP.CleanRun
 import PVNP.Avoid
 import PVNP.DPLL
 import PVNP.Williamson

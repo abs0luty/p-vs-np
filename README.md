@@ -162,6 +162,9 @@ lean/
   PVNP/MCSPDAG.lean      MCSP over netlists, with MCSP → MCSPDAG and a refuted converse
   PVNP/MCSPLocal.lean    MCSP with local-consistency witnesses; InNP on a bounded-window checker
   PVNP/MCSPLocalMachine.lean two verified Machine 2 pieces and the exact remaining obligation
+  PVNP/CleanRun.lean      clean-run machines and unconditional && composition
+  PVNP/MCSPLocalClean.lean MCSP reassembly from clean-run engines
+  PVNP/MCSPLenOK.lean     the lenOK machine: phases and one halving sweep
   PVNP/Avoid.lean        finite range avoidance, pigeonhole, and the JK/RW statements
   PVNP/CircuitDAG.lean   fanout netlists and a faithful P/poly, with PFormula ⊆ PPoly
   PVNP/KarpLiptonDAG.lean  Karp–Lipton over the faithful P/poly

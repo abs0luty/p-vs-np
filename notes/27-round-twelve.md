@@ -249,16 +249,24 @@ rather than a new term. 61/61 AIG representatives verified.
 16,128 functions have AIG ≤ 7 but counted ≥ 8. The method reproduces the exact `n = 3` cost-7 set
 (18/18).
 
-**`n = 5`, exact through cost 5.** Depth-4 frontier 7,000,580 states; costs `0..5` are
-`12, 80, 640, 4,420, 24,544, 117,440`, so **147,136** functions have exact cost ≤ 5 and the
-remaining **4,294,820,160** have certified cost ≥ 6. The 2^32 functions fall into **616,126 NPN
-classes** (OEIS A000616; the canonicaliser reproduces 14 and 222 at `n = 3,4`), a reduction factor of
-about 6,971. Among the low-cost functions there are 75 NPN classes, with class-minimum histogram
-`{0:2, 1:1, 2:2, 3:7, 4:19, 5:44}`.
+**`n = 5`, exact through cost 6 — all 2^32 functions.** The full sweep was feasible: the depth-4
+frontier (7,000,580 states) plus two analytically composed gates, at an actual 0.025 s/sweep (the
+0.139 s estimate was 5.7× pessimistic; the produced set is only 672,256 distinct functions). Counted
+histogram: `12, 80, 640, 4,420, 24,544, 117,440, 525,120`, with **4,294,295,040** at ≥ 7. So 672,256
+functions have exact cost ≤ 6. Of the 616,126 NPN classes, 226 are resolved at ≤ 6 (75 at ≤ 5 and 151
+exactly at 6); 615,900 remain at ≥ 7.
+
+AIG model: `12, 80, 640, 4,420, 25,744, 141,680, 662,820`, with 4,294,131,900 at ≥ 7; 286 classes
+resolved at ≤ 6, 615,840 at ≥ 7.
+
+Verification: every counted cost-6 function — 525,120/525,120 — was reconstructed as an explicit
+6-gate circuit and checked on all 32 inputs; all 151 class representatives are certified against the
+exact 147,136-function cost ≤ 5 table. For AIG, 662,820/662,820 and 198/198. The method was validated
+by reproducing the exact `n = 4` histograms in both models.
 
 **Not certified.** Counted `n = 4`: 42,010 functions and 136 NPN classes at ≥ 8; AIG: 25,882 and 86.
-All `n = 5` costs ≥ 6: cost 6 would need the 7,000,580-state depth-4 frontier plus two gates, about
-7,808 scatter sweeps at 0.139 s each — roughly 18 minutes for the scatters alone — beyond the budget.
+For `n = 5`, exact costs ≥ 7: 4,294,295,040 counted and 4,294,131,900 AIG functions, and 615,900 /
+615,840 classes.
 
 ## The compute-circuit: a fanout netlist for the run
 
@@ -611,3 +619,60 @@ Discharging both turns the conditional into `KarpReductionCNF L`.
 The formula-based `MachineToCircuit` in `CookLevin.lean` remains a separate open gap and is not
 needed on this route: a `Netlist` is a DAG with shared subcircuits, which is why the netlist
 statement is the one that closes.
+
+## Clean-run composition and the reset gap
+
+`PVNP/CleanRun.lean` (836 lines) and `PVNP/MCSPLocalClean.lean` (100 lines) address the finding that
+`PolyTime2` is not closed under `&&`.
+
+**Design.** `CleanRun M len f` says `M` computes `f` within a polynomial bound, *first* halts at some
+`t`, and at that moment the work tape is blank and every head is at 0. The first-halt conjunct is
+essential: it pins the handoff to the moment the tape is known clean.
+
+**The sequencer.** `seqM M1 M2` has `Q = M1.Q + 2*M2.Q`: it runs `M1`; at `M1`'s halting state it
+hands off to one of two copies of `M2` selected by `M1`'s verdict bit. Both copies halt at the same
+horizon, but only the accepting copy can accept, which makes the composite absorbing. Proved:
+`seqM_absorbing`, the simulation stack (`Sim1`, `Sim2`, `sim1_start/step/handoff`, `sim2_step`,
+`sim1_run`, `sim2_run`), the run specification (`seqM_run_final`, `_halt`, `_accept`, `_first`,
+`_clean`), and the key closure
+
+```
+CleanRun.comp : CleanRun M1 len f → CleanRun M2 len g →
+    CleanRun (seqM M1 M2) len (fun a => f a && g a)
+```
+
+with horizon `t1 + 1 + t2` and packaged bound `(c1+c2+1)*(len args+1)^(max deg1 deg2)`. Also
+`CleanRun.toPolyTimeK`, `CleanRun.mono`, `CleanRun.lift12`, and a concrete non-vacuous instance
+`acceptNowM` (constant `true` at horizon 0).
+
+**Consequence for MCSP.** `MCSPLocalVerifierPolyTime_and_of_clean`:
+`LenOKClean Mlen → RestOKClean Mrest → PolyTime2 (fun x w => lenOK x && restOK x w)`, and the
+`MCSPLocalVerifierPolyTime` version. Still conditional on the two engine machines.
+
+**Honest limits.** `CleanRun` is deliberately strong — syntactically blank work tape, heads at 0 — so
+existing scanners such as `ttNonemptyM` do not satisfy it; giving them a counter/rewind discipline is
+future work. A `reset` *direction* is not expressible in this model, because a machine cannot detect
+the left end of the work tape; the reset obligation therefore sits on the component machines. The
+composition itself is unconditional.
+
+## The lenOK machine: phases and one halving sweep
+
+`PVNP/MCSPLenOK.lean` (862 lines) builds `lenOKM : Machine 2` (40 states) implementing the planned
+algorithm: scan the first unary prefix into `n` driver pairs, skip the second prefix, count the
+truth table as `u` value pairs, then sweep-halve the value counter once per driver.
+
+Proved: `lenOKM_absorbing`; the phase computation `phases_run` (after `phaseTotal x` steps the work
+tape is `sentinelCells ++ driverCells n ++ sepCells ++ driverCells u`); and the abstract halving sweep
+`sweep_run`: from `seD0S0` on `zipper l (flatPs ps)` with `SweepOK d0s0 ps`, after `2*|ps|+2` steps
+the state is `blankSt (foldPs d0s0 ps).1` and the tape is the folded zipper. Supporting definitions
+include the machine modes, `pairTrans`, `P`, `stepCfg_lenOK`, the zipper and fold operations,
+`SweepOK`, and the driver-cell and work-tape lemmas.
+
+Footprints: `init_run` is `[propext]`; the phase and sweep lemmas `[propext, Quot.sound]`;
+`lenOKM_absorbing` adds `Classical.choice`.
+
+**Remaining.** (1) the left-scan rewind from `rw0` back to `seD0S0`; (2) the round arithmetic —
+`foldPs` over the region pairs consumes one driver and halves the value statuses, with `countTrue`
+after `n` rounds equal to `u / 2^n`, rejecting on an odd value; (3) the final packaging into
+`LenOKPolyTime2 := PolyTime2 (fun x _ => lenOK x)` with horizon `phaseTotal + O((n+u+2)²)`, bounded by
+`100*(|x|+|w|+1)²`.

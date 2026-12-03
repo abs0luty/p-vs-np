@@ -603,3 +603,42 @@ failure at 127 was therefore not a calibration failure; only 101 and 197 were kn
 
 **And the periodic objective does not unlock reach.** It is the right object to search, but the same
 solvers still stall on `t = 31`, where a T-matrix exists. The objective was never the bottleneck.
+
+## Round fourteen: T(127), and an exact exclusion of every large-multiplier invariant
+
+Target: a periodic T-matrix of order 127, the smallest open case. No candidate was found, and the
+null has exact content.
+
+**QR family, exact.** 127 is prime; the QR subgroup has order 63 with orbits `{0}`, `QR`, `NQR`. All
+`8³ = 512` invariant assignments were enumerated: **minimum `E = 126`, zero T-matrices**. The 64
+minimisers have `R_j = −1` at every `j ≠ 0` (the Legendre/Paley states). `QR` is a `(127, 63, 31)`
+difference set, and the natural object has `|λ(χ)|² = 128 = 127 + 1` at all 126 nontrivial characters —
+the 127 analogue of the 599 near-miss. The minimisers are weight-infeasible: row sum 1, so
+`Σ rᵢ² = 1 ≠ 127`.
+
+**A stronger exact exclusion.** For an `H`-invariant state with `|H| = d`, the orbits have size 1 and
+`d`, so each row sum is `rᵢ = eᵢ + d·zᵢ` with `eᵢ ∈ {−1,0,1}`. The necessary condition `Σ rᵢ² = 127` is
+**unsatisfiable for every divisor `d ≥ 6` of 126**, i.e. `d ∈ {6,7,9,14,18,21,42,63,126}` (exhaustive
+square-sum check). Hence:
+
+> No T-matrix of order 127 is invariant under any multiplier subgroup of order `d ≥ 6`. Any T(127)
+> must have multiplier invariance of order at most 3.
+
+This covers the QR group (`d = 63`). Caveat: strict invariance; invariance up to a multiplier
+character or a sequence permutation is not covered. Exhaustive enumerations confirm the minima for
+`d = 126, 63, 42, 21, 18, 14`.
+
+**Local search, calibrated.** Thirteen runs of 420 s (6.72×10⁹ state evaluations) reached best
+`E = 112` at 127. The same solver recovers `T(13)`, `T(21)`, `T(31)` and `T(33)`, but fails known cases
+from `t = 35` upward, so its ceiling is about `t = 33` and the 127 null is uninformative about
+existence.
+
+**Structured routes.** Golay needs `t ≡ 1 (mod 4)`; 127 is 3 mod 4, blocked. Turyn needs `Turyn(32)`,
+unavailable. The `6m+1` arithmetic applies (`127 = 6·21+1 = 10² + 3·3²`), but published explicit
+sequences stop at `m ≤ 13`. Legendre pairs and quadruples construct `H`, not T-matrices. Base
+sequences leave `n ∈ [43, 63]`, outside the established range.
+
+**Verification.** An independent exact verifier was validated on `T(13)`, `T(21)`, `T(31)`, `T(33)`.
+
+So every strictly multiplier-invariant T(127) of order at least 6 is excluded; a generic T(127)
+remains open.
