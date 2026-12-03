@@ -172,6 +172,7 @@ lean/
   PVNP/RestOKParse.lean   restOK parse layer, two machines, and the exact local-check split
   PVNP/LocalCheckMachine.lean seek/compare/erase phases and the named local-check obligation
   PVNP/GateMachine.lean   counter/rewind toolkit and a complete clean-run unary comparator
+  PVNP/LocalGateMachine.lean doubling, a constructor-level gate evaluator, and the loop invariant
   PVNP/Avoid.lean        finite range avoidance, pigeonhole, and the JK/RW statements
   PVNP/CircuitDAG.lean   fanout netlists and a faithful P/poly, with PFormula ⊆ PPoly
   PVNP/KarpLiptonDAG.lean  Karp–Lipton over the faithful P/poly

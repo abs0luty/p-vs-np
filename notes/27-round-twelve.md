@@ -1008,3 +1008,35 @@ attempted; transplant the unary comparison to the work-tape block; fold `inputsL
 
 Main build: 82 jobs; footprints `[propext]` / `[propext, Quot.sound]` (`Classical.choice` only on
 `restOKGateFn_honest_true_iff`, inherited from `restOKFn_localWitness`). No `sorryAx`.
+
+## The local stage: doubling, a constructor-level evaluator, and the loop invariant
+
+`PVNP/LocalGateMachine.lean` (405 lines) adds the arithmetic and gate-evaluation pieces on top of the
+seek/compare/erase toolkit.
+
+**Doubling, exact.** `doubleM_run`: after `3·|x|+1` steps the machine halts with
+`2·|x|` `true`s on the work tape — a unary word of length `n` becomes one of length `2n`, with
+`doubleM_inv` giving the boundary invariant at every prefix. General numerals are not proved;
+`UnaryMulNumeralExists` states the `∀ k` obligation as a `Prop`, and `UnaryOffsetExists` states the
+`a*M+j` obligation — both open, neither an axiom.
+
+**Single-gate evaluator, exact and oracle-free.** `evalGateM` reads a gate code `encG g ++ pre` on
+tape 0 and the staged operand bits on tape 1, classifies `g` by its prefix, and writes
+`Gate.eval vals σ g` to the work cell. Per-constructor exact lemmas for `inp`, `const`, `not`, `and`,
+`or`, assembled in `evalGateM_correct`. It does not parse the unary child indices; the child values
+must already be staged, which is the boundary the file states.
+
+**The loop invariant, named and bridged.**
+`LocalCheckInvariant n gs table tt` is exactly the right-hand side of `localCheck_eq_forall` —
+`localIterOK` at every gate of every block plus `outOK` at block end — and
+
+```
+localCheckInvariant_iff_localCheck : LocalCheckInvariant n gs table tt ↔ localCheck n gs table tt = true
+```
+
+so a loop machine establishing it computes `localCheck`. No loop machine is built or claimed.
+
+**Remaining.** General `k` and the offset `a*M+j`; the nested loops `a < 2^n`, `j < M` driving
+offset/seek/evaluator/comparator; the witness decoder and global two-directional cleanup from the
+baseline file's list. Main build: 84 jobs; footprints `[propext]` / `[propext, Quot.sound]`, no
+`sorryAx`.
