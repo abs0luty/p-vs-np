@@ -187,6 +187,8 @@ lean/
   PVNP/GateDecomp.lean    the G1/G2/G3 decomposition and the three-phase assembly
   PVNP/GateBudgetPhase.lean the G2 phase obligation and the conditional assembly
   PVNP/GateValidate.lean  the ValidTokens core and the named G1/G2/G3 phase targets
+  PVNP/GateG1.lean        the exact G1 semantics, fuel/depth theory, and permissive counterexamples
+  PVNP/GateG1Machine.lean the proven G1 decision algorithm and the verified header phase
   PVNP/LocalGateMachine.lean doubling, a constructor-level gate evaluator, and the loop invariant
   PVNP/LocalMulMachine.lean  general fixed-numeral multiplier, increment, and unary append
   PVNP/MulVariable.lean   the variable unary product with an exact loop time
