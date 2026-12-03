@@ -18,6 +18,7 @@ import PVNP.RestOKParse
 import PVNP.CNFBound
 import PVNP.CNFSerial
 import PVNP.CNFSel
+import PVNP.CNFBig
 import PVNP.LocalCheckMachine
 import PVNP.LocalGateMachine
 import PVNP.LocalMulMachine
