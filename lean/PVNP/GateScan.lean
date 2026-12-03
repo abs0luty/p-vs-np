@@ -19,10 +19,11 @@ Part 2 builds the scan machine `scanM` that reads one staged token per cell from
 two input tapes (tape 0: "arity nonzero"; tape 1: "arity two") and drives the
 slot counter on the work tape, rejecting on underflow and accepting iff the
 counter is zero at the end.  Proved: `scanM_absorbing`, `scanM_init_step`, the
-per-token cycle `scanM_token`, `scanM_underflow`, `scanM_end`, and the
-staged-bit alignment `arityNZ_getElem?` / `arityTwo_getElem?`.  The full-list
-verdict is stated (not asserted) as `ScanMachineVerdict`; its remaining proof is
-the iteration of `scanM_token` over the list.
+per-token cycle `scanM_token`, `scanM_underflow`/`scanM_underflow1`/`scanM_underflow2`,
+`scanM_end`, and the staged-bit alignment `arityNZ_getElem?` /
+`arityTwo_getElem?`.  The iteration `scanM_verdict_gen` proves the full-list
+verdict `ScanMachineVerdict`, and `scanM_verdict_eq_runToks` identifies the
+machine's acceptance with `runToks ts [1] = some []`.
 
 No `sorry`, no `axiom`, no `native_decide`; imports are `PVNP.GateParse`.
 -/
@@ -274,6 +275,11 @@ halt accept / reject. -/
 def tokArityB (b0 b1 : Bool) : Nat :=
   if b0 then (if b1 then 2 else 1) else 0
 
+/-- The two staged bits decode to the token's arity. -/
+theorem tokArityB_decide (t : UCTok) :
+    tokArityB (decide (0 < tokArity t)) (decide (tokArity t = 2)) = tokArity t := by
+  rcases tokArity_cases t with h | h | h <;> rw [h] <;> simp [tokArityB]
+
 /-- Number of steps of one token cycle for the staged bits (valid path). -/
 def tokStepsB (b0 b1 : Bool) : Nat :=
   if b0 then (if b1 then 5 else 4) else 3
@@ -391,6 +397,96 @@ theorem scanM_underflow (c : Config 2 scanM) (hc : c.state = 1)
     show scanM.accept (stepCfg scanM (run scanM 2 c)).state = false
     rw [hstate]
     decide
+
+/-- **Underflow, arity one.**  Read state, empty counter, staged bits `true`,
+`false`: reject in three steps. -/
+theorem scanM_underflow1 (c : Config 2 scanM) (hc : c.state = 1)
+    (hw : c.work.left = [])
+    (h0 : (fun i : Fin 2 => InTape.read (c.inputs i)) 0 = some true)
+    (h1 : (fun i : Fin 2 => InTape.read (c.inputs i)) 1 = some false) :
+    (run scanM 3 c).state = (10 : Fin 15) ∧
+      scanM.accept (run scanM 3 c).state = false := by
+  have hs1 : scanStep c.state (fun i => InTape.read (c.inputs i)) c.work.cell
+      = ((3 : Fin 15), false, Dir.N, fun _ => Dir.R) := by
+    rw [hc]; simp [scanM, scanStep, h0, h1]
+  have hc1 : (run scanM 1 c).state = (3 : Fin 15) := by
+    show (stepCfg scanM c).state = (3 : Fin 15)
+    simp only [stepCfg]; rw [hs1]
+  have hw1 : (run scanM 1 c).work.left = [] := by
+    show (stepCfg scanM c).work.left = []
+    simp only [stepCfg]; rw [hs1]
+    simp [Tape.move, Tape.write, hw]
+  have hs2 : scanStep (run scanM 1 c).state
+      (fun i => InTape.read ((run scanM 1 c).inputs i)) (run scanM 1 c).work.cell
+      = ((12 : Fin 15), false, Dir.L, fun _ => Dir.N) := by
+    rw [hc1]; rfl
+  have hc2 : (run scanM 2 c).state = (12 : Fin 15) := by
+    show (stepCfg scanM (run scanM 1 c)).state = (12 : Fin 15)
+    simp only [stepCfg]; rw [hs2]
+  have hcell2 : (run scanM 2 c).work.cell = false := by
+    show (stepCfg scanM (run scanM 1 c)).work.cell = false
+    simp only [stepCfg]; rw [hs2]
+    simp [Tape.move, Tape.moveL, Tape.write, hw1]
+  have hs3 : scanStep (run scanM 2 c).state
+      (fun i => InTape.read ((run scanM 2 c).inputs i)) (run scanM 2 c).work.cell
+      = ((10 : Fin 15), false, Dir.N, fun _ => Dir.N) := by
+    rw [hc2, hcell2]; rfl
+  refine ⟨?_, ?_⟩
+  · show (run scanM 3 c).state = (10 : Fin 15)
+    have hstate : (stepCfg scanM (run scanM 2 c)).state = (10 : Fin 15) := by
+      simp only [stepCfg]; rw [hs3]
+    show (stepCfg scanM (run scanM 2 c)).state = (10 : Fin 15)
+    exact hstate
+  · show scanM.accept (run scanM 3 c).state = false
+    have hstate : (stepCfg scanM (run scanM 2 c)).state = (10 : Fin 15) := by
+      simp only [stepCfg]; rw [hs3]
+    show scanM.accept (stepCfg scanM (run scanM 2 c)).state = false
+    rw [hstate]; decide
+
+/-- **Underflow, arity two.**  Read state, empty counter, staged bits `true`,
+`true`: reject in three steps. -/
+theorem scanM_underflow2 (c : Config 2 scanM) (hc : c.state = 1)
+    (hw : c.work.left = [])
+    (h0 : (fun i : Fin 2 => InTape.read (c.inputs i)) 0 = some true)
+    (h1 : (fun i : Fin 2 => InTape.read (c.inputs i)) 1 = some true) :
+    (run scanM 3 c).state = (10 : Fin 15) ∧
+      scanM.accept (run scanM 3 c).state = false := by
+  have hs1 : scanStep c.state (fun i => InTape.read (c.inputs i)) c.work.cell
+      = ((4 : Fin 15), false, Dir.N, fun _ => Dir.R) := by
+    rw [hc]; simp [scanM, scanStep, h0, h1]
+  have hc1 : (run scanM 1 c).state = (4 : Fin 15) := by
+    show (stepCfg scanM c).state = (4 : Fin 15)
+    simp only [stepCfg]; rw [hs1]
+  have hw1 : (run scanM 1 c).work.left = [] := by
+    show (stepCfg scanM c).work.left = []
+    simp only [stepCfg]; rw [hs1]
+    simp [Tape.move, Tape.write, hw]
+  have hs2 : scanStep (run scanM 1 c).state
+      (fun i => InTape.read ((run scanM 1 c).inputs i)) (run scanM 1 c).work.cell
+      = ((13 : Fin 15), false, Dir.L, fun _ => Dir.N) := by
+    rw [hc1]; rfl
+  have hc2 : (run scanM 2 c).state = (13 : Fin 15) := by
+    show (stepCfg scanM (run scanM 1 c)).state = (13 : Fin 15)
+    simp only [stepCfg]; rw [hs2]
+  have hcell2 : (run scanM 2 c).work.cell = false := by
+    show (stepCfg scanM (run scanM 1 c)).work.cell = false
+    simp only [stepCfg]; rw [hs2]
+    simp [Tape.move, Tape.moveL, Tape.write, hw1]
+  have hs3 : scanStep (run scanM 2 c).state
+      (fun i => InTape.read ((run scanM 2 c).inputs i)) (run scanM 2 c).work.cell
+      = ((10 : Fin 15), false, Dir.N, fun _ => Dir.N) := by
+    rw [hc2, hcell2]; rfl
+  refine ⟨?_, ?_⟩
+  · show (run scanM 3 c).state = (10 : Fin 15)
+    have hstate : (stepCfg scanM (run scanM 2 c)).state = (10 : Fin 15) := by
+      simp only [stepCfg]; rw [hs3]
+    show (stepCfg scanM (run scanM 2 c)).state = (10 : Fin 15)
+    exact hstate
+  · show scanM.accept (run scanM 3 c).state = false
+    have hstate : (stepCfg scanM (run scanM 2 c)).state = (10 : Fin 15) := by
+      simp only [stepCfg]; rw [hs3]
+    show scanM.accept (stepCfg scanM (run scanM 2 c)).state = false
+    rw [hstate]; decide
 
 /-- **The final phase.**  From the read state with the counter `p` and the input
 exhausted, three steps reach accept iff `p = 0`. -/
@@ -718,7 +814,161 @@ theorem scanM_token (c : Config 2 scanM) (hc : c.state = 1) (p : Nat) (hp : 1 �
                   simp [tokArityB]; omega]
             exact h.2.2
 
-/-! ### Staged token masks and the remaining verdict obligation -/
+/-! ### Pure verdict functions for the scan -/
+
+/-- The staged bit 0 of a token ("arity nonzero"). -/
+def bitAZ (t : UCTok) : Bool := decide (0 < tokArity t)
+
+/-- The staged bit 1 of a token ("arity two"). -/
+def bitTwo (t : UCTok) : Bool := decide (tokArity t = 2)
+
+/-- Steps of one token cycle. -/
+def stepsB (t : UCTok) : Nat := tokStepsB (bitAZ t) (bitTwo t)
+
+/-- Steps of a whole token list. -/
+def stepsRest (ts : List UCTok) : Nat := (ts.map stepsB).sum
+
+/-- The verdict the scan machine computes, read directly off the token list. -/
+def machineVerdict : List UCTok → Nat → Bool
+  | [], p => decide (p = 0)
+  | t :: ts, p => if p = 0 then false else machineVerdict ts (p - 1 + tokArity t)
+
+theorem stepsRest_cons (t : UCTok) (ts : List UCTok) :
+    stepsRest (t :: ts) = stepsB t + stepsRest ts := by
+  simp [stepsRest]
+
+/-- **The machine's token-level verdict is the slot-counter verdict.** -/
+theorem machineVerdict_eq (ts : List UCTok) :
+    ∀ p, machineVerdict ts p = decide (runPend ts p = some 0) := by
+  intro p
+  induction ts generalizing p with
+  | nil => simp [machineVerdict, runPend]
+  | cons t ts ih =>
+      by_cases hp : p = 0
+      · subst hp
+        simp [machineVerdict, runPend, stepPend]
+      · simp [machineVerdict, runPend, stepPend, hp, ih]
+
+/-- **The iteration invariant.**  From the read state at input position `k`, with
+counter `p`, if the two staged tapes realise the token list `rest` from that
+position (bits `bitAZ` / `bitTwo`, and tape 0 reads `none` after the list), then
+the machine's accept bit after `stepsRest rest + 3` steps is
+`machineVerdict rest p`. -/
+theorem scanM_verdict_gen (rest : List UCTok) :
+    ∀ (p k : Nat) (m0 m1 : BinStr) (c : Config 2 scanM),
+      c.state = 1 →
+      c.inputs 0 = (⟨m0, k⟩ : InTape) →
+      c.inputs 1 = (⟨m1, k⟩ : InTape) →
+      c.work.left = List.replicate p true →
+      (∀ j, j < rest.length → m0[k + j]? = (rest[j]?).map bitAZ) →
+      (∀ j, j < rest.length → m1[k + j]? = (rest[j]?).map bitTwo) →
+      m0[k + rest.length]? = none →
+      scanM.accept (run scanM (stepsRest rest + 3) c).state = machineVerdict rest p := by
+  induction rest with
+  | nil =>
+      intro p k m0 m1 c hc hi0 hi1 hw _ _ hend
+      have h0none : (fun i : Fin 2 => InTape.read (c.inputs i)) 0 = none := by
+        show InTape.read (c.inputs 0) = none
+        rw [hi0]
+        show m0[k]? = none
+        simpa using hend
+      show scanM.accept (run scanM (0 + 3) c).state = machineVerdict [] p
+      rw [scanM_end c hc h0none p hw]
+      by_cases hp : p = 0
+      · rw [if_pos hp]
+        show scanM.accept (9 : Fin 15) = machineVerdict [] p
+        have h1 : scanM.accept (9 : Fin 15) = true := by decide
+        have h2 : machineVerdict [] p = true := by
+          rw [show machineVerdict [] p = decide (p = 0) from rfl]
+          simp [hp]
+        rw [h1, h2]
+      · rw [if_neg hp]
+        show scanM.accept (10 : Fin 15) = machineVerdict [] p
+        have h1 : scanM.accept (10 : Fin 15) = false := by decide
+        have h2 : machineVerdict [] p = false := by
+          rw [show machineVerdict [] p = decide (p = 0) from rfl]
+          simp [hp]
+        rw [h1, h2]
+  | cons t ts ih =>
+      intro p k m0 m1 c hc hi0 hi1 hw h0 h1 hend
+      have h0k : m0[k]? = some (bitAZ t) := by
+        have := h0 0 (by simp)
+        simpa using this
+      have h1k : m1[k]? = some (bitTwo t) := by
+        have := h1 0 (by simp)
+        simpa using this
+      have hread0 : (fun i : Fin 2 => InTape.read (c.inputs i)) 0 = some (bitAZ t) := by
+        show InTape.read (c.inputs 0) = some (bitAZ t)
+        rw [hi0]; exact h0k
+      have hread1 : (fun i : Fin 2 => InTape.read (c.inputs i)) 1 = some (bitTwo t) := by
+        show InTape.read (c.inputs 1) = some (bitTwo t)
+        rw [hi1]; exact h1k
+      by_cases hp : p = 0
+      · -- underflow
+        have hleft : c.work.left = [] := by rw [hw, hp]; rfl
+        have hst3 : (run scanM 3 c).state = (10 : Fin 15) := by
+          cases hA : bitAZ t <;> cases hB : bitTwo t
+          · exact (scanM_underflow c hc hleft (by simpa [hA] using hread0)).1
+          · exact (scanM_underflow c hc hleft (by simpa [hA] using hread0)).1
+          · exact (scanM_underflow1 c hc hleft (by simpa [hA] using hread0) (by simpa [hB] using hread1)).1
+          · exact (scanM_underflow2 c hc hleft (by simpa [hA] using hread0) (by simpa [hB] using hread1)).1
+        have hacc3 : scanM.accept (run scanM 3 c).state = false := by
+          cases hA : bitAZ t <;> cases hB : bitTwo t
+          · exact (scanM_underflow c hc hleft (by simpa [hA] using hread0)).2
+          · exact (scanM_underflow c hc hleft (by simpa [hA] using hread0)).2
+          · exact (scanM_underflow1 c hc hleft (by simpa [hA] using hread0) (by simpa [hB] using hread1)).2
+          · exact (scanM_underflow2 c hc hleft (by simpa [hA] using hread0) (by simpa [hB] using hread1)).2
+        have hhalt : scanM.isHalt (run scanM 3 c).state = true := by
+          rw [hst3]; decide
+        show scanM.accept (run scanM (stepsRest (t :: ts) + 3) c).state = machineVerdict (t :: ts) p
+        rw [hp]
+        show scanM.accept (run scanM (stepsRest (t :: ts) + 3) c).state = machineVerdict (t :: ts) 0
+        rw [show machineVerdict (t :: ts) 0 = false by simp [machineVerdict]]
+        rw [show stepsRest (t :: ts) + 3 = 3 + stepsRest (t :: ts) by omega]
+        rw [Absorbing.accept_stable scanM_absorbing c 3 hhalt (stepsRest (t :: ts))]
+        exact hacc3
+      · -- one positive cycle
+        have hpk : 1 ≤ p := Nat.pos_of_ne_zero hp
+        have htok := scanM_token c hc p hpk hw (bitAZ t) (bitTwo t) hread0 hread1
+        have hc' : (run scanM (stepsB t) c).state = (1 : Fin 15) := htok.1
+        have hi0' : (run scanM (stepsB t) c).inputs 0 = (⟨m0, k + 1⟩ : InTape) := by
+          simp only [stepsB]
+          rw [htok.2.1]
+          show InTape.move (c.inputs 0) Dir.R = (⟨m0, k + 1⟩ : InTape)
+          rw [hi0]; rfl
+        have hi1' : (run scanM (stepsB t) c).inputs 1 = (⟨m1, k + 1⟩ : InTape) := by
+          simp only [stepsB]
+          rw [htok.2.1]
+          show InTape.move (c.inputs 1) Dir.R = (⟨m1, k + 1⟩ : InTape)
+          rw [hi1]; rfl
+        have hw' : (run scanM (stepsB t) c).work.left
+            = List.replicate (p - 1 + tokArity t) true := by
+          simp only [stepsB]
+          rw [htok.2.2]
+          simp only [bitAZ, bitTwo, tokArityB_decide]
+        have h0' : ∀ j, j < ts.length → m0[(k + 1) + j]? = (ts[j]?).map bitAZ := by
+          intro j hj
+          have h := h0 (j + 1) (by simp only [List.length_cons]; omega)
+          rw [show k + (j + 1) = (k + 1) + j by omega] at h
+          rwa [List.getElem?_cons_succ] at h
+        have h1' : ∀ j, j < ts.length → m1[(k + 1) + j]? = (ts[j]?).map bitTwo := by
+          intro j hj
+          have h := h1 (j + 1) (by simp only [List.length_cons]; omega)
+          rw [show k + (j + 1) = (k + 1) + j by omega] at h
+          rwa [List.getElem?_cons_succ] at h
+        have hend' : m0[(k + 1) + ts.length]? = none := by
+          rw [show (k + 1) + ts.length = k + (t :: ts).length by
+                simp only [List.length_cons]; omega]
+          exact hend
+        have hIH := ih (p - 1 + tokArity t) (k + 1) m0 m1 (run scanM (stepsB t) c)
+          hc' hi0' hi1' hw' h0' h1' hend'
+        show scanM.accept (run scanM (stepsRest (t :: ts) + 3) c).state = machineVerdict (t :: ts) p
+        rw [show machineVerdict (t :: ts) p = machineVerdict ts (p - 1 + tokArity t) by
+              simp only [machineVerdict, if_neg hp]]
+        rw [stepsRest_cons, Nat.add_assoc, run_add]
+        exact hIH
+
+/-! ### Staged token masks and the full verdict -/
 
 /-- Tape 0 of the staged region: one bit per token, "arity is nonzero". -/
 def arityNZ (ts : List UCTok) : BinStr := ts.map (fun t => decide (0 < tokArity t))
@@ -735,29 +985,63 @@ theorem arityTwo_getElem? (ts : List UCTok) (k : Nat) :
     (arityTwo ts)[k]? = (ts[k]?).map (fun t => decide (tokArity t = 2)) := by
   simp [arityTwo, List.getElem?_map]
 
-/-- The two staged bits decode to the token's arity. -/
-theorem tokArityB_decide (t : UCTok) :
-    tokArityB (decide (0 < tokArity t)) (decide (tokArity t = 2)) = tokArity t := by
-  rcases tokArity_cases t with h | h | h <;> rw [h] <;> simp [tokArityB]
 
-/-- **The remaining machine obligation, stated exactly.**  On a staged token list
-the scan machine halts, within `1 + Σ tokStepsB + 3` steps, with acceptance
-exactly the verdict of the slot counter `runPend`, hence (by
-`runPend_one_iff`) exactly the verdict of the arity stack `runToks`.
+/-- **The full scan verdict.**  On a staged token list the scan machine halts,
+within `stepsRest ts + 1 + 3` steps, with acceptance exactly `decide (runPend ts 1 = some 0)`.
+The proof is `scanM_verdict_gen`: initialisation puts one slot, the induction of
+`scanM_verdict_gen` applies `scanM_token` per token and `scanM_end` at the end,
+and underflow is handled by `scanM_underflow`, `scanM_underflow1`,
+`scanM_underflow2`. -/
+theorem ScanMachineVerdict :
+    ∀ ts : List UCTok,
+      scanM.accept
+        (run scanM (stepsRest ts + 1 + 3)
+          (startCfg scanM (fun i => if i = 0 then arityNZ ts else arityTwo ts))).state
+        = decide (runPend ts 1 = some 0) := by
+  intro ts
+  let f : Fin 2 → BinStr := fun i => if i = 0 then arityNZ ts else arityTwo ts
+  have hinit := scanM_init_step (startCfg scanM f) rfl
+  have hc1 : (run scanM 1 (startCfg scanM f)).state = (1 : Fin 15) := hinit.1
+  have hi1 : (run scanM 1 (startCfg scanM f)).inputs = (startCfg scanM f).inputs := hinit.2.2
+  have hw1 : (run scanM 1 (startCfg scanM f)).work.left = List.replicate 1 true := by
+    rw [show run scanM 1 (startCfg scanM f) = stepCfg scanM (startCfg scanM f) from rfl,
+      hinit.2.1]
+    rfl
+  have hleft0 : (run scanM 1 (startCfg scanM f)).inputs 0 = (⟨arityNZ ts, 0⟩ : InTape) := by
+    rw [hi1]; rfl
+  have hleft1 : (run scanM 1 (startCfg scanM f)).inputs 1 = (⟨arityTwo ts, 0⟩ : InTape) := by
+    rw [hi1]; rfl
+  have h0 : ∀ j, j < ts.length → (arityNZ ts)[0 + j]? = (ts[j]?).map bitAZ := by
+    intro j hj
+    rw [show 0 + j = j by omega, arityNZ_getElem?]
+    rfl
+  have h1m : ∀ j, j < ts.length → (arityTwo ts)[0 + j]? = (ts[j]?).map bitTwo := by
+    intro j hj
+    rw [show 0 + j = j by omega, arityTwo_getElem?]
+    rfl
+  have hend : (arityNZ ts)[0 + ts.length]? = none := by
+    rw [show 0 + ts.length = ts.length by omega]
+    exact List.getElem?_eq_none (by simp [arityNZ])
+  have hgen := scanM_verdict_gen ts 1 0 (arityNZ ts) (arityTwo ts)
+    (run scanM 1 (startCfg scanM f)) hc1 hleft0 hleft1 hw1 h0 h1m hend
+  rw [machineVerdict_eq ts 1] at hgen
+  rw [show stepsRest ts + 1 + 3 = 1 + (stepsRest ts + 3) by omega, run_add]
+  exact hgen
 
-The phases are `scanM_init_step` (one slot), the per-token cycle
-`scanM_token` (read/decrement/check/increment, returning to the read state with
-the counter updated), `scanM_underflow` (arity-zero underflow rejects in three
-steps) and `scanM_end` (the final phase accepts iff the counter is zero).  What
-is not yet proved is the iteration of `scanM_token` over a token list with the
-staged-bit alignment supplied by `arityNZ_getElem?` / `arityTwo_getElem?`; that
-iteration is exactly `ScanMachineVerdict`. -/
-def ScanMachineVerdict : Prop :=
-  ∀ ts : List UCTok,
+/-- **Machine verdict is the stack verdict.**  Acceptance of the scan is exactly
+`runToks ts [1] = some []`. -/
+theorem scanM_verdict_eq_runToks (ts : List UCTok) :
     scanM.accept
-      (run scanM ((ts.map (fun t => tokStepsB (decide (0 < tokArity t)) (decide (tokArity t = 2)))).sum + 1 + 3)
+      (run scanM (stepsRest ts + 1 + 3)
         (startCfg scanM (fun i => if i = 0 then arityNZ ts else arityTwo ts))).state
-      = decide (runPend ts 1 = some 0)
+      = decide (runToks ts [1] = some []) := by
+  rw [ScanMachineVerdict ts]
+  have hiff := runPend_one_iff ts
+  by_cases h : runPend ts 1 = some 0
+  · have h' : runToks ts [1] = some [] := hiff.mp h
+    simp [h, h']
+  · have h' : ¬ (runToks ts [1] = some []) := fun hh => h (hiff.mpr hh)
+    simp [h, h']
 
 /-- The one-slot initialisation, specialized to the staged start. -/
 theorem scanM_start_one (ts : List UCTok) :
@@ -782,12 +1066,19 @@ theorem scanM_start_one (ts : List UCTok) :
 #print axioms scanM_absorbing
 #print axioms scanM_init_step
 #print axioms scanM_underflow
+#print axioms scanM_underflow1
+#print axioms scanM_underflow2
 #print axioms scanM_end
 #print axioms scanM_start_one
 #print axioms scanM_token0
 #print axioms scanM_token1
 #print axioms scanM_token2
 #print axioms scanM_token
+#print axioms scanM_verdict_gen
+#print axioms ScanMachineVerdict
+#print axioms scanM_verdict_eq_runToks
+#print axioms machineVerdict_eq
+#print axioms stepsRest_cons
 #print axioms arityNZ_getElem?
 #print axioms arityTwo_getElem?
 #print axioms tokArityB_decide

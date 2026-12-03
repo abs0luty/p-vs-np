@@ -173,7 +173,7 @@ lean/
   PVNP/LocalCheckMachine.lean seek/compare/erase phases and the named local-check obligation
   PVNP/GateMachine.lean   counter/rewind toolkit and a complete clean-run unary comparator
   PVNP/GateParse.lean     tape stack, tokenisation, parser agreement, and the token-scan reduction
-  PVNP/GateScan.lean      bit-per-slot arity encoding and the token-scan machine core
+  PVNP/GateScan.lean      bit-per-slot arity encoding and the proved token-scan verdict
   PVNP/LocalGateMachine.lean doubling, a constructor-level gate evaluator, and the loop invariant
   PVNP/LocalMulMachine.lean  general fixed-numeral multiplier, increment, and unary append
   PVNP/Avoid.lean        finite range avoidance, pigeonhole, and the JK/RW statements

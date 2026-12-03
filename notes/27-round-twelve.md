@@ -1115,7 +1115,7 @@ Main build: 88 jobs; footprints `[propext]` / `[propext, Quot.sound]`, no `sorry
 
 ## The token-scan skeleton: one bit per slot
 
-`PVNP/GateScan.lean` (795 lines) resolves the arity-encoding blocker and builds the scan machine's
+`PVNP/GateScan.lean` (1086 lines) resolves the arity-encoding blocker and builds the scan machine's
 core.
 
 **One bit per slot suffices.** `runToks`' stack only ever holds `1` and `2` (`pushArity` pushes
@@ -1135,9 +1135,18 @@ nonzero, tape 1: arity two) and drives the slot counter. Exact phases: `scanM_st
 state with counter `p − 1 + tokArityB b0 b1` in `3/4/5` steps), `scanM_underflow` (arity-zero
 underflow rejects in three steps), `scanM_end` (accepts iff the counter is zero).
 
-**The remaining iteration, named.** `ScanMachineVerdict : Prop` states that accept after
-`Σ tokStepsB + 1 + 3` steps equals `decide (runPend ts 1 = some 0)`; its proof is the list induction on
-`scanM_token` with the alignment lemmas `arityNZ_getElem?` / `arityTwo_getElem?`.
+**The iteration, proved.** `ScanMachineVerdict` is now a theorem: accept after `Σ tokStepsB + 1 + 3`
+steps equals `decide (runPend ts 1 = some 0)`. The proof is `scanM_verdict_gen`, an induction on the
+remaining token list maintaining state, head offset, counter `runPend rest p`, and the two staging
+hypotheses (`m0[k+j]?`, `m1[k+j]?` carry the token bits), with underflow covered on all three token
+paths (`scanM_underflow`, `scanM_underflow1`, `scanM_underflow2`). Composing with `runPend_one_iff`
+gives the machine-level agreement
+
+```
+scanM_verdict_eq_runToks : accept = decide (runToks ts [1] = some [])
+```
+
+which is the counterpart of `parseC_parseToks_agree`.
 
 **Honest deviation.** Tokens are staged on the input tapes, not a work-tape region: a single work head
 cannot read a token region while the stack grows toward it. Recorded in the file. The full engine
