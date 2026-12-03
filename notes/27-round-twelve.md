@@ -1216,3 +1216,22 @@ so the tag-reading architecture is verified from one token through the whole-lis
 
 **Remaining.** The `countGate`/`allInpOK` accumulation (the `inp` cycle consumes but does not check
 the index); the clean-run composition and `RestOKGateClean`. Main build: 94 jobs.
+
+## The gate-count pass
+
+`PVNP/GateCount.lean` (517 lines): `countGateM : Machine 2` reads the tag bits from tape 1 and emits
+one `true` per gate token, extending the same work run as the stack. Per-token cycles exact:
+`countGateM_inp` (`i+2` steps, no emission), `countGateM_not` (2, emit), `countGateM_and` /
+`countGateM_or` (3, emit), unified in `countGateM_token` with `countSteps t = |tokBits t|` and
+emission `if tokIsGate t then 1 else 0`. The list run `countGateM_run` carries the counter
+`p + countGate rest`, and
+
+```
+countGateM_run_start : after |encToks ts| + 1 steps, halted accepting,
+  tape 1 head at |encToks ts|, work.left = replicate (countGate ts) true
+```
+
+with `countLen_eq_encToks` identifying the step count with the token-region length.
+
+**Remaining.** `allInpOK` (the `inp` cycle consumes but does not check the index); comparing the
+emitted count to `s`; the clean-run composition. Main build: 96 jobs; no `sorryAx`.
