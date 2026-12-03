@@ -189,6 +189,8 @@ lean/
   PVNP/GateValidate.lean  the ValidTokens core and the named G1/G2/G3 phase targets
   PVNP/LocalGateMachine.lean doubling, a constructor-level gate evaluator, and the loop invariant
   PVNP/LocalMulMachine.lean  general fixed-numeral multiplier, increment, and unary append
+  PVNP/MulVariable.lean   the variable unary product with an exact loop time
+  PVNP/PowMachine.lean    the 2^n unary emitter and the vacuity of PowBoundExists
   PVNP/Avoid.lean        finite range avoidance, pigeonhole, and the JK/RW statements
   PVNP/CircuitDAG.lean   fanout netlists and a faithful P/poly, with PFormula ⊆ PPoly
   PVNP/KarpLiptonDAG.lean  Karp–Lipton over the faithful P/poly

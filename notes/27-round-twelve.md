@@ -1122,7 +1122,8 @@ closing the `Config` equality needed a `funext` plus truncated-subtraction argum
 vector that `simp` either skipped or closed prematurely. The unfinished file was withdrawn, the
 baseline restored, and the design written into the gap note. This was an engineering failure in one
 round, not an impossibility claim. **Update:** `UnaryMulVariableExists` has since been proved — see
-[note 31](31-variable-product.md); `PowBoundExists` remains open.
+[note 31](31-variable-product.md) — and the meaningful power statement in
+[note 35](35-power-emitter.md); `PowBoundExists` itself is vacuous as stated.
 
 ## The token-scan skeleton: one bit per slot
 
