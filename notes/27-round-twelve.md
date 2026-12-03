@@ -1120,8 +1120,9 @@ work tape must shuttle. The attempted counted-rewind machine (`rewStep`/`rewindM
 transitions clean, `rwS_succ_step`/`rwS1_succ_step` proved) did not converge on the whole-run lemma:
 closing the `Config` equality needed a `funext` plus truncated-subtraction argument on the input
 vector that `simp` either skipped or closed prematurely. The unfinished file was withdrawn, the
-baseline restored, and the design written into the gap note. This is an engineering failure in one
-round, not an impossibility claim; `UnaryMulVariableExists` and `PowBoundExists` remain open.
+baseline restored, and the design written into the gap note. This was an engineering failure in one
+round, not an impossibility claim. **Update:** `UnaryMulVariableExists` has since been proved — see
+[note 31](31-variable-product.md); `PowBoundExists` remains open.
 
 ## The token-scan skeleton: one bit per slot
 
