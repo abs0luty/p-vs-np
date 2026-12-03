@@ -150,3 +150,11 @@ avg_sens
 /mcsp_machine/
 /arithcircuit_lean/
 /mcsp_experiment3/
+
+# round-fourteen agent working directories
+/cooklevin_lang/
+/mcsp_lenok/
+/perm_vnp/
+/polytycomp/
+/hadamard_t127/
+/mcsp_experiment4/
