@@ -671,11 +671,22 @@ include the machine modes, `pairTrans`, `P`, `stepCfg_lenOK`, the zipper and fol
 Footprints: `init_run` is `[propext]`; the phase and sweep lemmas `[propext, Quot.sound]`;
 `lenOKM_absorbing` adds `Classical.choice`.
 
-**Remaining.** (1) the left-scan rewind from `rw0` back to `seD0S0`; (2) the round arithmetic —
-`foldPs` over the region pairs consumes one driver and halves the value statuses, with `countTrue`
-after `n` rounds equal to `u / 2^n`, rejecting on an odd value; (3) the final packaging into
-`LenOKPolyTime2 := PolyTime2 (fun x _ => lenOK x)` with horizon `phaseTotal + O((n+u+2)²)`, bounded by
-`100*(|x|+|w|+1)²`.
+**The round arithmetic is proved.** The abstract, machine-independent core is done:
+`foldPs_region_active` (one sweep folds the status region to `halveK`/`halveD` by parity and maps
+`(ds, vs)` to `(consumeDriver ds, (halveAux true vs).2)`), `foldPs_region_empty`, `foldPs_fin0`,
+`accept_blankSt_finMode` (accept iff the count is `1`), `halveAux_count_even`, and
+`halveIter_count : countTrue vs = 2^k * countTrue (halveIter k vs)`. So after `k` sweeps each
+finishing keep, the value count has been divided by `2^k`; rejection on an odd value and acceptance
+exactly when `u = 2^n` follow.
+
+**Two corrections to the rewind specification**, found by hand-tracing the transition table: the step
+count is `2S + 3`, not `2S + 2` (the `rw0` state takes one extra left move before the first pair is
+read), and the resulting tape carries a trailing blank, so the conclusion needs an all-false pad
+relation — `zipper [true,false] (flatPs (regionPairs n u) ++ pad')` with `pad'` all false — rather
+than the exact listing. `sweep_run` needs the same pad generalisation.
+
+**Remaining.** (1) the rewind with the pad relation; (2) the `n`-round machine composition;
+(3) the final `LenOKPolyTime2` with horizon `phaseTotal + O((n+u+2)²) ≤ 100*(|x|+|w|+1)²`.
 
 ## perm ∈ VNP: two premise bugs, and the summation identity
 
