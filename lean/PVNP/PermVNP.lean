@@ -1069,8 +1069,8 @@ theorem witnessSum_permVerifier (n : Nat)
 /-! ## A polynomial-size circuit for the indicator -/
 
 def linSubCircuit (k : Nat) (t : ArithCircuit R) : ArithCircuit R :=
-  ArithCircuit.add (ArithCircuit.const (nCast k))
-    (ArithCircuit.mul (ArithCircuit.const negOne) t)
+  ArithCircuit.add (ArithCircuit.const (nCast (R := R) k))
+    (ArithCircuit.mul (ArithCircuit.const (negOne (R := R))) t)
 
 def deltaCircuit (n : Nat) (t : ArithCircuit R) : ArithCircuit R :=
   ArithCircuit.mul
@@ -1085,9 +1085,9 @@ def colSumCircuit (n j : Nat) : ArithCircuit R :=
 
 def epsCircuit (v : ArithCircuit R) : ArithCircuit R :=
   ArithCircuit.add (ArithCircuit.const 1)
-    (ArithCircuit.mul (ArithCircuit.const negOne)
+    (ArithCircuit.mul (ArithCircuit.const (negOne (R := R)))
       (ArithCircuit.mul v (ArithCircuit.add (ArithCircuit.const 1)
-        (ArithCircuit.mul (ArithCircuit.const negOne) v))))
+        (ArithCircuit.mul (ArithCircuit.const (negOne (R := R))) v))))
 
 def epsBlockCircuit (n : Nat) : ArithCircuit R :=
   prodRange n (fun i => prodRange n (fun j => epsCircuit (ArithCircuit.var (n * n + i * n + j))))
@@ -1165,5 +1165,352 @@ theorem eval_indicatorCircuit (n : Nat) (σ : Nat → R) :
       apply natProd_congr
       intro j hj
       rw [eval_deltaCircuit, eval_colSumCircuit]]
+
+
+/-! ## Polynomial size and degree bounds
+
+Each constructor is handled by itself, so `omega` only ever sees small numerals
+and a handful of atoms; the circuit is never unfolded as a whole.  All bounds
+are coarse powers `(n+2)^e` with `e ≤ 100`. -/
+
+theorem add_sizes_le_pow' {P a b k1 k2 K : Nat} (hP : 2 ≤ P)
+    (ha : a ≤ P ^ k1) (hb : b ≤ P ^ k2) (hK : k1 + k2 + 2 ≤ K) :
+    a + b + 1 ≤ P ^ K :=
+  Nat.le_trans (add_sizes_le_pow hP ha hb) (Nat.pow_le_pow_right (by omega) hK)
+
+theorem sum_degrees_le_pow' {P d1 d2 k1 k2 K : Nat} (hP : 2 ≤ P)
+    (h1 : d1 ≤ P ^ k1) (h2 : d2 ≤ P ^ k2) (hK : k1 + k2 + 2 ≤ K) :
+    d1 + d2 ≤ P ^ K :=
+  Nat.le_trans (sum_degrees_le_pow hP h1 h2) (Nat.pow_le_pow_right (by omega) hK)
+
+theorem max_degrees_le_pow' {P d1 d2 k1 k2 K : Nat} (hP : 2 ≤ P)
+    (h1 : d1 ≤ P ^ k1) (h2 : d2 ≤ P ^ k2) (hK : k1 + k2 + 2 ≤ K) :
+    max d1 d2 ≤ P ^ K :=
+  Nat.le_trans (max_degrees_le_pow hP h1 h2) (Nat.pow_le_pow_right (by omega) hK)
+
+theorem size_prodRange_pow' {P len k : Nat} (hP : 2 ≤ P) (hlen : len + 1 ≤ P)
+    (f : Nat → ArithCircuit R) (h : ∀ j, j < len → (f j).size ≤ P ^ k) :
+    (prodRange len f).size ≤ P ^ (k + 2) := by
+  have hb := size_prodRange_le len f (P ^ k) h
+  have hpk : 1 ≤ P ^ k := Nat.one_le_pow k P (by omega)
+  have ha : P ^ k + 1 ≤ 2 * P ^ k := by omega
+  have hb2 : 2 * P ^ k ≤ P * P ^ k := Nat.mul_le_mul_right _ hP
+  have hc : P * P ^ k = P ^ (k + 1) := by rw [Nat.mul_comm, ← Nat.pow_succ]
+  have h1 : P ^ k + 1 ≤ P ^ (k + 1) := Nat.le_trans ha (Nat.le_trans hb2 (Nat.le_of_eq hc))
+  have h2 : (P ^ k + 1) * (len + 1) ≤ P ^ (k + 1) * P := by
+    calc (P ^ k + 1) * (len + 1) ≤ P ^ (k + 1) * (len + 1) := Nat.mul_le_mul_right _ h1
+      _ ≤ P ^ (k + 1) * P := Nat.mul_le_mul_left _ hlen
+  have h3 : P ^ (k + 1) * P = P ^ (k + 2) := by rw [← Nat.pow_succ]
+  exact Nat.le_trans hb (Nat.le_trans h2 (Nat.le_of_eq h3))
+
+theorem degree_prodRange_pow' {P len k : Nat} (hP : 2 ≤ P) (hlen : len ≤ P)
+    (f : Nat → ArithCircuit R) (h : ∀ j, j < len → (f j).formalDegree ≤ P ^ k) :
+    (prodRange len f).formalDegree ≤ P ^ (k + 1) := by
+  have hb := degree_prodRange_le len f (P ^ k) h
+  have h1 : P ^ k * len ≤ P ^ k * P := Nat.mul_le_mul_left _ hlen
+  have h2 : P ^ k * P = P ^ (k + 1) := by rw [← Nat.pow_succ]
+  exact Nat.le_trans hb (Nat.le_trans h1 (Nat.le_of_eq h2))
+
+theorem size_rowSumCircuit_le' (i : Nat) :
+    (rowSumCircuit (R := R) n i).size ≤ (n + 2) ^ 2 := by
+  unfold rowSumCircuit
+  have h := size_sumRange_le n (fun j => ArithCircuit.var (R := R) (n * n + i * n + j)) 1
+    (fun _ _ => by show (1 : Nat) ≤ 1; omega)
+  have hh := Nat.mul_le_mul (show (2 : Nat) ≤ n + 2 by omega) (show (n + 1 : Nat) ≤ n + 2 by omega)
+  exact Nat.le_trans h (by simpa [Nat.pow_two] using hh)
+
+theorem degree_rowSumCircuit_le' (i : Nat) :
+    (rowSumCircuit (R := R) n i).formalDegree ≤ (n + 2) ^ 2 := by
+  unfold rowSumCircuit
+  have h := degree_sumRange_le n (fun j => ArithCircuit.var (R := R) (n * n + i * n + j)) 1
+    (fun _ _ => by show (1 : Nat) ≤ 1; omega)
+  have h1 : (1 : Nat) ≤ (n + 2) ^ 2 := Nat.one_le_pow 2 (n + 2) (by omega)
+  omega
+
+theorem vars_rowSumCircuit' (i : Nat) (hi : i < n) :
+    (rowSumCircuit (R := R) n i).VarsBelow ((n + 2) ^ 100) := by
+  unfold rowSumCircuit
+  apply varsBelow_sumRange
+  intro j hj
+  exact Nat.lt_of_lt_of_le (y_index_lt n i j hi hj)
+    (Nat.le_trans (two_sq_le_pow_twelve n) (Nat.pow_le_pow_right (by omega) (by omega)))
+
+theorem size_colSumCircuit_le' (j : Nat) :
+    (colSumCircuit (R := R) n j).size ≤ (n + 2) ^ 2 := by
+  unfold colSumCircuit
+  have h := size_sumRange_le n (fun i => ArithCircuit.var (R := R) (n * n + i * n + j)) 1
+    (fun _ _ => by show (1 : Nat) ≤ 1; omega)
+  have hh := Nat.mul_le_mul (show (2 : Nat) ≤ n + 2 by omega) (show (n + 1 : Nat) ≤ n + 2 by omega)
+  exact Nat.le_trans h (by simpa [Nat.pow_two] using hh)
+
+theorem degree_colSumCircuit_le' (j : Nat) :
+    (colSumCircuit (R := R) n j).formalDegree ≤ (n + 2) ^ 2 := by
+  unfold colSumCircuit
+  have h := degree_sumRange_le n (fun i => ArithCircuit.var (R := R) (n * n + i * n + j)) 1
+    (fun _ _ => by show (1 : Nat) ≤ 1; omega)
+  have h1 : (1 : Nat) ≤ (n + 2) ^ 2 := Nat.one_le_pow 2 (n + 2) (by omega)
+  omega
+
+theorem vars_colSumCircuit' (j : Nat) (hj : j < n) :
+    (colSumCircuit (R := R) n j).VarsBelow ((n + 2) ^ 100) := by
+  unfold colSumCircuit
+  apply varsBelow_sumRange
+  intro i hi
+  exact Nat.lt_of_lt_of_le (y_index_lt n i j hi hj)
+    (Nat.le_trans (two_sq_le_pow_twelve n) (Nat.pow_le_pow_right (by omega) (by omega)))
+
+theorem size_linSubCircuit_le' (k : Nat) (t : ArithCircuit R) (hk : t.size ≤ (n + 2) ^ 2) :
+    (linSubCircuit (R := R) k t).size ≤ (n + 2) ^ 6 := by
+  have hP : 2 ≤ n + 2 := by omega
+  have hc : (ArithCircuit.const (nCast (R := R) k)).size ≤ (n + 2) ^ 0 := by show (1 : Nat) ≤ 1; omega
+  have hm : (ArithCircuit.mul (ArithCircuit.const (negOne (R := R))) t).size ≤ (n + 2) ^ (0 + 2 + 2) :=
+    add_sizes_le_pow hP hc hk
+  show (ArithCircuit.add (ArithCircuit.const (nCast (R := R) k))
+        (ArithCircuit.mul (ArithCircuit.const (negOne (R := R))) t)).size ≤ (n + 2) ^ 6
+  exact add_sizes_le_pow' hP hc hm (by omega)
+
+theorem degree_linSubCircuit_le' (k : Nat) (t : ArithCircuit R) (hk : t.formalDegree ≤ (n + 2) ^ 2) :
+    (linSubCircuit (R := R) k t).formalDegree ≤ (n + 2) ^ 6 := by
+  have hP : 2 ≤ n + 2 := by omega
+  have hc : (ArithCircuit.const (nCast (R := R) k)).formalDegree ≤ (n + 2) ^ 0 := by show (0 : Nat) ≤ 1; omega
+  have hm : (ArithCircuit.mul (ArithCircuit.const (negOne (R := R))) t).formalDegree ≤ (n + 2) ^ (0 + 2 + 2) :=
+    sum_degrees_le_pow hP hc hk
+  show (ArithCircuit.add (ArithCircuit.const (nCast (R := R) k))
+        (ArithCircuit.mul (ArithCircuit.const (negOne (R := R))) t)).formalDegree ≤ (n + 2) ^ 6
+  exact max_degrees_le_pow' hP hc hm (by omega)
+
+theorem vars_linSubCircuit' (k : Nat) (t : ArithCircuit R) (hv : t.VarsBelow ((n + 2) ^ 100)) :
+    (linSubCircuit (R := R) k t).VarsBelow ((n + 2) ^ 100) := by
+  unfold linSubCircuit
+  exact ⟨trivial, ⟨trivial, hv⟩⟩
+
+theorem size_deltaCircuit_le' (t : ArithCircuit R) (hk : t.size ≤ (n + 2) ^ 2) :
+    (deltaCircuit (R := R) n t).size ≤ (n + 2) ^ 14 := by
+  have hP : 2 ≤ n + 2 := by omega
+  have hlin : ∀ j, j < n - 1 → (linSubCircuit (R := R) (j + 2) t).size ≤ (n + 2) ^ 6 :=
+    fun j _ => size_linSubCircuit_le' (j + 2) t hk
+  have hfac : (prodRange (n - 1) (fun idx => linSubCircuit (R := R) (idx + 2) t)).size ≤ (n + 2) ^ 8 :=
+    size_prodRange_pow' hP (by omega : (n - 1) + 1 ≤ n + 2) _ hlin
+  have hmul : (ArithCircuit.mul t (prodRange (n - 1) (fun idx => linSubCircuit (R := R) (idx + 2) t))).size
+      ≤ (n + 2) ^ (2 + 8 + 2) := add_sizes_le_pow hP hk hfac
+  have hc : (ArithCircuit.const (Field.inv (R := R) (deltaDenom (R := R) n))).size ≤ (n + 2) ^ 0 := by
+    show (1 : Nat) ≤ 1; omega
+  show (ArithCircuit.mul (ArithCircuit.mul t
+        (prodRange (n - 1) (fun idx => linSubCircuit (R := R) (idx + 2) t)))
+        (ArithCircuit.const (Field.inv (R := R) (deltaDenom (R := R) n)))).size ≤ (n + 2) ^ 14
+  exact add_sizes_le_pow' hP hmul hc (by omega)
+
+theorem degree_deltaCircuit_le' (t : ArithCircuit R) (hk : t.formalDegree ≤ (n + 2) ^ 2) :
+    (deltaCircuit (R := R) n t).formalDegree ≤ (n + 2) ^ 14 := by
+  have hP : 2 ≤ n + 2 := by omega
+  have hlin : ∀ j, j < n - 1 → (linSubCircuit (R := R) (j + 2) t).formalDegree ≤ (n + 2) ^ 6 :=
+    fun j _ => degree_linSubCircuit_le' (j + 2) t hk
+  have hfac : (prodRange (n - 1) (fun idx => linSubCircuit (R := R) (idx + 2) t)).formalDegree
+      ≤ (n + 2) ^ 7 :=
+    degree_prodRange_pow' hP (by omega : n - 1 ≤ n + 2) _ hlin
+  have hmul : (ArithCircuit.mul t (prodRange (n - 1) (fun idx => linSubCircuit (R := R) (idx + 2) t))).formalDegree
+      ≤ (n + 2) ^ (2 + 7 + 2) := sum_degrees_le_pow hP hk hfac
+  have hc : (ArithCircuit.const (Field.inv (R := R) (deltaDenom (R := R) n))).formalDegree ≤ (n + 2) ^ 0 := by
+    show (0 : Nat) ≤ 1; omega
+  show (ArithCircuit.mul (ArithCircuit.mul t
+        (prodRange (n - 1) (fun idx => linSubCircuit (R := R) (idx + 2) t)))
+        (ArithCircuit.const (Field.inv (R := R) (deltaDenom (R := R) n)))).formalDegree ≤ (n + 2) ^ 14
+  exact sum_degrees_le_pow' hP hmul hc (by omega)
+
+theorem vars_deltaCircuit' (t : ArithCircuit R) (hv : t.VarsBelow ((n + 2) ^ 100)) :
+    (deltaCircuit (R := R) n t).VarsBelow ((n + 2) ^ 100) := by
+  have hlin : ∀ j, j < n - 1 →
+      (linSubCircuit (R := R) (j + 2) t).VarsBelow ((n + 2) ^ 100) :=
+    fun j _ => vars_linSubCircuit' (j + 2) t hv
+  have hfac : (prodRange (n - 1) (fun idx => linSubCircuit (R := R) (idx + 2) t)).VarsBelow ((n + 2) ^ 100) :=
+    varsBelow_prodRange (n - 1) (fun idx => linSubCircuit (R := R) (idx + 2) t) _ hlin
+  unfold deltaCircuit
+  exact ⟨⟨hv, hfac⟩, trivial⟩
+
+theorem size_rowDeltaProd_le :
+    (prodRange n (fun i => deltaCircuit (R := R) n (rowSumCircuit (R := R) n i))).size ≤ (n + 2) ^ 20 := by
+  have hP : 2 ≤ n + 2 := by omega
+  have hf : ∀ i, i < n → (deltaCircuit (R := R) n (rowSumCircuit (R := R) n i)).size ≤ (n + 2) ^ 14 :=
+    fun i _ => size_deltaCircuit_le' _ (size_rowSumCircuit_le' i)
+  have h := size_prodRange_pow' hP (by omega : n + 1 ≤ n + 2) _ hf
+  exact Nat.le_trans h (Nat.pow_le_pow_right (by omega) (by omega))
+
+theorem size_colDeltaProd_le :
+    (prodRange n (fun j => deltaCircuit (R := R) n (colSumCircuit (R := R) n j))).size ≤ (n + 2) ^ 20 := by
+  have hP : 2 ≤ n + 2 := by omega
+  have hf : ∀ j, j < n → (deltaCircuit (R := R) n (colSumCircuit (R := R) n j)).size ≤ (n + 2) ^ 14 :=
+    fun j _ => size_deltaCircuit_le' _ (size_colSumCircuit_le' j)
+  have h := size_prodRange_pow' hP (by omega : n + 1 ≤ n + 2) _ hf
+  exact Nat.le_trans h (Nat.pow_le_pow_right (by omega) (by omega))
+
+theorem degree_rowDeltaProd_le :
+    (prodRange n (fun i => deltaCircuit (R := R) n (rowSumCircuit (R := R) n i))).formalDegree ≤ (n + 2) ^ 20 := by
+  have hP : 2 ≤ n + 2 := by omega
+  have hf : ∀ i, i < n → (deltaCircuit (R := R) n (rowSumCircuit (R := R) n i)).formalDegree ≤ (n + 2) ^ 14 :=
+    fun i _ => degree_deltaCircuit_le' _ (degree_rowSumCircuit_le' i)
+  have h := degree_prodRange_pow' hP (by omega : n ≤ n + 2) _ hf
+  exact Nat.le_trans h (Nat.pow_le_pow_right (by omega) (by omega))
+
+theorem degree_colDeltaProd_le :
+    (prodRange n (fun j => deltaCircuit (R := R) n (colSumCircuit (R := R) n j))).formalDegree ≤ (n + 2) ^ 20 := by
+  have hP : 2 ≤ n + 2 := by omega
+  have hf : ∀ j, j < n → (deltaCircuit (R := R) n (colSumCircuit (R := R) n j)).formalDegree ≤ (n + 2) ^ 14 :=
+    fun j _ => degree_deltaCircuit_le' _ (degree_colSumCircuit_le' j)
+  have h := degree_prodRange_pow' hP (by omega : n ≤ n + 2) _ hf
+  exact Nat.le_trans h (Nat.pow_le_pow_right (by omega) (by omega))
+
+theorem vars_rowDeltaProd_le :
+    (prodRange n (fun i => deltaCircuit (R := R) n (rowSumCircuit (R := R) n i))).VarsBelow ((n + 2) ^ 100) := by
+  apply varsBelow_prodRange
+  intro i hi
+  exact vars_deltaCircuit' _ (vars_rowSumCircuit' i hi)
+
+theorem vars_colDeltaProd_le :
+    (prodRange n (fun j => deltaCircuit (R := R) n (colSumCircuit (R := R) n j))).VarsBelow ((n + 2) ^ 100) := by
+  apply varsBelow_prodRange
+  intro j hj
+  exact vars_deltaCircuit' _ (vars_colSumCircuit' j hj)
+
+
+set_option maxHeartbeats 1000000 in
+theorem size_epsCircuit_le' (v : ArithCircuit R) (hv : v.size ≤ (n + 2) ^ 2) :
+    (epsCircuit (R := R) v).size ≤ (n + 2) ^ 14 := by
+  have hP : 2 ≤ n + 2 := by omega
+  have hc : (ArithCircuit.const (1 : R)).size ≤ (n + 2) ^ 0 := by show (1 : Nat) ≤ 1; omega
+  have hcn : (ArithCircuit.const (negOne (R := R))).size ≤ (n + 2) ^ 0 := by show (1 : Nat) ≤ 1; omega
+  have hm1 : (ArithCircuit.mul (ArithCircuit.const (negOne (R := R))) v).size ≤ (n + 2) ^ (0 + 2 + 2) :=
+    add_sizes_le_pow hP hcn hv
+  have ha1 : (ArithCircuit.add (ArithCircuit.const (1 : R))
+        (ArithCircuit.mul (ArithCircuit.const (negOne (R := R))) v)).size ≤ (n + 2) ^ (0 + 4 + 2) :=
+    add_sizes_le_pow hP hc hm1
+  have hm2 : (ArithCircuit.mul v (ArithCircuit.add (ArithCircuit.const (1 : R))
+        (ArithCircuit.mul (ArithCircuit.const (negOne (R := R))) v))).size ≤ (n + 2) ^ (2 + 6 + 2) :=
+    add_sizes_le_pow hP hv ha1
+  have hm3 : (ArithCircuit.mul (ArithCircuit.const (negOne (R := R)))
+        (ArithCircuit.mul v (ArithCircuit.add (ArithCircuit.const (1 : R))
+          (ArithCircuit.mul (ArithCircuit.const (negOne (R := R))) v)))).size ≤ (n + 2) ^ (0 + 10 + 2) :=
+    add_sizes_le_pow hP hcn hm2
+  unfold epsCircuit
+  exact add_sizes_le_pow' hP hc hm3 (by omega)
+
+set_option maxHeartbeats 1000000 in
+theorem degree_epsCircuit_le' (v : ArithCircuit R) (hv : v.formalDegree ≤ (n + 2) ^ 2) :
+    (epsCircuit (R := R) v).formalDegree ≤ (n + 2) ^ 14 := by
+  have hP : 2 ≤ n + 2 := by omega
+  have hc : (ArithCircuit.const (1 : R)).formalDegree ≤ (n + 2) ^ 0 := by show (0 : Nat) ≤ 1; omega
+  have hcn : (ArithCircuit.const (negOne (R := R))).formalDegree ≤ (n + 2) ^ 0 := by show (0 : Nat) ≤ 1; omega
+  have hm1 : (ArithCircuit.mul (ArithCircuit.const (negOne (R := R))) v).formalDegree ≤ (n + 2) ^ (0 + 2 + 2) :=
+    sum_degrees_le_pow hP hcn hv
+  have ha1 : (ArithCircuit.add (ArithCircuit.const (1 : R))
+        (ArithCircuit.mul (ArithCircuit.const (negOne (R := R))) v)).formalDegree ≤ (n + 2) ^ (0 + 4 + 2) :=
+    max_degrees_le_pow' hP hc hm1 (by omega)
+  have hm2 : (ArithCircuit.mul v (ArithCircuit.add (ArithCircuit.const (1 : R))
+        (ArithCircuit.mul (ArithCircuit.const (negOne (R := R))) v))).formalDegree ≤ (n + 2) ^ (2 + 6 + 2) :=
+    sum_degrees_le_pow hP hv ha1
+  have hm3 : (ArithCircuit.mul (ArithCircuit.const (negOne (R := R)))
+        (ArithCircuit.mul v (ArithCircuit.add (ArithCircuit.const (1 : R))
+          (ArithCircuit.mul (ArithCircuit.const (negOne (R := R))) v)))).formalDegree ≤ (n + 2) ^ (0 + 10 + 2) :=
+    sum_degrees_le_pow hP hcn hm2
+  unfold epsCircuit
+  exact max_degrees_le_pow' hP hc hm3 (by omega)
+
+theorem vars_epsCircuit' (v : ArithCircuit R) (hv : v.VarsBelow ((n + 2) ^ 100)) :
+    (epsCircuit (R := R) v).VarsBelow ((n + 2) ^ 100) := by
+  unfold epsCircuit
+  exact ⟨trivial, ⟨trivial, ⟨hv, ⟨trivial, ⟨trivial, hv⟩⟩⟩⟩⟩
+
+theorem size_epsBlockCircuit_le :
+    (epsBlockCircuit (R := R) n).size ≤ (n + 2) ^ 20 := by
+  have hP : 2 ≤ n + 2 := by omega
+  have hvar : ∀ i j, i < n → j < n →
+      (ArithCircuit.var (R := R) (n * n + i * n + j)).size ≤ (n + 2) ^ 2 := by
+    intro i j _ _; show (1 : Nat) ≤ (n + 2) ^ 2; exact Nat.one_le_pow 2 (n + 2) (by omega)
+  have heps : ∀ i j, i < n → j < n →
+      (epsCircuit (R := R) (ArithCircuit.var (R := R) (n * n + i * n + j))).size ≤ (n + 2) ^ 14 :=
+    fun i j hi hj => size_epsCircuit_le' _ (hvar i j hi hj)
+  have hinner : ∀ i, i < n →
+      (prodRange n (fun j => epsCircuit (R := R) (ArithCircuit.var (R := R) (n * n + i * n + j)))).size
+        ≤ (n + 2) ^ 16 := by
+    intro i hi
+    exact size_prodRange_pow' hP (by omega : n + 1 ≤ n + 2) _ (fun j hj => heps i j hi hj)
+  have houter : (prodRange n (fun i => prodRange n (fun j =>
+        epsCircuit (R := R) (ArithCircuit.var (R := R) (n * n + i * n + j))))).size ≤ (n + 2) ^ 18 :=
+    size_prodRange_pow' hP (by omega : n + 1 ≤ n + 2) _ hinner
+  unfold epsBlockCircuit
+  exact Nat.le_trans houter (Nat.pow_le_pow_right (by omega) (by omega))
+
+theorem degree_epsBlockCircuit_le :
+    (epsBlockCircuit (R := R) n).formalDegree ≤ (n + 2) ^ 20 := by
+  have hP : 2 ≤ n + 2 := by omega
+  have hvar : ∀ i j, i < n → j < n →
+      (ArithCircuit.var (R := R) (n * n + i * n + j)).formalDegree ≤ (n + 2) ^ 2 := by
+    intro i j _ _; show (1 : Nat) ≤ (n + 2) ^ 2; exact Nat.one_le_pow 2 (n + 2) (by omega)
+  have heps : ∀ i j, i < n → j < n →
+      (epsCircuit (R := R) (ArithCircuit.var (R := R) (n * n + i * n + j))).formalDegree ≤ (n + 2) ^ 14 :=
+    fun i j hi hj => degree_epsCircuit_le' _ (hvar i j hi hj)
+  have hinner : ∀ i, i < n →
+      (prodRange n (fun j => epsCircuit (R := R) (ArithCircuit.var (R := R) (n * n + i * n + j)))).formalDegree
+        ≤ (n + 2) ^ 15 := by
+    intro i hi
+    exact degree_prodRange_pow' hP (by omega : n ≤ n + 2) _ (fun j hj => heps i j hi hj)
+  have houter : (prodRange n (fun i => prodRange n (fun j =>
+        epsCircuit (R := R) (ArithCircuit.var (R := R) (n * n + i * n + j))))).formalDegree ≤ (n + 2) ^ 16 :=
+    degree_prodRange_pow' hP (by omega : n ≤ n + 2) _ hinner
+  unfold epsBlockCircuit
+  exact Nat.le_trans houter (Nat.pow_le_pow_right (by omega) (by omega))
+
+theorem vars_epsBlockCircuit_le :
+    (epsBlockCircuit (R := R) n).VarsBelow ((n + 2) ^ 100) := by
+  unfold epsBlockCircuit
+  apply varsBelow_prodRange
+  intro i hi
+  apply varsBelow_prodRange
+  intro j hj
+  apply vars_epsCircuit'
+  show (n * n + i * n + j) < (n + 2) ^ 100
+  exact Nat.lt_of_lt_of_le (y_index_lt n i j hi hj)
+    (Nat.le_trans (two_sq_le_pow_twelve n) (Nat.pow_le_pow_right (by omega) (by omega)))
+
+theorem size_indicatorCircuit_le :
+    (indicatorCircuit (R := R) n).size ≤ (n + 2) ^ 100 := by
+  have hP : 2 ≤ n + 2 := by omega
+  have hAB : (ArithCircuit.mul
+        (prodRange n (fun i => deltaCircuit (R := R) n (rowSumCircuit (R := R) n i)))
+        (prodRange n (fun j => deltaCircuit (R := R) n (colSumCircuit (R := R) n j)))).size
+      ≤ (n + 2) ^ (20 + 20 + 2) := add_sizes_le_pow hP size_rowDeltaProd_le size_colDeltaProd_le
+  unfold indicatorCircuit
+  exact add_sizes_le_pow' hP hAB size_epsBlockCircuit_le (by omega)
+
+theorem degree_indicatorCircuit_le :
+    (indicatorCircuit (R := R) n).formalDegree ≤ (n + 2) ^ 100 := by
+  have hP : 2 ≤ n + 2 := by omega
+  have hAB : (ArithCircuit.mul
+        (prodRange n (fun i => deltaCircuit (R := R) n (rowSumCircuit (R := R) n i)))
+        (prodRange n (fun j => deltaCircuit (R := R) n (colSumCircuit (R := R) n j)))).formalDegree
+      ≤ (n + 2) ^ (20 + 20 + 2) := sum_degrees_le_pow hP degree_rowDeltaProd_le degree_colDeltaProd_le
+  unfold indicatorCircuit
+  exact sum_degrees_le_pow' hP hAB degree_epsBlockCircuit_le (by omega)
+
+theorem vars_indicatorCircuit_le :
+    (indicatorCircuit (R := R) n).VarsBelow ((n + 2) ^ 100) := by
+  unfold indicatorCircuit
+  exact ⟨⟨vars_rowDeltaProd_le, vars_colDeltaProd_le⟩, vars_epsBlockCircuit_le⟩
+
+theorem permIndicator_in_VP : InVP (permIndicator (R := R)) := by
+  refine ⟨100, fun n => ⟨indicatorCircuit n, ?_, ?_, ?_, ?_⟩⟩
+  · intro σ; exact eval_indicatorCircuit n σ
+  · exact vars_indicatorCircuit_le
+  · exact size_indicatorCircuit_le
+  · exact degree_indicatorCircuit_le
+
+theorem permVerifier_in_VP : InVP (permVerifier (R := R)) :=
+  InVP.mul permIndicator_in_VP (permRowProduct_in_VP (R := R))
+
+theorem perm_in_VNP (hchar : ∀ (n k : Nat), 2 ≤ k → k ≤ n → nCast (R := R) k ≠ 0) :
+    InVNP (perm (R := R)) := by
+  refine ⟨fun n => n * n, 2, fun n => n * n, 2, permVerifier, ?_, ?_, permVerifier_in_VP, ?_⟩
+  · intro n; show n * n ≤ (n + 2) ^ 2; rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
+  · intro n; show n * n ≤ (n + 2) ^ 2; rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
+  · intro n σ; exact (witnessSum_permVerifier n (hchar n) σ).symm
 
 end PVNP

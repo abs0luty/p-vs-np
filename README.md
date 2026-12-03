@@ -76,6 +76,7 @@ On that model:
 | Cook–Levin reduction to SAT | proved over netlists, unconditional at the language level |
 | P ⊆ P/poly in circuit form (`InP L → PPoly L`) | proved in Lean, unconditional |
 | verifier compute-circuit (`PolyTime2 → polynomial-size netlists`) | proved in Lean |
+| permanent ∈ VNP (characteristic 0 or > n) | proved in Lean |
 | tableau circuit: satisfiable ⇔ accepting run | proved in Lean |
 | tableau circuit gate count | proved: explicit `O(T³)` bound |
 | NP ⊆ P/poly ∧ `KLVerification` ⟹ Π₂ ⊆ Σ₂ | proved in Lean |

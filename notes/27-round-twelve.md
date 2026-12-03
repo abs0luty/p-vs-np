@@ -707,10 +707,13 @@ under `hchar : ∀ k, 2 ≤ k → k ≤ n → nCast k ≠ 0`. The supporting row
 (`witnessSum_split`, `witnessSum_rowDeltas`, `decode_join`, …) is also proved. `indicatorCircuit` is
 defined, and `eval_indicatorCircuit` proves `(indicatorCircuit n).eval σ = permIndicator n σ`.
 
-**Remaining.** The polynomial size/degree/variable bound for `indicatorCircuit`, i.e.
-`permIndicator_in_VP`. Then `permVerifier_in_VP` follows by `InVP.mul`, and `perm_in_VNP` packages
-with `N n = r n = n*n`. The bound arithmetic over the large circuit terms timed out and was reverted
-to keep the build green.
+**Now proved.** `permIndicator_in_VP` with exponent `k = 100`; `permVerifier_in_VP` by `InVP.mul`;
+and `perm_in_VNP (hchar) : InVNP (perm)`, packaged with `N n = r n = n*n`. The bounds are proved
+constructor-by-constructor rather than by unfolding the whole circuit — row and column sums
+`(n+2)^2`, `linSubCircuit` `(n+2)^6`, `deltaCircuit` `(n+2)^14`, the delta products and eps block
+`(n+2)^20`, `indicatorCircuit` `(n+2)^100` — which is what avoids the `omega`/`whnf` blowup.
+Footprints: `permIndicator_in_VP` and `permVerifier_in_VP` are `[propext, Quot.sound]`; `perm_in_VNP`
+adds `Classical.choice`.
 
 **Characteristic condition.** `hchar` holds exactly when the characteristic is 0 or greater than `n`;
 a uniform `InVNP` statement over one field needs characteristic 0. Over `F₂` with `n ≥ 3` it genuinely
