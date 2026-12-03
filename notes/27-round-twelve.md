@@ -1164,3 +1164,23 @@ cannot read a token region while the stack grows toward it. Recorded in the file
 folds.
 
 Main build: 90 jobs; footprints `[propext]` / `[propext, Quot.sound]`, no `sorryAx`.
+
+## The instance decoder
+
+`PVNP/GateDecode.lean` (346 lines): `instDecodeM : Machine 2` reads the instance from tape 0 and
+stages the two unary fields on the work tape. Exact run:
+
+```
+instDecode_run : after n + s + 2 steps, state 2,
+  work = ⟨replicate s true ++ false :: replicate n true, false, []⟩,
+  inputs 0 = ⟨encInst n s tt, n + s + 2⟩,  inputs 1 = ⟨w, 0⟩
+```
+
+so the head sits at the start of `tt` and tape 1 is untouched. `instDecode_layout_decInst` ties the
+staged run lengths to the values `decInst` returns.
+
+**The staging blocker, recorded.** `scanM` reads its masks from the input tapes, which are read-only;
+a machine cannot write `arityNZ`/`arityTwo` there. The composite therefore needs a scan that reads
+the tag bits directly from the witness tape (allowed — reading is fine) with the arity stack on the
+work tape, and the `inp` case must skip its unary index. That is the honest next architecture; no
+staging theorem is claimed.
