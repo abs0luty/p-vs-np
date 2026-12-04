@@ -921,4 +921,44 @@ theorem sweepWinM_cleanRun (k : Nat) (len : (Fin 2 → BinStr) → Nat) :
 #print axioms sweepWinM_cleanRun
 
 
+/-! ### Budget-block helpers for the edge eraser
+
+The input-independent eraser (obligation (1) of the follow-up) reads the budget
+sentinel and the marker layout.  These are the head-of-a-dropped-budget facts it
+needs; they are proved here so the eraser's scan loops can use them directly. -/
+
+/-- `accWork L` as an explicit triple with the budget block. -/
+theorem accWork_eq (L : Nat) : accWork L = ⟨[], false, false :: budget (2 * L)⟩ := by
+  unfold accWork restWork g1mkWork
+  simp only [List.length_nil, Nat.sub_zero]
+  rw [budget_headD_cons]
+
+/-- Inside the budget block, the cell `k` places to the right is `true`. -/
+theorem budget_drop_headD_lt (n k : Nat) (hk : k < n) :
+    ((budget n).drop k).headD false = true := by
+  unfold budget
+  rw [List.drop_append, List.drop_replicate]
+  simp only [List.length_replicate]
+  have hkn : k - n = 0 := by omega
+  rw [hkn, List.drop_zero]
+  obtain ⟨m, hm⟩ : ∃ m, n - k = m + 1 := ⟨n - k - 1, by omega⟩
+  rw [hm, List.replicate_succ]
+  rfl
+
+/-- The budget's sentinel: `n` places to the right of the block head is `false`. -/
+theorem budget_drop_headD_eq (n : Nat) : ((budget n).drop n).headD false = false := by
+  unfold budget
+  rw [List.drop_append, List.drop_replicate]
+  simp only [List.length_replicate]
+  have hnn : n - n = 0 := by omega
+  rw [hnn, List.replicate_zero, List.nil_append]
+  rfl
+
+/-! ### Axiom footprints for the eraser helpers -/
+
+#print axioms accWork_eq
+#print axioms budget_drop_headD_lt
+#print axioms budget_drop_headD_eq
+
+
 end PVNP
