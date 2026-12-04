@@ -1,4 +1,4 @@
-# 46 — The G1 header handoff
+# 46 — The G1 header handoff and the composite machine
 
 `PVNP/GateG1Handoff.lean` (1328 lines) closes the exact gap recorded at the end of the parse phase: the
 header's emitted trues are walked back and doubled into the parse budget.
@@ -33,15 +33,26 @@ g1M_hdr_run : after L+1 steps, work = ⟨replicate L true, false, []⟩,
 g1M_reject_all_true : the all-true witness halts and rejects
 ```
 
-**Not yet proved:** the composed accept theorem `accept (run g1M …) = G1 x w` for the terminated path.
-The precise missing lemma is a first-halt/state-range fact
-`∀ t < T, (run g1HoM t c0).state ≠ hdon`; with it, run-agreement lifts the handoff to the parse start,
-and `g1ParseM_run_after_header_G1` finishes. Both endpoint theorems are already in place.
+**The composite now decides `G1`.** The missing first-halt/state-range lemma is proved
+(`g1HoM_first`), via a `hoSafe` predicate with chain combinators and two generic scan invariants, so
+`hdon` is entered only at the final finalize. With step/run embeddings and the two bridges,
+`g1M_hdr_accept` follows:
+
+```
+g1M_hdr_accept : w[L]? = some false →
+  ∃ t, g1M.isHalt (run g1M t (startCfg g1M (x, w))) = true ∧
+       g1M.accept (run g1M t …) = G1 x w
+```
+
+The rejected all-true header is `g1M_reject_all_true`. The time bound is also proved without nonlinear
+tactics: `hoRSteps_le : hoRSteps n b ≤ n(4n+2b+14)`, `hoTime_self`, and
+`g1M_hoTime_bound : 2L+4+hoRSteps L 0+3 ≤ 21·(|x|+|w|+1)²`.
 
 ## `G1CleanTarget`
 
-Stated, not faked. Two obligations remain: erasing the parse phase's leftover budget to all-`false`
-before the cleanup primitives apply, and proving the polynomial bound `2L+4+hoRSteps L 0+3 ≤
-c·(len+1)^deg` by induction (no nonlinear arithmetic available).
+Stated, not faked. The polynomial bound is now proved (`g1M_hoTime_bound`). Two obligations remain: a
+bounded sweep to zero the parse phase's leftover budget (`rewindEraseM` only preserves an already
+all-false tape, so it cannot erase the residual trues), and the composite first-halt (`g1ParseM` needs
+a first-halt analogous to `g1HoM_first`) before assembling with `CleanRun.comp`.
 
 Main build: 144 jobs; no `sorryAx`.
