@@ -179,6 +179,7 @@ lean/
   PVNP/GateDecode.lean    the instance decoder with an exact run and `decInst` correspondence
   PVNP/GateTag.lean       the tag-reading scan machine with exact per-token cycles
   PVNP/GateCount.lean     the gate-count emission pass over the token region
+  PVNP/TermCount.lean     the term-delimited gate counter (per-token cycles proved, induction open)
   PVNP/GateInp.lean       saturating head rewind and the lockstep index/n comparator
   PVNP/GatePass.lean      the index pass: allInpOK over the token list
   PVNP/GateBudget.lean    the budget comparator: countGate ≤ s

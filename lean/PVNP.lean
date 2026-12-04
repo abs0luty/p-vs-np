@@ -32,6 +32,7 @@ import PVNP.GateScan
 import PVNP.GateDecode
 import PVNP.GateTag
 import PVNP.GateCount
+import PVNP.TermCount
 import PVNP.GateInp
 import PVNP.GatePass
 import PVNP.GateBudget
