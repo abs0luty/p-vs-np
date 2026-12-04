@@ -193,6 +193,7 @@ lean/
   PVNP/GateG1.lean        the exact G1 semantics, fuel/depth theory, and permissive counterexamples
   PVNP/GateG1Machine.lean the proven G1 decision algorithm and the verified header phase
   PVNP/GateG1Parse.lean   the G1 parse phase realized on tape, with the simulation theorem
+  PVNP/GateG1Handoff.lean the header-to-parse handoff and the composite G1 machine
   PVNP/LocalGateMachine.lean doubling, a constructor-level gate evaluator, and the loop invariant
   PVNP/LocalMulMachine.lean  general fixed-numeral multiplier, increment, and unary append
   PVNP/MulVariable.lean   the variable unary product with an exact loop time
