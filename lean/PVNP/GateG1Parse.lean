@@ -1484,14 +1484,16 @@ theorem g1ParseM_simulates : ∀ (n : Nat) (L : Nat) (w : BinStr) (p : Nat) (s :
             · rw [run_add]; exact hh
             · rw [run_add, ha, step_compl_false]
 
-/-- The start configuration of the parse phase, after the header machine has
-consumed the unary header: tape `1` at position `p`, empty frame stack, full
-depth budget. -/
+/-- The parse phase's own start configuration: tape `1` at position `p`, empty frame
+stack, full depth budget.  This is NOT the header machine's output tape — `g1HdrM_run` leaves
+`⟨replicate L true, false, []⟩`, and the handoff from that to `restWork L []` is a separate
+(unbuilt) phase; see the closing section. -/
 def parseStart (x w : BinStr) (L p : Nat) : Config 2 g1ParseM :=
   { state := sP0, inputs := fun i => if i = 0 then ⟨x, 0⟩ else ⟨w, p⟩, work := restWork L [] }
 
-/-- **The parse phase's exact run from the after-header state.**  The machine
-halts with accept bit `step L (.parse (w.drop p) [])`. -/
+/-- **The parse phase's exact run from `parseStart`.**  The machine halts with accept bit
+`step L (.parse (w.drop p) [])`.  The name says "from header" in the sense of "from the parse
+position `p`"; the configuration itself is hand-built (see the `parseStart` docstring). -/
 theorem g1ParseM_run_from_header (x w : BinStr) (L p : Nat) :
     ∃ t : Nat, g1ParseM.isHalt (run g1ParseM t (parseStart x w L p)).state = true ∧
       g1ParseM.accept (run g1ParseM t (parseStart x w L p)).state

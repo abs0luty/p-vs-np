@@ -28,11 +28,12 @@ Per token the machine
    (accepting) with `left = replicate g true`; otherwise it restores the layout
    and loops.
 
-Starting at `p = 1`, the pending count reaches zero exactly at the end of the
-first complete term (the usual "proper prefixes of a tree prefix-code have a
-pending slot" fact), so the machine stops right after `encC C` and leaves the
-trailing bits unconsumed.  The final unary run has length
-`countGate (encTokList C) = C.numGates`.
+Intended end-to-end behaviour, proved here only at the token level: starting at `p = 1`, the
+pending count reaches zero exactly at the end of the first complete term (the usual "proper
+prefixes of a tree prefix-code have a pending slot" fact), so the machine should stop right
+after `encC C` with the trailing bits unconsumed and a final unary run of length
+`countGate (encTokList C) = C.numGates`.  The list-level assembly that packages this is the
+open deliverable (see the closing section); `check_zero` below proves only the local halt.
 
 This file proves the whole one-token kernel exactly: `read_inp`/`read_not`/
 `read_and`/`read_or` consume a token's bits, `pop_*`/`push*`/`check_*` are the

@@ -33,11 +33,12 @@ block / scan / drag core verbatim costs one more state than that sketch —
 needs three dedicated write states (`0,1,2`) plus the sentinel-crossing `SEEK`
 (`3`), one more than `bigClauseM`'s two leading states; and the four trailing
 `false`s need three append steps (`END1,END2,END3`) beyond the block-dispatch
-step, one more than `bigClauseM`'s two ending states.  A `Fin 21` machine —
-one new state in total — cannot have both, and with the core verbatim its best
-is the `+26` variant that folds the first trailing append into the block-
-dispatch step (four `false`s in three steps, no `END3`).  Delivering the stated
-`+27` therefore fixes the state type at `Fin 22`.  All machine-specific
+step, one more than `bigClauseM`'s two ending states.  Under the verbatim-core restriction, a `Fin 21` machine — one new state in total — cannot
+have both, and its best is the `+26` variant that folds the first trailing append into the
+block-dispatch step (four `false`s in three steps, no `END3`).  So with the core verbatim,
+delivering the stated `+27` fixes the state type at `Fin 22`.  This is a statement about the
+verbatim construction, not a lower bound: a from-scratch design could pad or restructure to
+reach `+27` with a different state count.  All machine-specific
 step/loop lemmas are re-proved here for `Fin 22`; the arithmetic lemmas `S`,
 `SS`, `PT`, `S_closed` are reused from `CNFBig`.
 
