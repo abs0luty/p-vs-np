@@ -207,6 +207,7 @@ lean/
   PVNP/CNFSel.lean       the selector-clause machine for the orCNF guard layer
   PVNP/CNFBig.lean       the Θ(B²) big-clause emitter for orCNF's selector layer
   PVNP/CNFFrame.lean     the framed big-clause machine: encCNF [bigLits B]
+  PVNP/CNFDisjunct.lean   the per-disjunct orCNF guard driver, with membership in orCNF
   PVNP/KarpLipton.lean   P/poly, the KL reduction, the isolated verification step
   PVNP/Degeneracy.lean   the old model's collapse, machine-checked
   PVNP/Tableau.lean      the Cook–Levin tableau: equivalence proved, with an explicit O(T³) gate bound
