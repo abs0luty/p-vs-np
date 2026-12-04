@@ -1,0 +1,51 @@
+=== n=1 model=free ===
+n=1 model=free: complete=True max=0 parity=0 majority=0 (0.0s)
+  dijkstra cross-check: OK (0.001s)
+=== n=1 model=count ===
+  level 0: +1 (total 4/4, 0.01s)
+n=1 model=count: complete=True max=1 parity=0 majority=0 (0.011s)
+  dijkstra cross-check: OK (0.0s)
+  pointwise count >= free: OK
+=== n=2 model=free ===
+  level 0: +8 (total 14/16, 0.00s)
+  level 1: +0 (total 14/16, 0.00s)
+  level 2: +2 (total 16/16, 0.00s)
+n=2 model=free: complete=True max=3 parity=3 majority=1 (0.0s)
+  dijkstra cross-check: OK (0.0s)
+=== n=2 model=count ===
+  level 0: +4 (total 8/16, 0.00s)
+  level 1: +6 (total 14/16, 0.00s)
+  level 2: +0 (total 14/16, 0.00s)
+  level 3: +2 (total 16/16, 0.00s)
+n=2 model=count: complete=True max=4 parity=4 majority=1 (0.0s)
+  dijkstra cross-check: OK (0.0s)
+  pointwise count >= free: OK
+=== n=3 model=free ===
+  level 0: +24 (total 32/256, 0.00s)
+  level 1: +64 (total 96/256, 0.00s)
+  level 2: +30 (total 126/256, 0.00s)
+  level 3: +80 (total 206/256, 0.00s)
+  level 4: +32 (total 238/256, 0.00s)
+  level 5: +0 (total 238/256, 0.00s)
+  level 6: +16 (total 254/256, 0.00s)
+  level 7: +0 (total 254/256, 0.00s)
+  level 8: +2 (total 256/256, 0.00s)
+n=3 model=free: complete=True max=9 parity=9 majority=4 (0.0s)
+  dijkstra cross-check: OK (0.004s)
+=== n=3 model=count ===
+  level 0: +9 (total 14/256, 0.00s)
+  level 1: +26 (total 40/256, 0.00s)
+  level 2: +44 (total 84/256, 0.00s)
+  level 3: +37 (total 121/256, 0.00s)
+  level 4: +70 (total 191/256, 0.00s)
+  level 5: +35 (total 226/256, 0.00s)
+  level 6: +6 (total 232/256, 0.00s)
+  level 7: +16 (total 248/256, 0.00s)
+  level 8: +6 (total 254/256, 0.00s)
+  level 9: +0 (total 254/256, 0.00s)
+  level 10: +1 (total 255/256, 0.00s)
+  level 11: +1 (total 256/256, 0.00s)
+n=3 model=count: complete=True max=12 parity=11 majority=4 (0.001s)
+  dijkstra cross-check: OK (0.002s)
+  pointwise count >= free: OK
+wrote results_n123.json

@@ -1,0 +1,346 @@
+{
+  "results": [
+    {
+      "n": 1,
+      "model": "free",
+      "num_functions": 4,
+      "complete": true,
+      "assigned": 4,
+      "unassigned": 0,
+      "max_size": 0,
+      "histogram": {
+        "0": 4
+      },
+      "levels": [],
+      "elapsed_sec": 0.0,
+      "parity_mask": 2,
+      "parity_size": 0,
+      "majority_mask": 2,
+      "majority_size": 0,
+      "size_table_hex": "00000000",
+      "complement_symmetric": true,
+      "dijkstra_crosscheck_ok": true,
+      "dijkstra_sec": 0.001
+    },
+    {
+      "n": 1,
+      "model": "count",
+      "num_functions": 4,
+      "complete": true,
+      "assigned": 4,
+      "unassigned": 0,
+      "max_size": 1,
+      "histogram": {
+        "0": 3,
+        "1": 1
+      },
+      "levels": [
+        {
+          "level": 0,
+          "new": 1,
+          "assigned": 4,
+          "secs": 0.01
+        }
+      ],
+      "elapsed_sec": 0.011,
+      "parity_mask": 2,
+      "parity_size": 0,
+      "majority_mask": 2,
+      "majority_size": 0,
+      "size_table_hex": "00010000",
+      "complement_plus1_ok": true,
+      "dijkstra_crosscheck_ok": true,
+      "dijkstra_sec": 0.0,
+      "count_ge_free_pointwise": true
+    },
+    {
+      "n": 2,
+      "model": "free",
+      "num_functions": 16,
+      "complete": true,
+      "assigned": 16,
+      "unassigned": 0,
+      "max_size": 3,
+      "histogram": {
+        "0": 6,
+        "1": 8,
+        "3": 2
+      },
+      "levels": [
+        {
+          "level": 0,
+          "new": 8,
+          "assigned": 14,
+          "secs": 0.0
+        },
+        {
+          "level": 1,
+          "new": 0,
+          "assigned": 14,
+          "secs": 0.0
+        },
+        {
+          "level": 2,
+          "new": 2,
+          "assigned": 16,
+          "secs": 0.0
+        }
+      ],
+      "elapsed_sec": 0.0,
+      "parity_mask": 6,
+      "parity_size": 3,
+      "majority_mask": 8,
+      "majority_size": 1,
+      "majority_tie_mask": 14,
+      "majority_tie_size": 1,
+      "size_table_hex": "00010100010003010103000100010100",
+      "complement_symmetric": true,
+      "dijkstra_crosscheck_ok": true,
+      "dijkstra_sec": 0.0
+    },
+    {
+      "n": 2,
+      "model": "count",
+      "num_functions": 16,
+      "complete": true,
+      "assigned": 16,
+      "unassigned": 0,
+      "max_size": 4,
+      "histogram": {
+        "0": 4,
+        "1": 4,
+        "2": 6,
+        "4": 2
+      },
+      "levels": [
+        {
+          "level": 0,
+          "new": 4,
+          "assigned": 8,
+          "secs": 0.0
+        },
+        {
+          "level": 1,
+          "new": 6,
+          "assigned": 14,
+          "secs": 0.0
+        },
+        {
+          "level": 2,
+          "new": 0,
+          "assigned": 14,
+          "secs": 0.0
+        },
+        {
+          "level": 3,
+          "new": 2,
+          "assigned": 16,
+          "secs": 0.0
+        }
+      ],
+      "elapsed_sec": 0.0,
+      "parity_mask": 6,
+      "parity_size": 4,
+      "majority_mask": 8,
+      "majority_size": 1,
+      "majority_tie_mask": 14,
+      "majority_tie_size": 1,
+      "size_table_hex": "00020201020104020104000200020100",
+      "complement_plus1_ok": true,
+      "dijkstra_crosscheck_ok": true,
+      "dijkstra_sec": 0.0,
+      "count_ge_free_pointwise": true
+    },
+    {
+      "n": 3,
+      "model": "free",
+      "num_functions": 256,
+      "complete": true,
+      "assigned": 256,
+      "unassigned": 0,
+      "max_size": 9,
+      "histogram": {
+        "0": 8,
+        "1": 24,
+        "2": 64,
+        "3": 30,
+        "4": 80,
+        "5": 32,
+        "7": 16,
+        "9": 2
+      },
+      "levels": [
+        {
+          "level": 0,
+          "new": 24,
+          "assigned": 32,
+          "secs": 0.0
+        },
+        {
+          "level": 1,
+          "new": 64,
+          "assigned": 96,
+          "secs": 0.0
+        },
+        {
+          "level": 2,
+          "new": 30,
+          "assigned": 126,
+          "secs": 0.0
+        },
+        {
+          "level": 3,
+          "new": 80,
+          "assigned": 206,
+          "secs": 0.0
+        },
+        {
+          "level": 4,
+          "new": 32,
+          "assigned": 238,
+          "secs": 0.0
+        },
+        {
+          "level": 5,
+          "new": 0,
+          "assigned": 238,
+          "secs": 0.0
+        },
+        {
+          "level": 6,
+          "new": 16,
+          "assigned": 254,
+          "secs": 0.0
+        },
+        {
+          "level": 7,
+          "new": 0,
+          "assigned": 254,
+          "secs": 0.0
+        },
+        {
+          "level": 8,
+          "new": 2,
+          "assigned": 256,
+          "secs": 0.0
+        }
+      ],
+      "elapsed_sec": 0.0,
+      "parity_mask": 150,
+      "parity_size": 9,
+      "majority_mask": 232,
+      "majority_size": 4,
+      "size_table_hex": "00020201020104020204010201020200020104020402070405040403040305020204010205040403040702040405030201020200040305020405030203040401020405040102040304070405020403020102040302000502040503040302040104070405040503040709050705070404020403020302040105070404040405020205040404040705010402030203040204040705070509070403050405040704010402030403050402050002030402010203040205040704030402010405040201040403020305040205030400020201020305040402070403040405020104020205030403040405040702040204010200020201020104020204010201020200",
+      "complement_symmetric": true,
+      "dijkstra_crosscheck_ok": true,
+      "dijkstra_sec": 0.004
+    },
+    {
+      "n": 3,
+      "model": "count",
+      "num_functions": 256,
+      "complete": true,
+      "assigned": 256,
+      "unassigned": 0,
+      "max_size": 12,
+      "histogram": {
+        "0": 5,
+        "1": 9,
+        "2": 26,
+        "3": 44,
+        "4": 37,
+        "5": 70,
+        "6": 35,
+        "7": 6,
+        "8": 16,
+        "9": 6,
+        "11": 1,
+        "12": 1
+      },
+      "levels": [
+        {
+          "level": 0,
+          "new": 9,
+          "assigned": 14,
+          "secs": 0.0
+        },
+        {
+          "level": 1,
+          "new": 26,
+          "assigned": 40,
+          "secs": 0.0
+        },
+        {
+          "level": 2,
+          "new": 44,
+          "assigned": 84,
+          "secs": 0.0
+        },
+        {
+          "level": 3,
+          "new": 37,
+          "assigned": 121,
+          "secs": 0.0
+        },
+        {
+          "level": 4,
+          "new": 70,
+          "assigned": 191,
+          "secs": 0.0
+        },
+        {
+          "level": 5,
+          "new": 35,
+          "assigned": 226,
+          "secs": 0.0
+        },
+        {
+          "level": 6,
+          "new": 6,
+          "assigned": 232,
+          "secs": 0.0
+        },
+        {
+          "level": 7,
+          "new": 16,
+          "assigned": 248,
+          "secs": 0.0
+        },
+        {
+          "level": 8,
+          "new": 6,
+          "assigned": 254,
+          "secs": 0.0
+        },
+        {
+          "level": 9,
+          "new": 0,
+          "assigned": 254,
+          "secs": 0.0
+        },
+        {
+          "level": 10,
+          "new": 1,
+          "assigned": 255,
+          "secs": 0.0
+        },
+        {
+          "level": 11,
+          "new": 1,
+          "assigned": 256,
+          "secs": 0.0
+        }
+      ],
+      "elapsed_sec": 0.001,
+      "parity_mask": 150,
+      "parity_size": 11,
+      "majority_mask": 232,
+      "majority_size": 4,
+      "size_table_hex": "0003030203020503030602040204030103020503050308050606050505050603030602040606050505090306050804040204030105050603050804040406050203060606020405050509050803060404020405050301060305080406040405020509050805080406080c06090609050603060404040405020609050605060603020605050505080601050304030405030505080608060b080504070507050805010503040504070502060003040503020304050307050805040503020506050301050504030407050206040500030302030407050503080504050506030205030206040504050506040802050205010300030302030205030205010301030200",
+      "complement_plus1_ok": true,
+      "dijkstra_crosscheck_ok": true,
+      "dijkstra_sec": 0.002,
+      "count_ge_free_pointwise": true
+    }
+  ]
+}
