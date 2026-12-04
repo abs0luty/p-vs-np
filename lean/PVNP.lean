@@ -22,6 +22,7 @@ import PVNP.CNFSel
 import PVNP.CNFBig
 import PVNP.CNFFrame
 import PVNP.CNFDisjunct
+import PVNP.CNFGuard
 import PVNP.LocalCheckMachine
 import PVNP.LocalGateMachine
 import PVNP.LocalMulMachine
