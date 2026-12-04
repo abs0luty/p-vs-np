@@ -28,23 +28,25 @@ Per token the machine
    (accepting) with `left = replicate g true`; otherwise it restores the layout
    and loops.
 
-Intended end-to-end behaviour, proved here only at the token level: starting at `p = 1`, the
-pending count reaches zero exactly at the end of the first complete term (the usual "proper
-prefixes of a tree prefix-code have a pending slot" fact), so the machine should stop right
-after `encC C` with the trailing bits unconsumed and a final unary run of length
-`countGate (encTokList C) = C.numGates`.  The list-level assembly that packages this is the
-open deliverable (see the closing section); `check_zero` below proves only the local halt.
+Starting at `p = 1`, the pending count reaches zero exactly at the end of the
+first complete term (the usual "proper prefixes of a tree prefix-code have a
+pending slot" fact), so the machine stops right after `encC C` and leaves the
+trailing bits unconsumed.  The final unary run has length
+`countGate (encTokList C) = C.numGates`.
 
 This file proves the whole one-token kernel exactly: `read_inp`/`read_not`/
 `read_and`/`read_or` consume a token's bits, `pop_*`/`push*`/`check_*` are the
 slot ops, `gateInc` is the marker round trip in `2·p + 2·g + 5` steps, and
 `token_inp_cont`/`token_inp_halt`/`token_not`/`token_and`/`token_or` compose
 them into exact one-token cycles (see the `token_*` lemmas for the exact step
-counts).  The remaining deliverable is the structural assembly over the token
-tree (`C`-induction) that turns these one-token cycles into the list-level
-theorem; that assembly is routine but was blocked in practice by the Lean
-elaboration cost of the symbolic runtime (`run` at a `termTime`-valued step
-count), not by any missing correctness fact.
+counts).  The structural assembly over the token tree (`C`-induction) is proved: `fuelC` is the
+opaque step count, `fuelC_cont` composes one term's continuation from any slot count `p ≥ 2`,
+`fuelC_halt` handles the final term at `p = 1`, and `termCountM_encC` / `termCountM_encC_countGate`
+give the list-level theorem — from `encC C ++ rest` at position 0 with `SW 1 0 r c`, the machine
+halts accepting at state 23 with tape 1 after `encC C` and `work.left = replicate C.numGates true`.
+The continuation carries the scratch index existentially (`∃ r', SW (p-1) (g + numGates) r' …`)
+because `moveR` off an empty right region floors at zero; the final theorem depends only on
+`work.left`, so this is harmless.
 
 No `sorry`, no `axiom`, no `native_decide`; imports are `PVNP.GateCount`
 (bringing the token layer, `encC_eq_encToks`, `numGates_eq_countGate`, and the
@@ -1700,6 +1702,528 @@ theorem pop_inp_underflow (c : Config 2 termCountM) (hc : c.state = (4 : Fin 27)
   · rw [hrun, h2, d1cell]; simp [termCountM]; decide
   · rw [hrun, h2, d1cell]; simp [termCountM]; decide
 
+/-! ## The structural `C`-induction
+
+The per-token cycles are composed over the token tree by induction on `C`.  Two
+things keep the elaboration cheap.  First, the run length is a named opaque
+`fuelC C p g` rather than an inlined recursive sum, so `omega`/`rw` only ever see
+linear atoms (`fuelC a ..`, `a.numGates`) and never unfold the recursion.  Second,
+the per-token step counts depend only on the pending count `p` and the gate count
+`g` (never on the scratch `r`), which is why `fuelC` needs no `r` argument.
+
+The two induction statements are the two behaviours of a complete tree:
+
+* `fuelC_cont` — from a pending count `p ≥ 2` a whole term is consumed, the
+  machine returns to state `0` with `SW (p-1) (g + C.numGates) (r+1)`, and tape
+  `1` advanced by `(encC C).length`;
+* `fuelC_halt` — from the root slot `p = 1` a whole term is consumed and the
+  machine halts accepting (state `23`) with `left = replicate (g + C.numGates) true`.
+
+`fuelC_cont` is used only inside `fuelC_halt`'s left child (at `p = 2`), so the
+two are proved in sequence (`cont` first, using itself). -/
+
+/-- Exact step count of one `C`-traversal.  `p` is the pending count and `g` the
+gate count at the start; the scratch `r` never enters a per-token budget. -/
+def fuelC : Circuit → Nat → Nat → Nat
+  | .inp i,   _, _ => i + 6
+  | .not a,   p, g => (2 * p + 2 * g + 12) + fuelC a p (g + 1)
+  | .and a b, p, g => (2 * p + 2 * g + 16) + fuelC a (p + 1) (g + 1)
+                        + fuelC b p (g + 1 + a.numGates)
+  | .or a b,  p, g => (2 * p + 2 * g + 16) + fuelC a (p + 1) (g + 1)
+                        + fuelC b p (g + 1 + a.numGates)
+
+@[simp] theorem fuelC_inp (i p g : Nat) : fuelC (.inp i) p g = i + 6 := rfl
+
+theorem fuelC_not (a : Circuit) (p g : Nat) :
+    fuelC (.not a) p g = (2 * p + 2 * g + 12) + fuelC a p (g + 1) := rfl
+
+theorem fuelC_and (a b : Circuit) (p g : Nat) :
+    fuelC (.and a b) p g = (2 * p + 2 * g + 16) + fuelC a (p + 1) (g + 1)
+      + fuelC b p (g + 1 + a.numGates) := rfl
+
+theorem fuelC_or (a b : Circuit) (p g : Nat) :
+    fuelC (.or a b) p g = (2 * p + 2 * g + 16) + fuelC a (p + 1) (g + 1)
+      + fuelC b p (g + 1 + a.numGates) := rfl
+
+/-- `encC` and `tokBits` agree on an input token. -/
+theorem encC_inp_eq_tokBits (i : Nat) : encC (Circuit.inp i) = tokBits (UCTok.inp i) := rfl
+
+/-- `|encC (not a)| = |encC a| + 2`. -/
+theorem encC_not_len (a : Circuit) : (encC (Circuit.not a)).length = (encC a).length + 2 := by
+  rw [show encC (Circuit.not a) = true :: false :: encC a from rfl]
+  simp
+
+/-- `|encC (and a b)| = |encC a| + |encC b| + 3`. -/
+theorem encC_and_len (a b : Circuit) :
+    (encC (Circuit.and a b)).length = (encC a).length + (encC b).length + 3 := by
+  rw [show encC (Circuit.and a b) = true :: true :: false :: (encC a ++ encC b) from rfl]
+  simp
+
+/-- `|encC (or a b)| = |encC a| + |encC b| + 3`. -/
+theorem encC_or_len (a b : Circuit) :
+    (encC (Circuit.or a b)).length = (encC a).length + (encC b).length + 3 := by
+  rw [show encC (Circuit.or a b) = true :: true :: true :: (encC a ++ encC b) from rfl]
+  simp
+
+@[simp] theorem numGates_inp (i : Nat) : (Circuit.inp i).numGates = 0 := rfl
+
+theorem numGates_not (a : Circuit) : (Circuit.not a).numGates = a.numGates + 1 := rfl
+
+theorem numGates_and (a b : Circuit) :
+    (Circuit.and a b).numGates = a.numGates + b.numGates + 1 := rfl
+
+theorem numGates_or (a b : Circuit) :
+    (Circuit.or a b).numGates = a.numGates + b.numGates + 1 := rfl
+
+/-- **Continuation form.**  From pending `p ≥ 2` the tokens of `C` are consumed,
+the machine returns to the read state `0`, tape `1` advances by `(encC C).length`,
+and the work tape is left holding `p-1` slots and `g + C.numGates` gates behind
+the marker.  The exact number of scratch cells to the right is existentially
+quantified: it never affects the data, and the machine's `moveR` off an empty
+right region floors at zero, so pinning it to `r+1` would be false at `r = 0`. -/
+theorem fuelC_cont (C : Circuit) :
+    ∀ (p g r : Nat) (pre suf : BinStr) (c : Config 2 termCountM),
+      2 ≤ p →
+      c.state = (0 : Fin 27) →
+      (c.inputs 1).data = pre ++ encToks (encTokList C) ++ suf →
+      (c.inputs 1).pos = pre.length →
+      SW p g r c →
+      (run termCountM (fuelC C p g) c).state = (0 : Fin 27) ∧
+      ((run termCountM (fuelC C p g) c).inputs 1).data = (c.inputs 1).data ∧
+      ((run termCountM (fuelC C p g) c).inputs 1).pos =
+        (c.inputs 1).pos + (encC C).length ∧
+      ∃ r', SW (p - 1) (g + C.numGates) r' (run termCountM (fuelC C p g) c) := by
+  induction C with
+  | inp i =>
+      intro p g r pre suf c hp2 hst hd hpos hsw
+      have hd' : (c.inputs 1).data = pre ++ tokBits (UCTok.inp i) ++ suf := by
+        rw [hd]; simp only [encTokList, encToks, List.append_nil]
+      have hlen : (encC (Circuit.inp i)).length = i + 2 := by
+        rw [encC_inp_eq_tokBits, tokBits_inp_len]
+      obtain ⟨st, da, po, sw⟩ := token_inp_cont i pre suf p g r c hst hd' hpos hsw hp2
+      refine ⟨?_, ?_, ?_, ?_⟩
+      · rw [fuelC_inp]; exact st
+      · rw [fuelC_inp]; exact da
+      · rw [fuelC_inp, po, hlen]
+      · refine ⟨r + 1, ?_⟩
+        rw [fuelC_inp, numGates_inp, Nat.add_zero]; exact sw
+  | not a ih =>
+      intro p g r pre suf c hp2 hst hd hpos hsw
+      have hd' : (c.inputs 1).data =
+          pre ++ tokBits UCTok.not ++ (encToks (encTokList a) ++ suf) := by
+        rw [hd, show encToks (encTokList (Circuit.not a)) =
+          tokBits UCTok.not ++ encToks (encTokList a) from rfl]
+        simp only [List.append_assoc]
+      obtain ⟨tst, tda, tpo, tsw⟩ :=
+        token_not pre (encToks (encTokList a) ++ suf) p g r c hst hd' hpos hsw (by omega)
+      have a_hd : ((run termCountM (2 * p + 2 * g + 12) c).inputs 1).data =
+          (pre ++ tokBits UCTok.not) ++ encToks (encTokList a) ++ suf := by
+        rw [tda, hd, show encToks (encTokList (Circuit.not a)) =
+          tokBits UCTok.not ++ encToks (encTokList a) from rfl]
+        simp only [List.append_assoc]
+      have a_hp : ((run termCountM (2 * p + 2 * g + 12) c).inputs 1).pos =
+          (pre ++ tokBits UCTok.not).length := by
+        rw [tpo, hpos]
+        simp [tokBits]
+      obtain ⟨ast, ada, apo, ⟨ra, hra⟩⟩ :=
+        ih p (g + 1) r (pre ++ tokBits UCTok.not) suf
+          (run termCountM (2 * p + 2 * g + 12) c) hp2 tst a_hd a_hp tsw
+      have hrun : run termCountM (fuelC (.not a) p g) c =
+          run termCountM (fuelC a p (g + 1))
+            (run termCountM (2 * p + 2 * g + 12) c) := by
+        rw [fuelC_not, run_add]
+      refine ⟨?_, ?_, ?_, ?_⟩
+      · rw [hrun]; exact ast
+      · rw [hrun, ada, tda]
+      · rw [hrun, apo, tpo, encC_not_len a]; omega
+      · refine ⟨ra, ?_⟩
+        rw [hrun, numGates_not]
+        rw [show g + (a.numGates + 1) = (g + 1) + a.numGates by omega]
+        exact hra
+  | and a b iha ihb =>
+      intro p g r pre suf c hp2 hst hd hpos hsw
+      have hd' : (c.inputs 1).data = pre ++ tokBits UCTok.and ++
+          (encToks (encTokList a) ++ encToks (encTokList b) ++ suf) := by
+        rw [hd, show encToks (encTokList (Circuit.and a b)) =
+          tokBits UCTok.and ++ (encToks (encTokList a) ++ encToks (encTokList b)) by
+            rw [show encTokList (Circuit.and a b) =
+                UCTok.and :: (encTokList a ++ encTokList b) from rfl]
+            rw [show encToks (UCTok.and :: (encTokList a ++ encTokList b)) =
+                tokBits UCTok.and ++ encToks (encTokList a ++ encTokList b) from rfl,
+              encToks_append]]
+        simp only [List.append_assoc]
+      obtain ⟨tst, tda, tpo, tsw⟩ :=
+        token_and pre (encToks (encTokList a) ++ encToks (encTokList b) ++ suf)
+          p g r c hst hd' hpos hsw (by omega)
+      have a_hd : ((run termCountM (2 * p + 2 * g + 16) c).inputs 1).data =
+          (pre ++ tokBits UCTok.and) ++ encToks (encTokList a) ++
+            (encToks (encTokList b) ++ suf) := by
+        rw [tda, hd, show encToks (encTokList (Circuit.and a b)) =
+          tokBits UCTok.and ++ (encToks (encTokList a) ++ encToks (encTokList b)) by
+            rw [show encTokList (Circuit.and a b) =
+                UCTok.and :: (encTokList a ++ encTokList b) from rfl]
+            rw [show encToks (UCTok.and :: (encTokList a ++ encTokList b)) =
+                tokBits UCTok.and ++ encToks (encTokList a ++ encTokList b) from rfl,
+              encToks_append]]
+        simp only [List.append_assoc]
+      have a_hp : ((run termCountM (2 * p + 2 * g + 16) c).inputs 1).pos =
+          (pre ++ tokBits UCTok.and).length := by
+        rw [tpo, hpos]
+        simp [tokBits]
+      obtain ⟨ast, ada, apo, ⟨ra, hra⟩⟩ :=
+        iha (p + 1) (g + 1) (r - 1) (pre ++ tokBits UCTok.and)
+          (encToks (encTokList b) ++ suf)
+          (run termCountM (2 * p + 2 * g + 16) c) (by omega) tst a_hd a_hp tsw
+      have b_hd : ((run termCountM (fuelC a (p + 1) (g + 1))
+          (run termCountM (2 * p + 2 * g + 16) c)).inputs 1).data =
+          (pre ++ tokBits UCTok.and ++ encToks (encTokList a)) ++ encToks (encTokList b) ++ suf := by
+        rw [ada, a_hd]
+        simp only [List.append_assoc]
+      have b_hp : ((run termCountM (fuelC a (p + 1) (g + 1))
+          (run termCountM (2 * p + 2 * g + 16) c)).inputs 1).pos =
+          (pre ++ tokBits UCTok.and ++ encToks (encTokList a)).length := by
+        rw [apo, a_hp, show (encC a).length = (encToks (encTokList a)).length from by
+          rw [encC_eq_encToks a]]
+        simp only [List.length_append]
+      have hra' : SW p (g + 1 + a.numGates) ra
+          (run termCountM (fuelC a (p + 1) (g + 1))
+            (run termCountM (2 * p + 2 * g + 16) c)) := by
+        rw [show (p + 1) - 1 = p by omega] at hra
+        exact hra
+      obtain ⟨bst, bda, bpo, ⟨rb, hrb⟩⟩ :=
+        ihb p (g + 1 + a.numGates) ra
+          (pre ++ tokBits UCTok.and ++ encToks (encTokList a)) suf
+          (run termCountM (fuelC a (p + 1) (g + 1))
+            (run termCountM (2 * p + 2 * g + 16) c)) hp2 ast b_hd b_hp hra'
+      have hrun : run termCountM (fuelC (.and a b) p g) c =
+          run termCountM (fuelC b p (g + 1 + a.numGates))
+            (run termCountM (fuelC a (p + 1) (g + 1))
+              (run termCountM (2 * p + 2 * g + 16) c)) := by
+        rw [fuelC_and, run_add, run_add]
+      refine ⟨?_, ?_, ?_, ?_⟩
+      · rw [hrun]; exact bst
+      · rw [hrun, bda, ada, tda]
+      · rw [hrun, bpo, apo, tpo, encC_and_len a b]; omega
+      · refine ⟨rb, ?_⟩
+        rw [hrun, numGates_and]
+        rw [show g + (a.numGates + b.numGates + 1)
+              = ((g + 1) + a.numGates) + b.numGates by omega]
+        exact hrb
+  | or a b iha ihb =>
+      intro p g r pre suf c hp2 hst hd hpos hsw
+      have hd' : (c.inputs 1).data = pre ++ tokBits UCTok.or ++
+          (encToks (encTokList a) ++ encToks (encTokList b) ++ suf) := by
+        rw [hd, show encToks (encTokList (Circuit.or a b)) =
+          tokBits UCTok.or ++ (encToks (encTokList a) ++ encToks (encTokList b)) by
+            rw [show encTokList (Circuit.or a b) =
+                UCTok.or :: (encTokList a ++ encTokList b) from rfl]
+            rw [show encToks (UCTok.or :: (encTokList a ++ encTokList b)) =
+                tokBits UCTok.or ++ encToks (encTokList a ++ encTokList b) from rfl,
+              encToks_append]]
+        simp only [List.append_assoc]
+      obtain ⟨tst, tda, tpo, tsw⟩ :=
+        token_or pre (encToks (encTokList a) ++ encToks (encTokList b) ++ suf)
+          p g r c hst hd' hpos hsw (by omega)
+      have a_hd : ((run termCountM (2 * p + 2 * g + 16) c).inputs 1).data =
+          (pre ++ tokBits UCTok.or) ++ encToks (encTokList a) ++
+            (encToks (encTokList b) ++ suf) := by
+        rw [tda, hd, show encToks (encTokList (Circuit.or a b)) =
+          tokBits UCTok.or ++ (encToks (encTokList a) ++ encToks (encTokList b)) by
+            rw [show encTokList (Circuit.or a b) =
+                UCTok.or :: (encTokList a ++ encTokList b) from rfl]
+            rw [show encToks (UCTok.or :: (encTokList a ++ encTokList b)) =
+                tokBits UCTok.or ++ encToks (encTokList a ++ encTokList b) from rfl,
+              encToks_append]]
+        simp only [List.append_assoc]
+      have a_hp : ((run termCountM (2 * p + 2 * g + 16) c).inputs 1).pos =
+          (pre ++ tokBits UCTok.or).length := by
+        rw [tpo, hpos]
+        simp [tokBits]
+      obtain ⟨ast, ada, apo, ⟨ra, hra⟩⟩ :=
+        iha (p + 1) (g + 1) (r - 1) (pre ++ tokBits UCTok.or)
+          (encToks (encTokList b) ++ suf)
+          (run termCountM (2 * p + 2 * g + 16) c) (by omega) tst a_hd a_hp tsw
+      have b_hd : ((run termCountM (fuelC a (p + 1) (g + 1))
+          (run termCountM (2 * p + 2 * g + 16) c)).inputs 1).data =
+          (pre ++ tokBits UCTok.or ++ encToks (encTokList a)) ++ encToks (encTokList b) ++ suf := by
+        rw [ada, a_hd]
+        simp only [List.append_assoc]
+      have b_hp : ((run termCountM (fuelC a (p + 1) (g + 1))
+          (run termCountM (2 * p + 2 * g + 16) c)).inputs 1).pos =
+          (pre ++ tokBits UCTok.or ++ encToks (encTokList a)).length := by
+        rw [apo, a_hp, show (encC a).length = (encToks (encTokList a)).length from by
+          rw [encC_eq_encToks a]]
+        simp only [List.length_append]
+      have hra' : SW p (g + 1 + a.numGates) ra
+          (run termCountM (fuelC a (p + 1) (g + 1))
+            (run termCountM (2 * p + 2 * g + 16) c)) := by
+        rw [show (p + 1) - 1 = p by omega] at hra
+        exact hra
+      obtain ⟨bst, bda, bpo, ⟨rb, hrb⟩⟩ :=
+        ihb p (g + 1 + a.numGates) ra
+          (pre ++ tokBits UCTok.or ++ encToks (encTokList a)) suf
+          (run termCountM (fuelC a (p + 1) (g + 1))
+            (run termCountM (2 * p + 2 * g + 16) c)) hp2 ast b_hd b_hp hra'
+      have hrun : run termCountM (fuelC (.or a b) p g) c =
+          run termCountM (fuelC b p (g + 1 + a.numGates))
+            (run termCountM (fuelC a (p + 1) (g + 1))
+              (run termCountM (2 * p + 2 * g + 16) c)) := by
+        rw [fuelC_or, run_add, run_add]
+      refine ⟨?_, ?_, ?_, ?_⟩
+      · rw [hrun]; exact bst
+      · rw [hrun, bda, ada, tda]
+      · rw [hrun, bpo, apo, tpo, encC_or_len a b]; omega
+      · refine ⟨rb, ?_⟩
+        rw [hrun, numGates_or]
+        rw [show g + (a.numGates + b.numGates + 1)
+              = ((g + 1) + a.numGates) + b.numGates by omega]
+        exact hrb
+
+/-- **Halt form.**  From the root slot `p = 1` the tokens of `C` are consumed,
+the machine halts accepting (state `23`), tape `1` advances by `(encC C).length`,
+and the work tape is the unary gate run `replicate (g + C.numGates) true`. -/
+theorem fuelC_halt (C : Circuit) :
+    ∀ (g r : Nat) (pre suf : BinStr) (c : Config 2 termCountM),
+      c.state = (0 : Fin 27) →
+      (c.inputs 1).data = pre ++ encToks (encTokList C) ++ suf →
+      (c.inputs 1).pos = pre.length →
+      SW 1 g r c →
+      (run termCountM (fuelC C 1 g) c).state = (23 : Fin 27) ∧
+      termCountM.isHalt ((run termCountM (fuelC C 1 g) c).state) = true ∧
+      termCountM.accept ((run termCountM (fuelC C 1 g) c).state) = true ∧
+      ((run termCountM (fuelC C 1 g) c).inputs 1).data = (c.inputs 1).data ∧
+      ((run termCountM (fuelC C 1 g) c).inputs 1).pos =
+        (c.inputs 1).pos + (encC C).length ∧
+      (run termCountM (fuelC C 1 g) c).work.left =
+        List.replicate (g + C.numGates) true := by
+  induction C with
+  | inp i =>
+      intro g r pre suf c hst hd hpos hsw
+      have hd' : (c.inputs 1).data = pre ++ tokBits (UCTok.inp i) ++ suf := by
+        rw [hd]; simp only [encTokList, encToks, List.append_nil]
+      have hlen : (encC (Circuit.inp i)).length = i + 2 := by
+        rw [encC_inp_eq_tokBits, tokBits_inp_len]
+      obtain ⟨st, wl, hh, ac, da, po⟩ := token_inp_halt i pre suf g r c hst hd' hpos hsw
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+      · rw [fuelC_inp]; exact st
+      · rw [fuelC_inp]; exact hh
+      · rw [fuelC_inp]; exact ac
+      · rw [fuelC_inp]; exact da
+      · rw [fuelC_inp, po, hlen]
+      · rw [fuelC_inp, numGates_inp, Nat.add_zero]; exact wl
+  | not a ih =>
+      intro g r pre suf c hst hd hpos hsw
+      have hd' : (c.inputs 1).data =
+          pre ++ tokBits UCTok.not ++ (encToks (encTokList a) ++ suf) := by
+        rw [hd, show encToks (encTokList (Circuit.not a)) =
+          tokBits UCTok.not ++ encToks (encTokList a) from rfl]
+        simp only [List.append_assoc]
+      obtain ⟨tst, tda, tpo, tsw⟩ :=
+        token_not pre (encToks (encTokList a) ++ suf) 1 g r c hst hd' hpos hsw (by omega)
+      have a_hd : ((run termCountM (2 * 1 + 2 * g + 12) c).inputs 1).data =
+          (pre ++ tokBits UCTok.not) ++ encToks (encTokList a) ++ suf := by
+        rw [tda, hd, show encToks (encTokList (Circuit.not a)) =
+          tokBits UCTok.not ++ encToks (encTokList a) from rfl]
+        simp only [List.append_assoc]
+      have a_hp : ((run termCountM (2 * 1 + 2 * g + 12) c).inputs 1).pos =
+          (pre ++ tokBits UCTok.not).length := by
+        rw [tpo, hpos]
+        simp [tokBits]
+      obtain ⟨ast, ahh, aac, ada, apo, awl⟩ :=
+        ih (g + 1) r (pre ++ tokBits UCTok.not) suf
+          (run termCountM (2 * 1 + 2 * g + 12) c) tst a_hd a_hp tsw
+      have hrun : run termCountM (fuelC (.not a) 1 g) c =
+          run termCountM (fuelC a 1 (g + 1))
+            (run termCountM (2 * 1 + 2 * g + 12) c) := by
+        rw [fuelC_not, run_add]
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+      · rw [hrun]; exact ast
+      · rw [hrun]; exact ahh
+      · rw [hrun]; exact aac
+      · rw [hrun, ada, tda]
+      · rw [hrun, apo, tpo, encC_not_len a]; omega
+      · rw [hrun, numGates_not]
+        rw [show g + (a.numGates + 1) = (g + 1) + a.numGates by omega]
+        exact awl
+  | and a b iha ihb =>
+      intro g r pre suf c hst hd hpos hsw
+      have hd' : (c.inputs 1).data = pre ++ tokBits UCTok.and ++
+          (encToks (encTokList a) ++ encToks (encTokList b) ++ suf) := by
+        rw [hd, show encToks (encTokList (Circuit.and a b)) =
+          tokBits UCTok.and ++ (encToks (encTokList a) ++ encToks (encTokList b)) by
+            rw [show encTokList (Circuit.and a b) =
+                UCTok.and :: (encTokList a ++ encTokList b) from rfl]
+            rw [show encToks (UCTok.and :: (encTokList a ++ encTokList b)) =
+                tokBits UCTok.and ++ encToks (encTokList a ++ encTokList b) from rfl,
+              encToks_append]]
+        simp only [List.append_assoc]
+      obtain ⟨tst, tda, tpo, tsw⟩ :=
+        token_and pre (encToks (encTokList a) ++ encToks (encTokList b) ++ suf)
+          1 g r c hst hd' hpos hsw (by omega)
+      have a_hd : ((run termCountM (2 * 1 + 2 * g + 16) c).inputs 1).data =
+          (pre ++ tokBits UCTok.and) ++ encToks (encTokList a) ++
+            (encToks (encTokList b) ++ suf) := by
+        rw [tda, hd, show encToks (encTokList (Circuit.and a b)) =
+          tokBits UCTok.and ++ (encToks (encTokList a) ++ encToks (encTokList b)) by
+            rw [show encTokList (Circuit.and a b) =
+                UCTok.and :: (encTokList a ++ encTokList b) from rfl]
+            rw [show encToks (UCTok.and :: (encTokList a ++ encTokList b)) =
+                tokBits UCTok.and ++ encToks (encTokList a ++ encTokList b) from rfl,
+              encToks_append]]
+        simp only [List.append_assoc]
+      have a_hp : ((run termCountM (2 * 1 + 2 * g + 16) c).inputs 1).pos =
+          (pre ++ tokBits UCTok.and).length := by
+        rw [tpo, hpos]
+        simp [tokBits]
+      obtain ⟨ast, ada, apo, ⟨ra, hra⟩⟩ :=
+        fuelC_cont a 2 (g + 1) (r - 1) (pre ++ tokBits UCTok.and)
+          (encToks (encTokList b) ++ suf)
+          (run termCountM (2 * 1 + 2 * g + 16) c) (by omega) tst a_hd a_hp tsw
+      have b_hd : ((run termCountM (fuelC a 2 (g + 1))
+          (run termCountM (2 * 1 + 2 * g + 16) c)).inputs 1).data =
+          (pre ++ tokBits UCTok.and ++ encToks (encTokList a)) ++ encToks (encTokList b) ++ suf := by
+        rw [ada, a_hd]
+        simp only [List.append_assoc]
+      have b_hp : ((run termCountM (fuelC a 2 (g + 1))
+          (run termCountM (2 * 1 + 2 * g + 16) c)).inputs 1).pos =
+          (pre ++ tokBits UCTok.and ++ encToks (encTokList a)).length := by
+        rw [apo, a_hp, show (encC a).length = (encToks (encTokList a)).length from by
+          rw [encC_eq_encToks a]]
+        simp only [List.length_append]
+      have b_sw : SW 1 (g + 1 + a.numGates) ra
+          (run termCountM (fuelC a 2 (g + 1))
+            (run termCountM (2 * 1 + 2 * g + 16) c)) := by
+        rw [show 2 - 1 = 1 by omega] at hra
+        exact hra
+      obtain ⟨bst, bhh, bac, bda, bpo, bwl⟩ :=
+        ihb (g + 1 + a.numGates) ra
+          (pre ++ tokBits UCTok.and ++ encToks (encTokList a)) suf
+          (run termCountM (fuelC a 2 (g + 1))
+            (run termCountM (2 * 1 + 2 * g + 16) c)) ast b_hd b_hp b_sw
+      have hrun : run termCountM (fuelC (.and a b) 1 g) c =
+          run termCountM (fuelC b 1 (g + 1 + a.numGates))
+            (run termCountM (fuelC a 2 (g + 1))
+              (run termCountM (2 * 1 + 2 * g + 16) c)) := by
+        rw [fuelC_and, run_add, run_add]
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+      · rw [hrun]; exact bst
+      · rw [hrun]; exact bhh
+      · rw [hrun]; exact bac
+      · rw [hrun, bda, ada, tda]
+      · rw [hrun, bpo, apo, tpo, encC_and_len a b]; omega
+      · rw [hrun, numGates_and]
+        rw [show g + (a.numGates + b.numGates + 1)
+            = ((g + 1) + a.numGates) + b.numGates by omega]
+        exact bwl
+  | or a b iha ihb =>
+      intro g r pre suf c hst hd hpos hsw
+      have hd' : (c.inputs 1).data = pre ++ tokBits UCTok.or ++
+          (encToks (encTokList a) ++ encToks (encTokList b) ++ suf) := by
+        rw [hd, show encToks (encTokList (Circuit.or a b)) =
+          tokBits UCTok.or ++ (encToks (encTokList a) ++ encToks (encTokList b)) by
+            rw [show encTokList (Circuit.or a b) =
+                UCTok.or :: (encTokList a ++ encTokList b) from rfl]
+            rw [show encToks (UCTok.or :: (encTokList a ++ encTokList b)) =
+                tokBits UCTok.or ++ encToks (encTokList a ++ encTokList b) from rfl,
+              encToks_append]]
+        simp only [List.append_assoc]
+      obtain ⟨tst, tda, tpo, tsw⟩ :=
+        token_or pre (encToks (encTokList a) ++ encToks (encTokList b) ++ suf)
+          1 g r c hst hd' hpos hsw (by omega)
+      have a_hd : ((run termCountM (2 * 1 + 2 * g + 16) c).inputs 1).data =
+          (pre ++ tokBits UCTok.or) ++ encToks (encTokList a) ++
+            (encToks (encTokList b) ++ suf) := by
+        rw [tda, hd, show encToks (encTokList (Circuit.or a b)) =
+          tokBits UCTok.or ++ (encToks (encTokList a) ++ encToks (encTokList b)) by
+            rw [show encTokList (Circuit.or a b) =
+                UCTok.or :: (encTokList a ++ encTokList b) from rfl]
+            rw [show encToks (UCTok.or :: (encTokList a ++ encTokList b)) =
+                tokBits UCTok.or ++ encToks (encTokList a ++ encTokList b) from rfl,
+              encToks_append]]
+        simp only [List.append_assoc]
+      have a_hp : ((run termCountM (2 * 1 + 2 * g + 16) c).inputs 1).pos =
+          (pre ++ tokBits UCTok.or).length := by
+        rw [tpo, hpos]
+        simp [tokBits]
+      obtain ⟨ast, ada, apo, ⟨ra, hra⟩⟩ :=
+        fuelC_cont a 2 (g + 1) (r - 1) (pre ++ tokBits UCTok.or)
+          (encToks (encTokList b) ++ suf)
+          (run termCountM (2 * 1 + 2 * g + 16) c) (by omega) tst a_hd a_hp tsw
+      have b_hd : ((run termCountM (fuelC a 2 (g + 1))
+          (run termCountM (2 * 1 + 2 * g + 16) c)).inputs 1).data =
+          (pre ++ tokBits UCTok.or ++ encToks (encTokList a)) ++ encToks (encTokList b) ++ suf := by
+        rw [ada, a_hd]
+        simp only [List.append_assoc]
+      have b_hp : ((run termCountM (fuelC a 2 (g + 1))
+          (run termCountM (2 * 1 + 2 * g + 16) c)).inputs 1).pos =
+          (pre ++ tokBits UCTok.or ++ encToks (encTokList a)).length := by
+        rw [apo, a_hp, show (encC a).length = (encToks (encTokList a)).length from by
+          rw [encC_eq_encToks a]]
+        simp only [List.length_append]
+      have b_sw : SW 1 (g + 1 + a.numGates) ra
+          (run termCountM (fuelC a 2 (g + 1))
+            (run termCountM (2 * 1 + 2 * g + 16) c)) := by
+        rw [show 2 - 1 = 1 by omega] at hra
+        exact hra
+      obtain ⟨bst, bhh, bac, bda, bpo, bwl⟩ :=
+        ihb (g + 1 + a.numGates) ra
+          (pre ++ tokBits UCTok.or ++ encToks (encTokList a)) suf
+          (run termCountM (fuelC a 2 (g + 1))
+            (run termCountM (2 * 1 + 2 * g + 16) c)) ast b_hd b_hp b_sw
+      have hrun : run termCountM (fuelC (.or a b) 1 g) c =
+          run termCountM (fuelC b 1 (g + 1 + a.numGates))
+            (run termCountM (fuelC a 2 (g + 1))
+              (run termCountM (2 * 1 + 2 * g + 16) c)) := by
+        rw [fuelC_or, run_add, run_add]
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+      · rw [hrun]; exact bst
+      · rw [hrun]; exact bhh
+      · rw [hrun]; exact bac
+      · rw [hrun, bda, ada, tda]
+      · rw [hrun, bpo, apo, tpo, encC_or_len a b]; omega
+      · rw [hrun, numGates_or]
+        rw [show g + (a.numGates + b.numGates + 1)
+            = ((g + 1) + a.numGates) + b.numGates by omega]
+        exact bwl
+
+/-- **The top-level term counter.**  Started in the read state `0` on tape `1`
+holding `encC C ++ rest` at position `0`, with the root slot pending
+(`SW 1 0 r`), `termCountM` halts accepting after `fuelC C 1 0` steps: tape `1`
+advances exactly over `encC C`, its data is unchanged, and the work tape holds
+the unary run `replicate C.numGates true`. -/
+theorem termCountM_encC (C : Circuit) (rest : BinStr) (r : Nat) (c : Config 2 termCountM)
+    (hst : c.state = (0 : Fin 27))
+    (hd : (c.inputs 1).data = encC C ++ rest)
+    (hpos : (c.inputs 1).pos = 0)
+    (hsw : SW 1 0 r c) :
+    (run termCountM (fuelC C 1 0) c).state = (23 : Fin 27) ∧
+    termCountM.isHalt ((run termCountM (fuelC C 1 0) c).state) = true ∧
+    termCountM.accept ((run termCountM (fuelC C 1 0) c).state) = true ∧
+    ((run termCountM (fuelC C 1 0) c).inputs 1).data = (c.inputs 1).data ∧
+    ((run termCountM (fuelC C 1 0) c).inputs 1).pos = (encC C).length ∧
+    (run termCountM (fuelC C 1 0) c).work.left = List.replicate C.numGates true := by
+  have hd' : (c.inputs 1).data = ([] : BinStr) ++ encToks (encTokList C) ++ rest := by
+    rw [hd, encC_eq_encToks]; simp
+  have hp' : (c.inputs 1).pos = ([] : BinStr).length := by rw [hpos]; rfl
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := fuelC_halt C 0 r [] rest c hst hd' hp' hsw
+  refine ⟨h1, h2, h3, h4, ?_, ?_⟩
+  · rw [h5, hpos, Nat.zero_add]
+  · rw [h6, Nat.zero_add]
+
+/-- **The gate count is the token fold.**  The final unary run length is
+`countGate (encTokList C) = C.numGates` (`numGates_eq_countGate`). -/
+theorem termCountM_encC_countGate (C : Circuit) (rest : BinStr) (r : Nat)
+    (c : Config 2 termCountM)
+    (hst : c.state = (0 : Fin 27))
+    (hd : (c.inputs 1).data = encC C ++ rest)
+    (hpos : (c.inputs 1).pos = 0)
+    (hsw : SW 1 0 r c) :
+    (run termCountM (fuelC C 1 0) c).work.left =
+      List.replicate (countGate (encTokList C)) true := by
+  rw [show (run termCountM (fuelC C 1 0) c).work.left =
+      List.replicate C.numGates true from (termCountM_encC C rest r c hst hd hpos hsw).2.2.2.2.2,
+    numGates_eq_countGate]
+
 /-! ## The instance and how it feeds a G2 phase
 
 The top-level theorem still to be assembled runs over the token list
@@ -1748,5 +2272,9 @@ composition, and this file already gives exact per-token step counts for it. -/
 #print axioms token_and
 #print axioms token_or
 #print axioms pop_inp_underflow
+#print axioms fuelC_cont
+#print axioms fuelC_halt
+#print axioms termCountM_encC
+#print axioms termCountM_encC_countGate
 
 end PVNP

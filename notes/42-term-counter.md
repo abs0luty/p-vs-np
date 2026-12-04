@@ -1,4 +1,4 @@
-# 42 — The term-delimited counter: per-token cycles proved, the induction open
+# 42 — The term-delimited counter: the full C-induction is proved
 
 `PVNP/TermCount.lean` (1751 lines): `termCountM : Machine 2` (27 states) delimits the first complete
 circuit term from the tag bits and counts its gates. The per-token layer is fully proved; the
@@ -25,16 +25,25 @@ restore) and `check_zero` (2, halt at 23 with `work.left = replicate g true`); t
 `pop_inp_underflow` — consuming at `p = 0` rejects in 2 steps, the machine analogue of `parseC`
 returning `none`.
 
-## The gap
+## The induction, proved
 
-The structural `C`-induction producing one theorem — from `encC C ++ rest`, halt at 23 with tape 1 after
-`encC C` and `work.left = replicate C.numGates true` — is not proved. It is not a correctness problem:
-the agent validated the whole token loop by exhaustive simulation over token sequences up to length 4
-and over real circuits. The blocker is Lean elaboration: symbolic `run (termTime C p g) c` produced
-nested `run`/`SW`/`List.length` terms whose `whnf`/`rw`/`omega` exceeded even
-`maxHeartbeats 20000000`. A likely fix is a variable-fuel reformulation keeping `T` opaque to `whnf`;
-that is the concrete next step, and the term layer (`termTime`, `termC_run`, `termCountM_encC`) is
-named as the residual.
+The structural `C`-induction is closed (file 2277 lines). `fuelC : Circuit → Nat → Nat → Nat` is the
+opaque step count, recursing on `C`; per-token budgets depend only on `p` and `g`, never the scratch
+index `r`. `fuelC_cont` composes a term's continuation from any slot count `p ≥ 2`, `fuelC_halt`
+handles the final term at `p = 1`, and the list-level theorem is
+
+```
+termCountM_encC : from encC C ++ rest at position 0 with SW 1 0 r c,
+  run (fuelC C 1 0) halts accepting at state 23, tape 1 after encC C,
+  data unchanged, work.left = replicate C.numGates true
+termCountM_encC_countGate : the same with countGate (encTokList C)
+```
+
+The earlier elaboration blowup was avoided by keeping `fuelC` opaque to `omega` (which then only sees
+the linear atoms `fuelC a ..` and `a.numGates`) and by stating each per-token budget as a literal
+function of the head token. One design detail is recorded in the file: the continuation carries the
+scratch index existentially (`∃ r', SW (p−1) (g + numGates) r' …`) because `moveR` off an empty right
+region floors at zero; the final theorem depends only on `work.left`, so nothing is lost.
 
 ## The G2 feed
 
