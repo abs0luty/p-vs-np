@@ -8,6 +8,7 @@ import PVNP.CookLevin
 import PVNP.ArithCircuit
 import PVNP.HittingSet
 import PVNP.Deutsch
+import PVNP.BernsteinVazirani
 import PVNP.PermVNP
 import PVNP.Resolution
 import PVNP.Tableau

@@ -161,6 +161,7 @@ lean/
   PVNP/PermVNP.lean      the permanent summation identity over characteristic zero
   PVNP/HittingSet.lean   the affine-orbit hitting-set notion and a verified F₃ instance
   PVNP/Deutsch.lean       Deutsch's one-query quantum vs two-query classical separation
+  PVNP/BernsteinVazirani.lean  the n=2 BV separation: one quantum query vs two classical
   PVNP/CookLevinNet.lean Cook–Levin over netlists: joint reduction and MachineToCircuitNet
   PVNP/CookLevinLang.lean Cook–Levin at the language level: InNP L → ∃ cnf, L x ↔ SAT (cnf x)
   PVNP/Resolution.lean   resolution refutations, soundness, completeness, PHP_2, DPLL extraction
