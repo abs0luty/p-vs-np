@@ -161,6 +161,7 @@ lean/
   PVNP/PermVNP.lean      the permanent summation identity over characteristic zero
   PVNP/HittingSet.lean   the affine-orbit hitting-set notion and a verified F₃ instance
   PVNP/Khrapchenko.lean   the Mathlib-free Khrapchenko bound: parity needs n² leaves
+  PVNP/ParityFormula.lean the matching construction: parity formula size is exactly n² at 2^k
   PVNP/Deutsch.lean       Deutsch's one-query quantum vs two-query classical separation
   PVNP/BernsteinVazirani.lean  the n=2 BV separation: one quantum query vs two classical
   PVNP/DeutschJozsa.lean  the n=2 Deutsch-Jozsa separation with the full distribution

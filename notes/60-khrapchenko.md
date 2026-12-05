@@ -44,9 +44,10 @@ Everything is `Nat`-only (squared/integer form, no division). Footprints `[prope
 
 ## Honest gaps
 
-* Only the lower bound is proved. No explicit parity formula is constructed, so the tightness
-  `L = n²` at powers of two is not formalised; the theorem is conditional on computing parity. (For
-  `n = 1` a witness is immediate, `var 0`, so the statement is not vacuous at small `n`.)
+* **[Closed]** The matching construction now exists: [note 65](65-parity-upper.md) builds parity
+  formulas with `L(2^k) = (2^k)²`, proves the closed form `2^ℓ(2^ℓ+3k)` and the `9/8` bound, and
+  combines with `parity_lower_bound` into `parity_exact_min_pow`. The lower bound is no longer
+  one-sided.
 * `edges` is the `(a,j)` double sum; its equality with an explicit filtered pair list is argued in the
   docstring, not stated separately.
 

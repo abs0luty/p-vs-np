@@ -8,6 +8,7 @@ import PVNP.CookLevin
 import PVNP.ArithCircuit
 import PVNP.HittingSet
 import PVNP.Khrapchenko
+import PVNP.ParityFormula
 import PVNP.Deutsch
 import PVNP.BernsteinVazirani
 import PVNP.DeutschJozsa
