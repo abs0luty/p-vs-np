@@ -48,9 +48,9 @@ ships no algebraic hierarchy (the project defines its own `CommSemiring` in
 
 Query-model note
 ----------------
-The separation is unconditional and exact in the oracle query model: a promise
-problem on two-bit Boolean oracles is solved by a one-query quantum procedure
-and requires two queries classically.  Note the scope: the promise problem is
+The separation is unconditional and exact in the oracle query model: the
+function problem `f ↦ f 0 ⊕ f 1` (no promise) on two-bit Boolean oracles is
+solved by a one-query quantum procedure and requires two queries classically.  Note the scope: the promise problem is
 decided by a deterministic two-query algorithm, so it lies in `P^A` as well as
 `BQP^A`; this is a *query-complexity* separation, not a separation of the
 classes `P^A` and `BQP^A`.  The language-level oracle separations behind the
@@ -430,8 +430,8 @@ end DTree
 
 /-! ## The separation -/
 
-/-- **Deutsch separation.**  On the promise problem "compute `f 0 ⊕ f 1` for a
-two-bit Boolean oracle `f`", there is a quantum procedure using one oracle call
+/-- **Deutsch separation.**  For the function problem "compute `f 0 ⊕ f 1` on a
+two-bit Boolean oracle `f`" (no promise), there is a quantum procedure using one oracle call
 that succeeds with probability `1`, while every deterministic classical
 decision tree needs at least two queries.
 
