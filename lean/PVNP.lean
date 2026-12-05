@@ -14,6 +14,7 @@ import PVNP.BernsteinVazirani
 import PVNP.DeutschJozsa
 import PVNP.HiddenShift
 import PVNP.Grover4
+import PVNP.DJBounded
 import PVNP.PermVNP
 import PVNP.Resolution
 import PVNP.Tableau

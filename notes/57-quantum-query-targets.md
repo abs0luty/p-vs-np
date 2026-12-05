@@ -6,9 +6,10 @@ Exact constants are marked where verified at source; derivations are marked as s
 ## Ranked
 
 **1. Deutsch–Jozsa, n = 2.** `Q_E = 1` with certainty; classical deterministic `D = 2^{n−1}+1`, i.e. 3 at
-`n = 2` [de Wolf §2.4.1; Abbott]. Zero-error randomized does not help (`R_0 = D`). Bounded error does:
-2 queries reach error 1/3, 1 query cannot. Field ℚ(√2) (final amplitudes rational). This is the
-canonical exact exponential separation, and the collapse under bounded error is itself worth proving.
+`n = 2` [de Wolf §2.4.1; Abbott]. Zero-error randomized does not help (`R_0 = D`). Under bounded error the exact n=2 optima are
+**2 queries: 1/4** (distinct points, tie-break 1/4; the textbook 1/3 is suboptimal) and **1 query:
+worst-case 1/2, uniform-prior 1/4** — see [note 68](68-dj-bounded.md), which corrects this note's
+earlier 1/3 and 1/2-on-the-prior figures. Field ℚ(√2) (final amplitudes rational).
 
 **2. Grover with the marked-item promise, N = 4.** The blanket dismissal in [note 53](53-p-vs-bqp-map.md)
 ("Grover is not a target") is right only for the asymptotic/bounded-error statement. With the promise
