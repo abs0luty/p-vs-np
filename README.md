@@ -214,6 +214,7 @@ lean/
   PVNP/CNFDisjunct.lean   the per-disjunct orCNF guard driver, with membership in orCNF
   PVNP/CNFGuard.lean      the exact orCNF clause-set algebra and selector freshness
   PVNP/CNFIndex.lean      the CNF list indexer with an exact linear extraction
+  PVNP/CNFPin.lean        the pinInputs emitter and the clause-block splice
   PVNP/KarpLipton.lean   P/poly, the KL reduction, the isolated verification step
   PVNP/Degeneracy.lean   the old model's collapse, machine-checked
   PVNP/Tableau.lean      the Cook–Levin tableau: equivalence proved, with an explicit O(T³) gate bound
