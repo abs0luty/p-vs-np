@@ -42,9 +42,9 @@ dj_separation : one oracle call; the constant/balanced distributions above; 3 �
   correct tree; a depth-3 tree exists
 ```
 
-So quantum is 1 query with certainty and classical is exactly 3 — the exact exponential separation at
-its smallest instance, with the bounded-error collapse (from [note 57](57-quantum-query-targets.md))
-available as future work.
+So quantum is 1 query with certainty and classical is exactly 3 — the smallest instance of DJ's
+asymptotically exponential separation (the gap here is constant, 1 versus 3), with the bounded-error
+collapse (from [note 57](57-quantum-query-targets.md)) available as future work.
 
 Footprints: standard kernel axioms; `djTree_correct`/`djTree_depth` are `[propext]`; no `sorryAx`, no
 `native_decide`. Main build: 158 jobs.

@@ -47,7 +47,7 @@ namespace PVNP
 
 namespace DeutschJozsa
 
-/-! ## The exact field `Q(sqrt 2)` -/
+/-! ## The ring `Q(sqrt 2)` (add, neg, mul; no inverse or Field instance is used) -/
 
 /-- An element `a + b sqrt 2` of `Q(sqrt 2)`, with `a, b : Rat`. -/
 structure Q2 where
@@ -168,7 +168,9 @@ def walsh (f : Fin 4 → Bool) (x : Fin 4) : Q2 :=
   sign2 x 0 * Q2.sign (f 0) + sign2 x 1 * Q2.sign (f 1) +
   sign2 x 2 * Q2.sign (f 2) + sign2 x 3 * Q2.sign (f 3)
 
-/-- Probability of reading the input string `x` (summed over the ancilla). -/
+/-- Probability of reading the input string `x`, summed over the ancilla.  As with `prob`, this is
+the physical probability when the amplitudes have zero rational part — true for every state produced by
+`circuit` (`circuit_re_zero`); in general the squared modulus also has a cross term. -/
 def probInput (psi : State3) (x : Fin 4) : Rat :=
   Q2.prob (psi x false) + Q2.prob (psi x true)
 
