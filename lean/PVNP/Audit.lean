@@ -192,3 +192,6 @@ import PVNP
 
 #print axioms PVNP.hittingSet2_triple
 #print axioms PVNP.min_hitting_set_is_three
+
+#print axioms PVNP.bigPrefixM_run
+#print axioms PVNP.bigPrefixM_absorbing

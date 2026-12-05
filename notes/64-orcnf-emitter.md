@@ -38,6 +38,8 @@ the `disjunctIn` selector-spliced layout.
 head at `|bigIn B|` and work `⟨(encClause (bigLits B)).reverse, false, []⟩`. `CNFBig.bigClauseM` emits
 the clause but scans to end-of-tape (consuming `rest`), rewinds the input head to 0, and leaves the last
 bit in the cell; a `framedBigM`-style sibling with a delimiter-bounded scan and one extra right move
-satisfies the spec. That sibling is not built.
+satisfies the spec. `PVNP/CNFBigPrefix.lean` now proves its exact run
+([note 71](71-big-prefix-run.md)); only the first-halt condition and the `EmitsBigPrefix` existential
+remain.
 
 Footprints `[propext, Quot.sound]` only; no `Classical.choice`, no `sorryAx`. Main build: 166 jobs.

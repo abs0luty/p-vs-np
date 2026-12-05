@@ -223,6 +223,7 @@ lean/
   PVNP/CNFIndex.lean      the CNF list indexer with an exact linear extraction
   PVNP/CNFPin.lean        the pinInputs emitter and the clause-block splice
   PVNP/CNFOr.lean         the outer orCNF emitter: big clause plus all guard blocks
+  PVNP/CNFBigPrefix.lean  the fenced big-clause emitter's exact run (first-halt open)
   PVNP/CNFWitnessDecomp.lean  witnessLenCNF = orCNF of the per-disjunct witness CNFs
   PVNP/KarpLipton.lean   P/poly, the KL reduction, the isolated verification step
   PVNP/Degeneracy.lean   the old model's collapse, machine-checked
