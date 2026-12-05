@@ -53,8 +53,10 @@ complexity-based estimates, not lower bounds.
 3. **Deutsch–Jozsa, n = 2.** `H^{⊗2} U_f H^{⊗2}` yields `00` iff constant with certainty; `≤ 2`
    classical queries cannot decide; three suffice.
 
-Grover is *not* a good target: the celebrated `Θ(√N)` is bounded-error and asymptotic, and the exact
-quantum query complexity of OR is `Θ(N)`.
+Grover: the celebrated `Θ(√N)` is bounded-error and asymptotic, and the exact quantum query complexity
+of total OR is `Θ(N)` — so the asymptotic statement is not a target. But the *marked-item promise* at
+`N = 4` has an exact one-query algorithm; see [note 57](57-quantum-query-targets.md), which corrects the
+blanket dismissal.
 
 ## Do not attempt here
 
