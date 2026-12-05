@@ -165,6 +165,7 @@ lean/
   PVNP/BernsteinVazirani.lean  the n=2 BV separation: one quantum query vs two classical
   PVNP/DeutschJozsa.lean  the n=2 Deutsch-Jozsa separation with the full distribution
   PVNP/HiddenShift.lean   the Z₂² bent-function hidden-shift separation
+  PVNP/Grover4.lean       Grover at N=4: one exact query vs four deterministic
   PVNP/CookLevinNet.lean Cook–Levin over netlists: joint reduction and MachineToCircuitNet
   PVNP/CookLevinLang.lean Cook–Levin at the language level: InNP L → ∃ cnf, L x ↔ SAT (cnf x)
   PVNP/Resolution.lean   resolution refutations, soundness, completeness, PHP_2, DPLL extraction
