@@ -9,6 +9,7 @@ import PVNP.ArithCircuit
 import PVNP.HittingSet
 import PVNP.Deutsch
 import PVNP.BernsteinVazirani
+import PVNP.DeutschJozsa
 import PVNP.PermVNP
 import PVNP.Resolution
 import PVNP.Tableau
