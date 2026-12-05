@@ -3,7 +3,8 @@ Bernstein--Vazirani for two qubits, over `Q(sqrt 2)`.
 
 Everything is exact: amplitudes live in `Q2 = Q(sqrt 2)` represented as pairs
 `a + b sqrt 2` of rationals, probabilities are extracted as rationals
-`a^2 + 2 b^2`, and every computation is checked by the kernel
+`a^2 + 2 b^2` (exact here because every amplitude in the circuit is real with zero √2-part, i.e.
+`a b = 0`), and every computation is checked by the kernel
 (`decide +kernel`).  No `native_decide`, no `sorry`, no `axiom`.
 
 The file contains:
