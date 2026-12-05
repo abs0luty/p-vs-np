@@ -60,10 +60,10 @@ def orCNFShape (ds : List CNF) : CNF := bigClause ds :: guardPart ds
 
 /-! ## Lengths -/
 
-theorem shiftCNF_length (k : Nat) (C : CNF) : (shiftCNF k C).length = C.length := by
+theorem guard_shiftCNF_length (k : Nat) (C : CNF) : (shiftCNF k C).length = C.length := by
   simp [shiftCNF]
 
-theorem guardedClauses_length (i m : Nat) (C : CNF) :
+theorem guard_guardedClauses_length (i m : Nat) (C : CNF) :
     (guardedClauses i m C).length = C.length := by
   simp [guardedClauses, shiftCNF]
 
@@ -286,7 +286,7 @@ theorem orCNF_length (ds : List CNF) :
       = ds.map List.length := by
     rw [show (fun i => (guardedClauses i ds.length (ds.getD i [])).length)
           = (fun i => (ds.getD i []).length) from
-        funext (fun i => guardedClauses_length i ds.length (ds.getD i []))]
+        funext (fun i => guard_guardedClauses_length i ds.length (ds.getD i []))]
     exact map_getD_range_length ds
   rw [h]
   exact Nat.add_comm _ _

@@ -33,6 +33,7 @@ import PVNP.CNFGuard
 import PVNP.CNFIndex
 import PVNP.CNFPin
 import PVNP.CNFOr
+import PVNP.CNFWitnessDecomp
 import PVNP.LocalCheckMachine
 import PVNP.LocalGateMachine
 import PVNP.LocalMulMachine
