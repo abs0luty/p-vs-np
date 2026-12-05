@@ -18,8 +18,10 @@ needs 4; randomized 2 reach error 1/4; 1 query has error ≥ 1/2. This is the sm
 is pure rational arithmetic. Do not attempt N = 8 — the exact value is not verified.
 
 **3. Hidden shift on `Z₂²` with the bent function `x₁x₂`.** Exact one-query algorithm iff `f` is bent
-[Childs–Kothari–Ozols–Rötteler; Rötteler], by preparing `Σ_x (−1)^{f(x)}|x⟩`, one shift query, and
-correcting the known signs of `f̂(y) = ±1/2`; all amplitudes rational. Classical deterministic and
+[Childs–Kothari–Ozols–Rötteler; Rötteler]. The preparation is the **uniform** state `|+⟩^{⊗2}`, then
+one shift query, one Hadamard, the sign correction by `f̂(y) = ±1/2`, and a final Hadamard; all
+amplitudes rational. (An earlier version of this note wrongly said to prepare `Σ_x f(x)|x⟩`; that
+circuit provably does not output `|s⟩` — see [note 62](62-hidden-shift.md).) Classical deterministic and
 randomized (error < 1/2) need 3. Structurally distinct from Deutsch — a Fourier/bent oracle.
 
 ## Avoid

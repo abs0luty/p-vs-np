@@ -11,6 +11,7 @@ import PVNP.Khrapchenko
 import PVNP.Deutsch
 import PVNP.BernsteinVazirani
 import PVNP.DeutschJozsa
+import PVNP.HiddenShift
 import PVNP.PermVNP
 import PVNP.Resolution
 import PVNP.Tableau
