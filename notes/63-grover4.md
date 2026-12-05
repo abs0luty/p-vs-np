@@ -1,44 +1,40 @@
-# 63 — Grover at N = 4, exactly
+# 63 — Grover at N = 4, exactly — restated after audit
 
-`PVNP/Grover4.lean` (561 lines, standalone over ℚ): the smallest exact Grover, under the promise "0 or
-exactly one marked".
+`PVNP/Grover4.lean` (679 lines, standalone over ℚ): the smallest exact Grover. The first version paired
+two different promises; the audit caught it and the restatement now keeps one promise per pairing.
 
-## One exact iteration
+## The quantum side (exactly-one promise)
 
-`State4 = Fin 4 → Rat`, uniform `ψ` with amplitude 1/2, phase oracle `phaseOracle t`, and diffusion
-`diffuse v x = (1/2)·Σ_y v y − v x` (two quarters, the inversion about the mean).
-
-```
-grover_exact : groverIteration t = basis t          (for every t)
-grover_success / grover_orthogonal / grover_normalized
-grover_one_query : one syntactic oracle use (pre = ψ, post = diffuse)
-```
-
-## Classical bounds
-
-Deterministic trees over the promise, with leaves `Option (Fin 4)`:
+`State4 = Fin 4 → ℚ`, uniform `ψ`, phase oracle `phaseOracle t`, diffusion
+`diffuse v x = (1/2)·Σ_y v y − v x`:
 
 ```
-fullTree_correct / fullTree_queries = 4          four queries suffice
-classical_lower : Correct t → 4 ≤ queries t      adversary: all-false vs the unqueried marked point
-                                               agree on the whole path but have different answers
-classical_exact_four
+grover_exact : groverIteration t = basis t          (for every marked t)
+grover_success / grover_one_query
 ```
 
-One-query randomized bound, on the uniform prior over the five instances: every deterministic
-one-query algorithm errs on at least three of them (`errTotal_ge_three`), i.e. average error ≥ 3/5,
-and `errTotal_ge_half` states the weaker `5 ≤ 2·errTotal`. `bestRule` attains exactly 3/5
-(`one_query_optimum`), so the exact optimum is pinned. The randomized corollary (no one-query
-randomized algorithm beats error 1/2) follows by the finite-mixture step, which is stated as a residual
-rather than formalised as a probability space.
+## Two promises, stated separately
 
-## Separation
+* **Exactly one marked** (`exactlyOne f := markCount f = 1`). This is the separation:
+  ```
+  grover4_separation : one oracle call ∧ groverIteration t = |t⟩ ∧ P(t) = 1 ∧
+    (∃ correct depth-3 tree) ∧ (∀ correct trees, 3 ≤ depth)
+  grover4_query_gap : 1 < 3
+  ```
+  Three queries suffice (`exactlyOneTree`: query 0,1,2 — the fourth point is forced); the adversary
+  shows two queries cannot (a depth-≤2 run misses two points `u, v`, and the oracles marking them
+  agree on the run but answer differently).
+* **At most one marked** (`atMostOne f := markCount f ≤ 1`), kept separate and NOT paired with
+  `groverIteration` (which has no input for the all-unmarked oracle): four queries suffice
+  (`fullTree`) and are necessary (`classical_atMostOne_lower`); a single quantum query cannot detect
+  the zero case at N=4 — stated in the header, not formalised.
 
-```
-grover4_separation : one exact quantum query ∧ |t⟩ with probability 1 ∧
-  4 queries sufficient and necessary ∧ the one-query classical error bound
-grover4_query_gap : 1 < 4
-```
+## Depth, not node count
 
-Footprints: standard kernel axioms; `fullTree_correct`/`fullTree_queries` are `[propext]`; no
-`sorryAx`, no `native_decide`. Main build: 164 jobs.
+A `DTree.depth` (root-to-leaf) with `path_length_le_depth : (path f).length ≤ depth` replaces the
+former total-node count, so both lower bounds are genuine depth statements. The one-query randomized
+optimum on the zero-or-one prior (3 errors of 5) remains in its own section, fully proved for
+deterministic trees; the mixture corollary is a stated residual.
+
+Footprints: standard kernel axioms; the explicit trees are `[propext]`; no `sorryAx`, no
+`native_decide`. Main build: 174 jobs (Audit included).

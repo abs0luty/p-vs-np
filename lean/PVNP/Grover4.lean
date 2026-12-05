@@ -1,6 +1,6 @@
 /-
 Grover's search at `N = 4`, exactly, and the one-query quantum versus
-four-query classical separation for the "zero or one marked item" promise.
+three-query classical separation for the "exactly one marked item" promise.
 
 This file is **standalone**: it imports nothing and uses only Lean core.  It is
 a self-contained companion to `PVNP/Deutsch.lean` and
@@ -15,15 +15,16 @@ Quantum part
 * `State4 = Fin 4 -> Rat`, the amplitude vector of a two-qubit state.
 * `psi` is the uniform state with amplitude `1/2` at each of the four points.
 * `phaseOracle t` is the phase oracle marking `t`: it negates the amplitude at
-  `t` and fixes the other three.
+  `t` and fixes the other three.  It is indexed by the marked point, so the
+  procedure below is a procedure for the **exactly-one** promise (the item `t`
+  is marked, and the other three are not); see the zero-or-one remark below.
 * `diffuse` is the diffusion operator `D = 2|psi><psi| - I`, written as the
   standard inversion about the mean:
-  `(D v) x = (2/4) * (v 0 + v 1 + v 2 + v 3) - v x = (1/2) * sum - v x`.
+  `(D v) x = (2/4) * (v 0 + v 1 + v 2 + v 3) - v x = (1/2) * sum4 v - v x`.
 * `groverIteration t = diffuse (phaseOracle t psi)`: one Grover iteration.
 * `diffuse_phase_psi_apply` and `grover_exact`: `D (O_t psi) = basis t` at every
-  co-ordinate, hence as a state equality.  This is the exactness statement: at
-  `N = 4` a single iteration rotates the uniform state all the way onto the
-  marked basis vector.
+  co-ordinate, hence as a state equality.  At `N = 4` a single iteration maps
+  the uniform state all the way onto the marked basis vector.
 * `grover_success`, `grover_orthogonal`: measuring the final state in the
   computational basis yields `t` with probability `1` and every other outcome
   with probability `0`.
@@ -34,26 +35,33 @@ Quantum part
 Classical part
 --------------
 * `markCount f` counts the marked points of a membership oracle
-  `f : Fin 4 -> Bool`; `promised f` is `markCount f <= 1`, i.e. the promise
-  "zero or exactly one marked item".
+  `f : Fin 4 -> Bool`.
+* `exactlyOne f` is `markCount f = 1`; `atMostOne f` is `markCount f <= 1`.
 * `answer f : Option (Fin 4)` is `none` if nothing is marked and `some t` for
-  the unique marked point (under the promise the search order is irrelevant).
+  the unique marked point.
 * `DTree` is the deterministic adaptive decision-tree model.  Leaves carry an
   output in `Option (Fin 4)`; internal nodes query `f q` for a chosen point
-  `q : Fin 4`.  `queries` counts all internal nodes (not just the depth), so a
-  lower bound on `queries` bounds every root-to-leaf path as well.
-* `fullTree` queries `0, 1, 2, 3` in order and outputs `answer`: four queries
-  suffice (`fullTree_correct`, `fullTree_queries`).
-* `classical_lower`: every correct tree has `4 <= queries`.  The adversary
-  argument is implemented through the list `path t f` of points queried on the
-  run against `f`: its length is at most `queries t`, and with at most three
-  queried points one of the four points is unqueried.  The all-`false` oracle
-  and the oracle marking that unqueried point agree on every queried point, so
-  the tree follows the same path and returns the same output on both, though
-  the two promised answers (`none` and `some u`) differ.
+  `q : Fin 4`.  `depth` is the root-to-leaf path length, i.e. the worst-case
+  number of queries; the lower bounds below are bounds on `depth`.
+* **Exactly-one promise** (`CorrectExactlyOne`): querying any three points
+  succeeds (`exactlyOneTree`, depth `3`), and every correct tree has depth at
+  least `3` (`classical_exactlyOne_lower`).  The adversary: a run of depth at
+  most two misses two distinct points `u, v`; the oracles marking `u` and `v`
+  answer identically on the run but have different promised answers.
+* **Zero-or-one promise** (`CorrectAtMostOne`): querying all four points
+  succeeds (`fullTree`, depth `4`), and every correct tree has depth at least
+  `4` (`classical_atMostOne_lower`).  The adversary here is the all-`false`
+  oracle against the oracle marking an unqueried point, so this is the only
+  place the zero case is used.
 
-One-query classical lower bound (randomized)
---------------------------------------------
+One-query classical lower bound (zero-or-one uniform prior)
+-----------------------------------------------------------
+This is a classical statement about the zero-or-one promise and is deliberately
+**not** paired with `groverIteration`: the quantum procedure takes a marked
+point `t` as its index and has no instance for the all-unmarked oracle, and one
+quantum query cannot detect the zero case at `N = 4` (not formalised here).
+The classical bound is:
+
 A deterministic algorithm making one query is a pair `(q, g)`: it queries the
 point `q` and outputs `g b`, where `b = f q` is the membership answer.  On the
 uniform prior over the five instances `none, some 0, some 1, some 2, some 3`
@@ -81,10 +89,11 @@ the substantive content.
 
 Separation
 ----------
-`grover4_separation` bundles: one exact quantum query (`grover_one_query`,
-`grover_exact`, `grover_success`), four classical queries necessary and
-sufficient (`classical_lower`, `fullTree_correct`, `fullTree_queries`), and the
-one-query classical lower bound `5 <= 2 * errTotal` on the uniform prior.
+`grover4_separation` states one exact quantum query against three deterministic
+classical queries, both sides for the **same** exactly-one promise:
+* quantum: `grover_one_query`, `grover_exact`, `grover_success`;
+* classical: three queries suffice (`exactlyOneTree`) and are necessary
+  (`classical_exactlyOne_lower`), as bounds on `depth`.
 
 Everything is exact rational arithmetic.  There is no `sorry`, no `axiom`, no
 `native_decide`; `decide` is used only on closed decidable goals, and every
@@ -208,19 +217,25 @@ theorem grover_one_query : OneOracleCall groverIteration :=
 A deterministic algorithm with oracle access to the membership function
 `f : Fin 4 -> Bool` is an adaptive decision tree.  Internal nodes query `f q`
 for a chosen point `q`; leaves output an element of `Option (Fin 4)`
-(`none` for "nothing marked", `some t` for "`t` is marked").  The promise is
-`markCount f <= 1`. -/
+(`none` for "nothing marked", `some t` for "`t` is marked").
+
+Two promises are used below, deliberately separated:
+`exactlyOne f` (`markCount f = 1`), the promise matched by Grover, and
+`atMostOne f` (`markCount f <= 1`), the zero-or-one promise. -/
 
 /-- Number of marked points. -/
 def markCount (f : Fin 4 → Bool) : Nat :=
   (if f 0 then 1 else 0) + (if f 1 then 1 else 0) +
     (if f 2 then 1 else 0) + (if f 3 then 1 else 0)
 
-/-- The promise: zero or exactly one marked item. -/
-def promised (f : Fin 4 → Bool) : Prop := markCount f ≤ 1
+/-- The exactly-one promise: exactly one marked item. -/
+def exactlyOne (f : Fin 4 → Bool) : Prop := markCount f = 1
+
+/-- The zero-or-one promise: no marked item or exactly one. -/
+def atMostOne (f : Fin 4 → Bool) : Prop := markCount f ≤ 1
 
 /-- The promised answer: `none` if nothing is marked, and the unique marked
-point otherwise.  Under `promised`, the search order does not matter. -/
+point otherwise.  Under either promise, the search order does not matter. -/
 def answer (f : Fin 4 → Bool) : Option (Fin 4) :=
   if f 0 then some 0 else if f 1 then some 1 else
     if f 2 then some 2 else if f 3 then some 3 else none
@@ -237,29 +252,30 @@ def eval : DTree → (Fin 4 → Bool) → Option (Fin 4)
   | leaf o, _ => o
   | node q lo hi, f => if f q then eval hi f else eval lo f
 
-/-- Number of internal nodes, i.e. the total number of oracle calls in the
-whole tree. -/
-def queries : DTree → Nat
+/-- Worst-case number of queries: the root-to-leaf path length. -/
+def depth : DTree → Nat
   | leaf _ => 0
-  | node _ lo hi => queries lo + queries hi + 1
+  | node _ lo hi => 1 + Nat.max (depth lo) (depth hi)
 
 /-- The points queried on the run against `f`, in order. -/
 def path : DTree → (Fin 4 → Bool) → List (Fin 4)
   | leaf _, _ => []
   | node q lo hi, f => q :: (if f q then path hi f else path lo f)
 
-/-- The path against `f` has at most `queries t` entries. -/
-theorem path_length_le (t : DTree) (f : Fin 4 → Bool) :
-    (path t f).length ≤ queries t := by
+/-- The path against `f` is no longer than the depth. -/
+theorem path_length_le_depth (t : DTree) (f : Fin 4 → Bool) :
+    (path t f).length ≤ depth t := by
   induction t generalizing f with
-  | leaf o => simp [path, queries]
+  | leaf o => simp [path, depth]
   | node q lo hi ihl ihh =>
       cases hq : f q
-      · simp only [path, queries, List.length_cons, hq, Bool.false_eq_true, ite_false]
-        have := ihl f
+      · simp only [path, depth, List.length_cons, hq, Bool.false_eq_true, ite_false]
+        have hl := ihl f
+        have hm : depth lo ≤ Nat.max (depth lo) (depth hi) := Nat.le_max_left _ _
         omega
-      · simp only [path, queries, List.length_cons, hq, ite_true]
-        have := ihh f
+      · simp only [path, depth, List.length_cons, hq, ite_true]
+        have hh := ihh f
+        have hm : depth hi ≤ Nat.max (depth lo) (depth hi) := Nat.le_max_right _ _
         omega
 
 /-- **Dependence on the queried points.**  If `g` agrees with `f` on every
@@ -292,14 +308,19 @@ theorem eval_agree {t : DTree} {f g : Fin 4 → Bool}
 
 end DTree
 
-/-- The tree decides the promise: on every promised oracle it outputs
-`answer f`. -/
-def Correct (t : DTree) : Prop :=
-  ∀ f : Fin 4 → Bool, promised f → DTree.eval t f = answer f
+/-- The tree decides the exactly-one promise: on every oracle with exactly one
+marked point it outputs `answer f`. -/
+def CorrectExactlyOne (t : DTree) : Prop :=
+  ∀ f : Fin 4 → Bool, exactlyOne f → DTree.eval t f = answer f
 
-/-! ### Pigeonhole: a list of at most three points misses one of the four
+/-- The tree decides the zero-or-one promise: on every oracle with at most one
+marked point it outputs `answer f`. -/
+def CorrectAtMostOne (t : DTree) : Prop :=
+  ∀ f : Fin 4 → Bool, atMostOne f → DTree.eval t f = answer f
 
-The next two lemmas are the counting ingredient of the adversary argument. -/
+/-! ### Pigeonhole: lists of at most two or three points miss enough points
+
+These counting lemmas feed the two adversary arguments. -/
 
 /-- If every element of a `Nodup` target list lies in `l`, the target list is no
 longer than `l`. -/
@@ -344,7 +365,125 @@ theorem exists_not_mem {l : List (Fin 4)} (h : l.length < 4) : ∃ u, u ∉ l :=
     simp at hle
     omega
 
-/-! ### Four queries suffice -/
+/-- A list of at most two points misses two distinct points. -/
+theorem exists_two_not_mem {l : List (Fin 4)} (h : l.length ≤ 2) :
+    ∃ u v : Fin 4, u ≠ v ∧ u ∉ l ∧ v ∉ l := by
+  have hlt : l.length < 4 := by omega
+  obtain ⟨u, hu⟩ := exists_not_mem hlt
+  have hlt' : (u :: l).length < 4 := by
+    simp only [List.length_cons]
+    omega
+  obtain ⟨v, hv⟩ := exists_not_mem hlt'
+  have hvl : v ∉ l := by
+    intro hmem
+    exact hv (List.mem_cons_of_mem u hmem)
+  have hvu : v ≠ u := by
+    intro hvu_eq
+    subst hvu_eq
+    exact hv List.mem_cons_self
+  exact ⟨u, v, fun hEq => hvu hEq.symm, hu, hvl⟩
+
+/-- The all-`false` oracle answers `none`. -/
+theorem answer_const_false : answer (fun _ => false) = none := rfl
+
+/-- The oracle marking exactly `u` answers `some u`. -/
+theorem answer_marked (u : Fin 4) :
+    answer (fun x => decide (x = u)) = some u := by
+  revert u
+  refine fin4_cases ?_ ?_ ?_ ?_ <;> decide
+
+/-! ## The exactly-one promise: three queries suffice and are necessary -/
+
+/-- Query `0, 1, 2` in order; if all three are unmarked the fourth point is
+forced to be the marked one. -/
+def exactlyOneTree : DTree :=
+  .node 0
+    (.node 1
+      (.node 2 (.leaf (some 3)) (.leaf (some 2)))
+      (.leaf (some 1)))
+    (.leaf (some 0))
+
+/-- The explicit tree decides the exactly-one promise. -/
+theorem exactlyOneTree_correct : CorrectExactlyOne exactlyOneTree := by
+  intro f hf
+  cases h0 : f 0 <;> cases h1 : f 1 <;> cases h2 : f 2 <;> cases h3 : f 3 <;>
+    simp only [exactlyOne, markCount, DTree.eval, exactlyOneTree, answer,
+      h0, h1, h2, h3] at hf ⊢ <;>
+    first
+    | decide
+    | (exact absurd hf (by decide))
+
+/-- The explicit tree has depth `3`. -/
+theorem exactlyOneTree_depth : DTree.depth exactlyOneTree = 3 := by decide
+
+/-- The oracle marking exactly `u` has `markCount = 1`. -/
+theorem markCount_marked (u : Fin 4) :
+    markCount (fun x => decide (x = u)) = 1 := by
+  revert u
+  refine fin4_cases ?_ ?_ ?_ ?_ <;> decide
+
+/-- The oracle marking exactly `u` satisfies the exactly-one promise. -/
+theorem exactlyOne_marked (u : Fin 4) :
+    exactlyOne (fun x => decide (x = u)) :=
+  markCount_marked u
+
+/-- **Classical lower bound for exactly one marked item.**  Every deterministic
+decision tree that decides the exactly-one promise has depth at least three.
+
+Adversary: the all-`false` run has depth at most two, so it misses two distinct
+points `u, v`.  The oracles marking `u` and marking `v` are both exactly-one
+promised, give the same answers on the whole run, hence reach the same leaf and
+output the same value, but their promised answers are `some u` and `some v`. -/
+theorem classical_exactlyOne_lower (t : DTree) (hc : CorrectExactlyOne t) :
+    3 ≤ DTree.depth t := by
+  by_cases hd : 3 ≤ DTree.depth t
+  · exact hd
+  · exfalso
+    have hdle : DTree.depth t ≤ 2 := by omega
+    have hlen := DTree.path_length_le_depth t (fun _ => false)
+    have hlen2 : (DTree.path t (fun _ => false)).length ≤ 2 := by omega
+    obtain ⟨u, v, huv, hu, hv⟩ := exists_two_not_mem hlen2
+    let fu : Fin 4 → Bool := fun x => decide (x = u)
+    let fv : Fin 4 → Bool := fun x => decide (x = v)
+    have hfu : exactlyOne fu := exactlyOne_marked u
+    have hfv : exactlyOne fv := exactlyOne_marked v
+    have hagreu : ∀ x, x ∈ DTree.path t (fun _ => false) →
+        fu x = (fun _ => false) x := by
+      intro x hx
+      have hxu : x ≠ u := fun h => hu (h ▸ hx)
+      simp [fu, hxu]
+    have hagrev : ∀ x, x ∈ DTree.path t (fun _ => false) →
+        fv x = (fun _ => false) x := by
+      intro x hx
+      have hxv : x ≠ v := fun h => hv (h ▸ hx)
+      simp [fv, hxv]
+    have heu : DTree.eval t fu = DTree.eval t (fun _ => false) :=
+      DTree.eval_agree hagreu
+    have hev : DTree.eval t fv = DTree.eval t (fun _ => false) :=
+      DTree.eval_agree hagrev
+    have h1 : DTree.eval t fu = answer fu := hc fu hfu
+    have h2 : DTree.eval t fv = answer fv := hc fv hfv
+    rw [answer_marked u] at h1
+    rw [answer_marked v] at h2
+    have hsomes : some u = some v := by
+      rw [← h1, ← h2]
+      rw [heu, hev]
+    exact huv (Option.some.inj hsomes)
+
+/-- **Exactly-one classical query complexity is exactly three.**  Three queries
+suffice, and every correct deterministic tree has depth at least three. -/
+theorem classical_exactlyOne :
+    (∃ t : DTree, CorrectExactlyOne t ∧ DTree.depth t = 3) ∧
+      ∀ t : DTree, CorrectExactlyOne t → 3 ≤ DTree.depth t :=
+  ⟨⟨exactlyOneTree, exactlyOneTree_correct, exactlyOneTree_depth⟩,
+   classical_exactlyOne_lower⟩
+
+/-! ## The zero-or-one promise: four queries suffice and are necessary
+
+This promise is kept separate from Grover.  The iteration `groverIteration t`
+is indexed by the marked point `t`, so it has no input for the all-unmarked
+instance; and a single quantum query cannot detect the zero case at `N = 4`.
+The classical bound below is therefore stated on its own. -/
 
 /-- Query `0, 1, 2, 3` in order and output the promised answer. -/
 def fullTree : DTree :=
@@ -356,86 +495,69 @@ def fullTree : DTree :=
       (.leaf (some 1)))
     (.leaf (some 0))
 
-/-- The explicit tree computes `answer` on every oracle. -/
-theorem eval_fullTree (f : Fin 4 → Bool) : DTree.eval fullTree f = answer f := by
+/-- The explicit tree decides the zero-or-one promise. -/
+theorem fullTree_correct : CorrectAtMostOne fullTree := by
+  intro f _
   simp [DTree.eval, answer, fullTree]
 
-/-- The explicit tree decides the promise. -/
-theorem fullTree_correct : Correct fullTree := fun f _ => eval_fullTree f
+/-- The explicit tree has depth `4`. -/
+theorem fullTree_depth : DTree.depth fullTree = 4 := by decide
 
-/-- The explicit tree makes exactly four queries. -/
-theorem fullTree_queries : DTree.queries fullTree = 4 := by decide
+/-- The all-`false` oracle satisfies the zero-or-one promise. -/
+theorem atMostOne_const_false : atMostOne (fun _ => false) := by
+  simp [atMostOne, markCount]
 
-/-! ### Four queries are necessary -/
+/-- The oracle marking exactly `u` satisfies the zero-or-one promise. -/
+theorem atMostOne_marked (u : Fin 4) :
+    atMostOne (fun x => decide (x = u)) := by
+  show markCount (fun x => decide (x = u)) ≤ 1
+  rw [markCount_marked]
+  decide
 
-/-- The all-`false` oracle is promised. -/
-theorem promised_const_false : promised (fun _ => false) := by
-  simp [promised, markCount]
+/-- **Classical lower bound for zero or one marked item.**  Every deterministic
+decision tree that decides the zero-or-one promise has depth at least four.
 
-/-- The oracle marking exactly `u` is promised, with `markCount = 1`. -/
-theorem markCount_marked (u : Fin 4) :
-    markCount (fun x => decide (x = u)) = 1 := by
-  revert u
-  refine fin4_cases ?_ ?_ ?_ ?_ <;> decide
-
-/-- The all-`false` oracle answers `none`. -/
-theorem answer_const_false : answer (fun _ => false) = none := rfl
-
-/-- The oracle marking exactly `u` answers `some u`. -/
-theorem answer_marked (u : Fin 4) :
-    answer (fun x => decide (x = u)) = some u := by
-  revert u
-  refine fin4_cases ?_ ?_ ?_ ?_ <;> decide
-
-/-- **Classical lower bound.**  Every deterministic decision tree that decides
-the "zero or one marked" promise makes at least four oracle queries.
-
-Adversary: the all-`false` run queries at most `queries t <= 3` points, so some
-`u` is unqueried.  The oracle marking `u` gives the same answers on the whole
-run, hence the same leaf, but its promised answer is `some u` rather than
-`none`. -/
-theorem classical_lower (t : DTree) (hc : Correct t) : 4 ≤ DTree.queries t := by
-  by_cases hq : 4 ≤ DTree.queries t
-  · exact hq
+Adversary: a run of depth at most three misses a point `u`.  The all-`false`
+oracle and the oracle marking `u` are both zero-or-one promised, agree on the
+whole run, and have promised answers `none` and `some u`. -/
+theorem classical_atMostOne_lower (t : DTree) (hc : CorrectAtMostOne t) :
+    4 ≤ DTree.depth t := by
+  by_cases hd : 4 ≤ DTree.depth t
+  · exact hd
   · exfalso
-    have hle : DTree.queries t ≤ 3 := by omega
-    have hlen := DTree.path_length_le t (fun _ => false)
-    have hlt : (DTree.path t (fun _ => false)).length < 4 := by omega
-    obtain ⟨u, hu⟩ := exists_not_mem hlt
-    let g : Fin 4 → Bool := fun x => decide (x = u)
-    have hmark : markCount g = 1 := by
-      show markCount (fun x => decide (x = u)) = 1
-      exact markCount_marked u
-    have hpg : promised g := by
-      show markCount g ≤ 1
-      omega
-    have hpf : promised (fun _ => false) := promised_const_false
-    have hagree : ∀ x, x ∈ DTree.path t (fun _ => false) →
-        g x = (fun _ => false) x := by
+    have hdle : DTree.depth t ≤ 3 := by omega
+    have hlen := DTree.path_length_le_depth t (fun _ => false)
+    have hlen3 : (DTree.path t (fun _ => false)).length < 4 := by omega
+    obtain ⟨u, hu⟩ := exists_not_mem hlen3
+    let fu : Fin 4 → Bool := fun x => decide (x = u)
+    have hfu : atMostOne fu := atMostOne_marked u
+    have hf0 : atMostOne (fun _ => false) := atMostOne_const_false
+    have hagre : ∀ x, x ∈ DTree.path t (fun _ => false) →
+        fu x = (fun _ => false) x := by
       intro x hx
       have hxu : x ≠ u := fun h => hu (h ▸ hx)
-      simp [g, hxu]
-    have heval : DTree.eval t g = DTree.eval t (fun _ => false) :=
-      DTree.eval_agree hagree
-    have h1 : DTree.eval t (fun _ => false) = answer (fun _ => false) := hc _ hpf
-    have h2 : DTree.eval t g = answer g := hc g hpg
+      simp [fu, hxu]
+    have heval : DTree.eval t fu = DTree.eval t (fun _ => false) :=
+      DTree.eval_agree hagre
+    have h1 : DTree.eval t (fun _ => false) = answer (fun _ => false) := hc _ hf0
+    have h2 : DTree.eval t fu = answer fu := hc fu hfu
     rw [h2, answer_marked u] at heval
     rw [h1, answer_const_false] at heval
     exact absurd heval (by simp)
 
-/-- **Classical query complexity is exactly four.**  Four queries suffice, and
-every correct deterministic tree needs at least four. -/
-theorem classical_exact_four :
-    (∃ t : DTree, Correct t ∧ DTree.queries t = 4) ∧
-      ∀ t : DTree, Correct t → 4 ≤ DTree.queries t :=
-  ⟨⟨fullTree, fullTree_correct, fullTree_queries⟩, classical_lower⟩
+/-- **Zero-or-one classical query complexity is exactly four.**  Four queries
+suffice, and every correct deterministic tree has depth at least four. -/
+theorem classical_atMostOne :
+    (∃ t : DTree, CorrectAtMostOne t ∧ DTree.depth t = 4) ∧
+      ∀ t : DTree, CorrectAtMostOne t → 4 ≤ DTree.depth t :=
+  ⟨⟨fullTree, fullTree_correct, fullTree_depth⟩, classical_atMostOne_lower⟩
 
-/-! ## The one-query classical lower bound on the uniform prior
+/-! ## The one-query classical lower bound on the zero-or-one uniform prior
 
 A deterministic one-query algorithm is a pair `(q, g)`: query the point `q`,
 then output `g b` where `b = f q` is the answer bit.  The prior is uniform over
-the five instances `none, some 0, some 1, some 2, some 3`, each with
-probability `1/5`. -/
+the five instances of the zero-or-one promise, `none, some 0, some 1, some 2,
+some 3`, each with probability `1/5`. -/
 
 /-- The bit returned by querying `q` on instance `s`. -/
 def bitAt (q : Fin 4) (s : Option (Fin 4)) : Bool := decide (s = some q)
@@ -485,7 +607,8 @@ theorem errAtV_eq (q : Fin 4) (g : Bool → Option (Fin 4)) (s : Option (Fin 4))
     simp only [hb, Bool.false_eq_true, ite_false, ite_true]
 
 /-- **Every deterministic one-query algorithm errs on at least three of the
-five instances** (so its uniform-prior average error is at least `3/5`). -/
+five instances** (so its zero-or-one uniform-prior average error is at least
+`3/5`). -/
 theorem errTotalV_ge_three (q : Fin 4) (v0 v1 : Option (Fin 4)) :
     3 ≤ errTotalV q v0 v1 := by
   revert q v0 v1
@@ -501,7 +624,7 @@ theorem errTotal_ge_three (q : Fin 4) (g : Bool → Option (Fin 4)) :
   rw [errAtV_eq, errAtV_eq, errAtV_eq, errAtV_eq, errAtV_eq]
   exact errTotalV_ge_three q (g false) (g true)
 
-/-- **One-query classical lower bound, as a rational bound on the average.**
+/-- **One-query classical lower bound, as a bound on the average error.**
 With average error `errTotal / 5` on the uniform prior, the inequality
 `5 <= 2 * errTotal` says exactly that the average error is at least `1/2`. -/
 theorem errTotal_ge_half (q : Fin 4) (g : Bool → Option (Fin 4)) :
@@ -518,9 +641,10 @@ theorem bestRule_error : errTotal 0 bestRule = 3 := by
   simp only [errTotal, errAt, bitAt, bestRule]
   decide
 
-/-- **Exact optimum for one classical query.**  Every one-query deterministic
-algorithm errs on at least three of the five instances, and `bestRule` attains
-three; the optimal uniform-prior error is therefore exactly `3/5`. -/
+/-- **Exact optimum for one classical query on the zero-or-one prior.**  Every
+one-query deterministic algorithm errs on at least three of the five instances,
+and `bestRule` attains three; the optimal uniform-prior error is exactly
+`3/5`. -/
 theorem one_query_optimum :
     (∀ (q : Fin 4) (g : Bool → Option (Fin 4)), 3 ≤ errTotal q g) ∧
       errTotal 0 bestRule = 3 :=
@@ -528,33 +652,27 @@ theorem one_query_optimum :
 
 /-! ## The separation -/
 
-/-- **Grover at `N = 4`: one exact quantum query versus four classical
-queries.**
+/-- **Grover at `N = 4`: one exact quantum query versus three deterministic
+classical queries, both for the exactly-one promise.**
 
-For the "zero or exactly one marked item" promise on four points:
+For the promise "exactly one marked item" on four points:
 * one Grover iteration is exactly one oracle call (`grover_one_query`), sends
   the uniform state onto the marked basis state (`grover_exact`), and yields
   the marked point with probability `1` (`grover_success`);
-* four classical queries suffice (`fullTree`) and are necessary
-  (`classical_lower`);
-* any deterministic one-query classical algorithm errs on at least three of the
-  five uniform-prior instances (`errTotal_ge_half`), so its average error is at
-  least `1/2`; the optimal one-query error is exactly `3/5`
-  (`one_query_optimum`). -/
+* three classical queries suffice (`exactlyOneTree`) and are necessary
+  (`classical_exactlyOne_lower`), as bounds on `depth`. -/
 theorem grover4_separation :
     OneOracleCall groverIteration ∧
     (∀ t : Fin 4, groverIteration t = basis t) ∧
     (∀ t : Fin 4, probAt (groverIteration t) t = 1) ∧
-    (∃ t : DTree, Correct t ∧ DTree.queries t = 4) ∧
-    (∀ t : DTree, Correct t → 4 ≤ DTree.queries t) ∧
-    (∀ (q : Fin 4) (g : Bool → Option (Fin 4)), 5 ≤ 2 * errTotal q g) :=
+    (∃ t : DTree, CorrectExactlyOne t ∧ DTree.depth t = 3) ∧
+    (∀ t : DTree, CorrectExactlyOne t → 3 ≤ DTree.depth t) :=
   ⟨grover_one_query, grover_exact, grover_success,
-   ⟨fullTree, fullTree_correct, fullTree_queries⟩, classical_lower,
-   errTotal_ge_half⟩
+   classical_exactlyOne.1, classical_exactlyOne.2⟩
 
-/-- The query gap: one quantum query is strictly fewer than four classical
+/-- The query gap: one quantum query is strictly fewer than three classical
 queries. -/
-theorem grover4_query_gap : (1 : Nat) < 4 := by decide
+theorem grover4_query_gap : (1 : Nat) < 3 := by decide
 
 end Grover4
 
