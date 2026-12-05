@@ -46,14 +46,16 @@ theorems rather than packaged into a typeclass instance, because Lean 4 core
 ships no algebraic hierarchy (the project defines its own `CommSemiring` in
 `PVNP.ArithCircuit`; this file stays independent of it).
 
-Relativisation note
--------------------
-The separation is unconditional and exact in the oracle model: a promise
+Query-model note
+----------------
+The separation is unconditional and exact in the oracle query model: a promise
 problem on two-bit Boolean oracles is solved by a one-query quantum procedure
-and requires two queries classically.  Read contrapositively, this is the
-miniature form of the relativisation barrier: any proof technique that is
-blind to oracle access cannot establish `P = BQP`, because this oracle already
-separates the two query classes.
+and requires two queries classically.  Note the scope: the promise problem is
+decided by a deterministic two-query algorithm, so it lies in `P^A` as well as
+`BQP^A`; this is a *query-complexity* separation, not a separation of the
+classes `P^A` and `BQP^A`.  The language-level oracle separations behind the
+`P = BQP` barrier are Simon's problem and the recursive Fourier sampling of
+Bernstein–Vazirani (1997), where the quantum advantage is superpolynomial.
 -/
 
 -- Several proofs feed `simp only` a superset of the `Rat`/`Q2` lemmas that the
@@ -433,8 +435,10 @@ two-bit Boolean oracle `f`", there is a quantum procedure using one oracle call
 that succeeds with probability `1`, while every deterministic classical
 decision tree needs at least two queries.
 
-This is the exact, unconditional separation in the oracle query model; it is
-the miniature of the relativisation obstruction to `P = BQP`. -/
+This is the exact, unconditional separation in the oracle query model.  It is
+not an oracle separating `P^A` from `BQP^A` — the promise problem is itself in
+`P^A` — so it is a finite analogue of a quantum advantage, not the
+relativisation barrier itself. -/
 theorem deutsch_separation :
     OneOracleCall finalState ∧
     (∀ f : Bool → Bool, probFirst (answer f) (finalState f) = 1) ∧

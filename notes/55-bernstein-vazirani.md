@@ -41,8 +41,10 @@ bv_separation : (∀ s, bvState s = basis (enc s)) ∧
   (∀ t, Tree.Correct t → 2 ≤ Tree.depth t)
 ```
 
-This is the exact finite core of `BQP^A ⊄ BPP^A` from [note 53](53-p-vs-bqp-map.md): one quantum query
-recovers the secret with certainty; every classical tree needs two.
+This is a query-complexity separation: one quantum query recovers the secret with certainty, every
+classical tree needs two — and since two classical queries are polynomial here, it is not itself an
+oracle separating `P^A` from `BQP^A`. The superpolynomial language-level versions use recursive
+Fourier sampling (see [note 53](53-p-vs-bqp-map.md)).
 
 ## Scope notes
 

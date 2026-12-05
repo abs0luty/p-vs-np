@@ -372,8 +372,10 @@ theorem bv_one_oracle (s : Bool × Bool) :
 
 /-! ## Probability extraction -/
 
-/-- The Born-rule probability extracted from `a + b sqrt 2` is `a^2 + 2 b^2`,
-a rational number. -/
+/-- The probability of the amplitude `a + b sqrt 2` when `a * b = 0` — true for every amplitude
+in this circuit (proved below: the √2-part is zero throughout) — is `a^2 + 2 b^2`, a rational.  For a
+general real amplitude the squared modulus also has the cross term `2ab√2`; and the field names
+`re`/`im` are historical — the second coordinate is the √2 coefficient, not an imaginary part. -/
 def prob (psi : State) (x : Fin (2 ^ 2)) : Rat :=
   (psi x).re * (psi x).re + 2 * ((psi x).im * (psi x).im)
 

@@ -39,9 +39,12 @@ deutsch_separation : OneOracleCall finalState ∧
 deutsch_query_gap : (1 : Nat) < 2
 ```
 
-The header explains the relativisation reading: this is an oracle (in miniature) relative to which a
-quantum machine beats every classical one, the concrete core of the `BQP^A ⊄ BPP^A` obstructions
-[note 53](53-p-vs-bqp-map.md).
+The separation is a *query-complexity* statement: the promise problem is decided by a deterministic
+two-query algorithm, so it lies in `P^A` as well as `BQP^A`. It is a finite analogue of a quantum
+advantage, **not** an oracle separating those classes; the language-level separations behind the
+`P = BQP` barrier are Simon's problem and Bernstein–Vazirani's recursive Fourier sampling, where the
+advantage is superpolynomial (see [note 53](53-p-vs-bqp-map.md)). The audit caught an earlier version of
+this paragraph overreaching; the file's prose is corrected.
 
 ## Honest scope notes
 
