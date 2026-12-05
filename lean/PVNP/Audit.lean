@@ -189,3 +189,6 @@ import PVNP
 #print axioms PVNP.TagScanVerdict
 #print axioms PVNP.inpPass_verdict_gen
 #print axioms PVNP.parseC_parseToks_agree
+
+#print axioms PVNP.hittingSet2_triple
+#print axioms PVNP.min_hitting_set_is_three

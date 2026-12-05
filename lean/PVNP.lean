@@ -7,6 +7,7 @@ import PVNP.Complexity
 import PVNP.CookLevin
 import PVNP.ArithCircuit
 import PVNP.HittingSet
+import PVNP.HittingSet2
 import PVNP.Khrapchenko
 import PVNP.ParityFormula
 import PVNP.Deutsch

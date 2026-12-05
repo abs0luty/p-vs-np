@@ -160,6 +160,7 @@ lean/
   PVNP/ArithCircuit.lean arithmetic circuits, VP/VNP, closure, and the permanent verifier
   PVNP/PermVNP.lean      the permanent summation identity over characteristic zero
   PVNP/HittingSet.lean   the affine-orbit hitting-set notion and a verified F₃ instance
+  PVNP/HittingSet2.lean  the bivariate F₃ instance: minimum hitting set is exactly 3
   PVNP/Khrapchenko.lean   the Mathlib-free Khrapchenko bound: parity needs n² leaves
   PVNP/ParityFormula.lean the matching construction: parity formula size is exactly n² at 2^k
   PVNP/Deutsch.lean       Deutsch's one-query quantum vs two-query classical separation
