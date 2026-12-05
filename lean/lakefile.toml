@@ -1,6 +1,6 @@
 name = "pvsnp"
 version = "0.1.0"
-defaultTargets = ["PVNP"]
+defaultTargets = ["PVNP", "PVNP.Audit"]
 
 [[lean_lib]]
 name = "PVNP"

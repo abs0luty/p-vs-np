@@ -157,3 +157,35 @@ import PVNP
 #print axioms PVNP.InNPWeak_all
 #print axioms PVNP.InPWeak_subset_PFormula_iff_all
 #print axioms PVNP.NPWeak_subset_PFormula_iff_all
+
+-- New modules (2026-12): each main theorem's footprint
+#print axioms PVNP.Khrapchenko.parity_lower_bound
+#print axioms PVNP.Khrapchenko.leaves_parityFormula_pow
+#print axioms PVNP.Khrapchenko.leaves_parityFormula_closed
+#print axioms PVNP.Khrapchenko.parity_exact_min_pow
+#print axioms PVNP.Deutsch.deutsch_separation
+#print axioms PVNP.bv_separation
+#print axioms PVNP.DeutschJozsa.dj_separation
+#print axioms PVNP.HiddenShift.hidden_shift_separation
+#print axioms PVNP.Grover4.grover4_separation
+#print axioms PVNP.DJBounded.quantum_vs_classical
+#print axioms PVNP.encCNF_witnessLenCNF
+#print axioms PVNP.orCNF_formula_of_bigPrefix
+#print axioms PVNP.pinM_encCNF
+#print axioms PVNP.indexM_extracts
+#print axioms PVNP.mem_orCNF_iff
+#print axioms PVNP.disjunctM_emits_guard
+#print axioms PVNP.framedBigM_run
+#print axioms PVNP.bigClauseM_run
+#print axioms PVNP.hittingSet_pair
+#print axioms PVNP.no_vanishing_orbit_hitting
+#print axioms PVNP.mulVM_halt_content
+#print axioms PVNP.PowExists_proof
+#print axioms PVNP.termCountM_encC
+#print axioms PVNP.g1M_hdr_accept
+#print axioms PVNP.sweepWinM_cleanRun
+#print axioms PVNP.cmpBudgetM_verdict_countGate
+#print axioms PVNP.ScanMachineVerdict
+#print axioms PVNP.TagScanVerdict
+#print axioms PVNP.inpPass_verdict_gen
+#print axioms PVNP.parseC_parseToks_agree

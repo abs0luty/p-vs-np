@@ -675,3 +675,12 @@ theorem alg1q_spec :
 end DJBounded
 
 end PVNP
+
+/-! ### Axiom footprints -/
+
+#print axioms PVNP.DJBounded.rand_lower_2
+#print axioms PVNP.DJBounded.rand_lower_1
+#print axioms PVNP.DJBounded.alg14_spec
+#print axioms PVNP.DJBounded.alg13_spec
+#print axioms PVNP.DJBounded.alg1q_spec
+#print axioms PVNP.DJBounded.quantum_vs_classical
