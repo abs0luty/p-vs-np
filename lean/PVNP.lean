@@ -7,6 +7,7 @@ import PVNP.Complexity
 import PVNP.CookLevin
 import PVNP.ArithCircuit
 import PVNP.HittingSet
+import PVNP.Khrapchenko
 import PVNP.Deutsch
 import PVNP.BernsteinVazirani
 import PVNP.DeutschJozsa
